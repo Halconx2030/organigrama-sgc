@@ -1,0 +1,1883 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editor de Organigrama SGC - Klin</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* Estilos específicos para la hoja A4 Horizontal (Landscape) */
+        .a4-sheet {
+            width: 297mm;
+            height: 210mm;
+            background: #ffffff;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            padding: 7mm 9mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            box-sizing: border-box;
+            transform-origin: top center;
+            transition: transform 0.2s ease;
+        }
+
+        /* Tablas SGC */
+        .sgc-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 7.5pt;
+            color: #0f172a;
+        }
+        .sgc-table td, .sgc-table th {
+            border: 1px solid #334155;
+            padding: 3px 6px;
+            vertical-align: middle;
+        }
+
+        .version-table {
+            width: 68%;
+            border-collapse: collapse;
+            font-size: 6.8pt;
+            color: #0f172a;
+        }
+        .version-table th, .version-table td {
+            border: 1px solid #475569;
+            padding: 2px 5px;
+            text-align: left;
+        }
+        .version-table th {
+            background-color: #e2e8f0;
+            font-weight: 700;
+        }
+
+        /* Reglas de Impresión / Exportación a PDF */
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 0;
+            }
+            html, body {
+                width: 297mm;
+                height: 210mm;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+                overflow: hidden !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .workspace-container {
+                padding: 0 !important;
+                margin: 0 !important;
+                background: none !important;
+                display: block !important;
+                overflow: visible !important;
+                width: 297mm !important;
+                height: 210mm !important;
+            }
+            .a4-sheet {
+                box-shadow: none !important;
+                margin: 0 !important;
+                transform: scale(1) !important;
+                width: 297mm !important;
+                height: 210mm !important;
+                border: none !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            /* Ocultar únicamente el anillo de selección para conservar el borde propio de nodos destacados */
+            .selection-ring {
+                display: none !important;
+            }
+        }
+
+        /* Interactividad en SVG */
+        .node-group {
+            cursor: pointer;
+            transition: opacity 0.15s ease;
+            outline: none;
+        }
+        .node-group:hover .node-rect,
+        .node-group:focus-visible .node-rect {
+            filter: brightness(0.96) drop-shadow(0 2px 4px rgba(2, 132, 199, 0.25));
+        }
+        .selection-ring {
+            pointer-events: none;
+            filter: drop-shadow(0 0 4px rgba(2, 132, 199, 0.35));
+        }
+        .node-dragging {
+            opacity: 0.45;
+        }
+        .node-drop-target .node-rect {
+            stroke: #0284c7 !important;
+            stroke-width: 2.5px !important;
+            stroke-dasharray: 4 3;
+            filter: drop-shadow(0 0 6px rgba(2, 132, 199, 0.45));
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 h-screen flex flex-col overflow-hidden">
+
+    <!-- BARRA SUPERIOR DE HERRAMIENTAS (No se imprime) -->
+    <header class="no-print bg-slate-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-md z-20 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="bg-sky-500 text-white font-extrabold px-2.5 py-1 rounded-lg text-lg tracking-tight">Klin</div>
+            <div>
+                <h1 class="text-sm sm:text-base font-bold leading-tight">Gestor de Organigrama SGC</h1>
+                <p class="text-[11px] text-slate-400 hidden sm:block">Haz clic en un cargo para editarlo o arrástralo sobre otro para reasignar dependencia</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap">
+            <!-- Controles de Zoom -->
+            <div class="flex items-center bg-slate-800 rounded-lg p-1 border border-slate-700">
+                <button id="btnZoomOut" type="button" class="px-2 py-1 hover:bg-slate-700 rounded text-xs font-bold" title="Alejar">-</button>
+                <span id="zoomLabel" class="px-2 text-xs font-mono">100%</span>
+                <button id="btnZoomIn" type="button" class="px-2 py-1 hover:bg-slate-700 rounded text-xs font-bold" title="Acercar">+</button>
+                <button id="btnZoomFit" type="button" class="px-2 py-1 hover:bg-slate-700 rounded text-[11px] text-sky-400 border-l border-slate-700 ml-1" title="Ajustar a pantalla">Ajustar</button>
+            </div>
+
+            <!-- Deshacer / Rehacer -->
+            <div class="flex items-center bg-slate-800 rounded-lg p-1 border border-slate-700">
+                <button id="btnUndo" type="button" disabled class="px-2 py-1 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none rounded text-xs font-medium" title="Deshacer (Ctrl+Z)">Deshacer</button>
+                <button id="btnRedo" type="button" disabled class="px-2 py-1 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none rounded text-xs font-medium border-l border-slate-700" title="Rehacer (Ctrl+Y)">Rehacer</button>
+            </div>
+
+            <!-- Respaldo JSON -->
+            <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden">
+            <button id="btnImportJson" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition" title="Importar respaldo JSON">
+                Importar JSON
+            </button>
+            <button id="btnExportJson" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition" title="Descargar respaldo JSON">
+                Guardar JSON
+            </button>
+
+            <button id="btnOpenMeta" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition">
+                <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                <span>Datos SGC</span>
+            </button>
+
+            <button id="btnResetDefault" type="button" class="bg-slate-800 hover:bg-rose-900/60 border border-slate-700 text-slate-300 hover:text-rose-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition" title="Restaurar organigrama original">
+                Restaurar Base
+            </button>
+
+            <!-- Exportaciones Visuales -->
+            <div class="flex items-center gap-1">
+                <button id="btnExportSvg" type="button" class="bg-emerald-700 hover:bg-emerald-600 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold transition" title="Exportar gráfico vectorial SVG">
+                    SVG
+                </button>
+                <button id="btnExportPng" type="button" class="bg-emerald-700 hover:bg-emerald-600 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold transition" title="Exportar imagen PNG de alta resolución">
+                    PNG
+                </button>
+                <button id="btnExportPdf" type="button" class="bg-sky-600 hover:bg-sky-500 text-white px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold shadow flex items-center gap-1.5 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                    <span>Exportar PDF</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTENEDOR PRINCIPAL -->
+    <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+        <!-- PANEL LATERAL DE EDICIÓN (No se imprime) -->
+        <aside class="no-print w-full lg:w-80 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-4 overflow-y-auto shrink-0 flex flex-col justify-between z-10 shadow-sm">
+            <div>
+                <div class="flex items-center justify-between pb-2 mb-3 border-b border-slate-100">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Inspector de Cargo / Área</span>
+                    <span id="nodeBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">Seleccionado</span>
+                </div>
+
+                <!-- Formulario del Nodo Seleccionado -->
+                <div id="editorForm" class="space-y-3">
+                    <div>
+                        <label for="inputTitle" class="block text-xs font-semibold text-slate-700 mb-1">Nombre del Cargo / Área</label>
+                        <textarea id="inputTitle" rows="2" class="w-full px-3 py-2 text-xs font-semibold uppercase border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none resize-none" placeholder="Ej: SUB GERENTE DE OPERACIONES"></textarea>
+                    </div>
+
+                    <div>
+                        <label for="inputStyle" class="block text-xs font-semibold text-slate-700 mb-1">Estilo de Tarjeta</label>
+                        <select id="inputStyle" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 outline-none bg-white">
+                            <option value="primary">Estándar (Degradado Menta - Celeste)</option>
+                            <option value="highlight">Destacado (Borde Azul / Nuevo Cargo)</option>
+                            <option value="soft">Operativo / Base (Degradado Suave)</option>
+                        </select>
+                    </div>
+
+                    <div id="typeControlWrapper">
+                        <label for="inputRelation" class="block text-xs font-semibold text-slate-700 mb-1">Relación Jerárquica</label>
+                        <select id="inputRelation" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 outline-none bg-white">
+                            <option value="line">Subordinado Directo (Línea Vertical)</option>
+                            <option value="staff">Apoyo / Staff Lateral (Asistente / Analista)</option>
+                        </select>
+                        <p class="text-[10px] text-slate-500 mt-1">Los cargos "Staff Lateral" se ubican al costado de la línea de mando sin invadir ramas vecinas.</p>
+                    </div>
+
+                    <!-- Reordenamiento y Reasignación de Superior -->
+                    <div id="reorderWrapper" class="pt-3 border-t border-slate-100 space-y-2.5">
+                        <div>
+                            <span class="block text-xs font-bold text-slate-700 mb-1.5">Posición entre Hermanos</span>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button id="btnMovePrev" type="button" class="bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:pointer-events-none text-slate-700 py-1.5 px-2 rounded-lg text-xs font-semibold transition">
+                                    ← Izquierda
+                                </button>
+                                <button id="btnMoveNext" type="button" class="bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:pointer-events-none text-slate-700 py-1.5 px-2 rounded-lg text-xs font-semibold transition">
+                                    Derecha →
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="inputParent" class="block text-xs font-semibold text-slate-700 mb-1">Reporta a (Superior directo)</label>
+                            <select id="inputParent" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 outline-none bg-white"></select>
+                            <p class="text-[10px] text-slate-500 mt-1">También puedes arrastrar y soltar un cargo sobre otro directamente en el mapa.</p>
+                        </div>
+                    </div>
+
+                    <!-- Botones para Agregar Hijos -->
+                    <div id="addDependencyWrapper" class="pt-3 border-t border-slate-100 space-y-2">
+                        <span class="block text-xs font-bold text-slate-700">Agregar Dependencia:</span>
+                        <button id="btnAddLine" type="button" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-sm transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                            <span>+ Nueva Área / Subordinado Directo</span>
+                        </button>
+                        <button id="btnAddStaff" type="button" class="w-full bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
+                            <span>+ Cargo Staff Lateral (Asistente/Analista)</span>
+                        </button>
+                    </div>
+
+                    <div id="staffNoChildrenHint" class="hidden pt-3 border-t border-slate-100">
+                        <p class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-2">
+                            Los cargos <strong>Staff Lateral</strong> son de apoyo y no admiten sub-áreas dependientes. Cambia su relación a "Subordinado Directo" si necesitas agregarle equipo.
+                        </p>
+                    </div>
+
+                    <!-- Eliminar Nodo -->
+                    <div id="deleteWrapper" class="pt-3 border-t border-slate-100">
+                        <button id="btnDeleteNode" type="button" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 py-2 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            <span>Eliminar este Cargo y su Rama</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Nota informativa de auto-ajuste y guardado local -->
+            <div class="mt-4 bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-[11px] text-slate-600 leading-relaxed">
+                <strong class="text-slate-800">Auto-Guardado y Ajuste A4:</strong> Tus cambios se guardan automáticamente en este navegador y el mapa recalcula sus espacios para encajar en la hoja A4.
+            </div>
+        </aside>
+
+        <!-- ÁREA DE PREVISUALIZACIÓN DEL DOCUMENTO A4 -->
+        <main id="workspace" class="workspace-container flex-1 overflow-auto bg-slate-200/80 p-4 sm:p-8 flex justify-center items-start">
+            
+            <!-- HOJA A4 HORIZONTAL -->
+            <div id="a4Sheet" class="a4-sheet">
+                
+                <!-- 1. ENCABEZADO SISTEMA DE GESTIÓN DE CALIDAD -->
+                <table class="sgc-table shrink-0">
+                    <tbody>
+                        <tr>
+                            <td rowspan="2" style="width: 15%; text-align: center; font-weight: 800; font-size: 17pt; color: #0369a1; letter-spacing: -0.5px;" id="docLogoCell">
+                                <span id="docLogo">Klin</span>
+                                <img id="docLogoImg" alt="Logo empresa" class="hidden mx-auto max-h-11 max-w-full object-contain">
+                            </td>
+                            <td rowspan="2" style="width: 45%; text-align: center; font-weight: 700; font-size: 9pt; background-color: #f8fafc;">
+                                SISTEMA DE GESTIÓN DE CALIDAD<br>
+                                <span style="font-size: 11.5pt; color: #0f172a; letter-spacing: 0.5px;">ORGANIGRAMA</span>
+                            </td>
+                            <td style="width: 22%; font-size: 7pt; line-height: 1.35;">
+                                <strong>VERSIÓN:</strong> <span id="docVersion">04</span><br>
+                                <strong>FECHA:</strong> <span id="docDate">01-03-2026</span>
+                            </td>
+                            <td style="width: 18%; font-size: 7pt; line-height: 1.35;">
+                                <strong>PÁGINA:</strong> 1 de 1
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="2" style="padding: 0;">
+                                <table style="width: 100%; border-collapse: collapse; font-size: 6.8pt; line-height: 1.25;">
+                                    <tbody>
+                                        <tr>
+                                            <td style="border: none; border-right: 1px solid #334155; padding: 2px 5px; width: 33.3%;">
+                                                <strong>Elaborado por:</strong> <span id="docElaborado">Ana Navarrete</span><br>
+                                                <strong>Cargo:</strong> <span id="docCargoElab">Gestión de Personas</span>
+                                            </td>
+                                            <td style="border: none; border-right: 1px solid #334155; padding: 2px 5px; width: 33.3%;">
+                                                <strong>Revisado por:</strong> <span id="docRevisado">Catalina Esquivel</span><br>
+                                                <strong>Cargo:</strong> <span id="docCargoRev">Gte RRHH</span>
+                                            </td>
+                                            <td style="border: none; padding: 2px 5px; width: 33.3%;">
+                                                <strong>Aprobado por:</strong> <span id="docAprobado">Ariel Maturana</span><br>
+                                                <strong>Cargo:</strong> <span id="docCargoApr">Gerente General</span>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <!-- 2. LIENZO SVG DINÁMICO DEL ORGANIGRAMA -->
+                <div class="flex-1 w-full flex items-center justify-center overflow-hidden my-1">
+                    <svg id="orgSvg" class="w-full h-full select-none" preserveAspectRatio="xMidYMid meet"></svg>
+                </div>
+
+                <!-- 3. PIE DE PÁGINA: TABLA DE CONTROL DE CAMBIOS -->
+                <div class="flex justify-between items-end gap-3 shrink-0">
+                    <table class="version-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 10%;">Versión</th>
+                                <th style="width: 56%;">Cambios realizados</th>
+                                <th style="width: 20%;">Responsable</th>
+                                <th style="width: 14%;">Fecha</th>
+                            </tr>
+                        </thead>
+                        <tbody id="versionTableBody">
+                            <!-- Se rellena dinámicamente -->
+                        </tbody>
+                    </table>
+                    <div style="width: 30%; font-size: 7pt; color: #475569; text-align: right; font-style: italic; padding-bottom: 2px;">
+                        La impresión o copia de este documento constituye una Copia No Controlada.
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- MODAL PARA EDITAR ENCABEZADO SGC E HISTORIAL DE VERSIONES -->
+    <div id="modal-meta" class="no-print fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-800 text-white flex justify-between items-center">
+                <h2 class="font-bold text-sm">Configuración del Documento SGC y Control de Cambios</h2>
+                <button id="btnCloseMetaX" type="button" class="text-slate-400 hover:text-white text-lg font-bold" aria-label="Cerrar">&times;</button>
+            </div>
+            
+            <div class="p-5 overflow-y-auto space-y-5 text-xs">
+                <!-- Datos de encabezado -->
+                <div>
+                    <h3 class="font-bold text-slate-800 uppercase tracking-wider mb-2.5 border-b pb-1">Encabezado y Firmas</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label for="metaLogo" class="block font-semibold text-slate-600 mb-1">Empresa / Texto Logo</label>
+                            <input type="text" id="metaLogo" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
+                        </div>
+                        <div>
+                            <label for="metaVersion" class="block font-semibold text-slate-600 mb-1">Versión Actual</label>
+                            <input type="text" id="metaVersion" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
+                        </div>
+                        <div>
+                            <label for="metaDate" class="block font-semibold text-slate-600 mb-1">Fecha Documento</label>
+                            <input type="text" id="metaDate" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
+                        </div>
+
+                        <!-- Logo como imagen opcional -->
+                        <div class="sm:col-span-3 bg-slate-50 border border-slate-200 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-center gap-3">
+                                <img id="metaLogoPreview" alt="Vista previa de logo" class="hidden h-10 w-20 object-contain bg-white border border-slate-200 rounded p-1">
+                                <div>
+                                    <span class="block font-semibold text-slate-700">Logo como Imagen (Opcional)</span>
+                                    <span class="text-[11px] text-slate-500">PNG, JPG, SVG o WebP (máx. 500 KB). Reemplaza el texto del encabezado.</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="file" id="metaLogoFile" accept="image/png,image/jpeg,image/svg+xml,image/webp" class="hidden">
+                                <button id="btnUploadLogo" type="button" class="bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 px-2.5 py-1 rounded font-semibold">Subir Imagen</button>
+                                <button id="btnClearLogoImage" type="button" class="hidden bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 px-2.5 py-1 rounded font-semibold">Usar Texto</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="metaElaborado" class="block font-semibold text-slate-600 mb-1">Elaborado por</label>
+                            <input type="text" id="metaElaborado" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
+                        </div>
+                        <div>
+                            <label for="metaCargoElab" class="block font-semibold text-slate-600 mb-1">Cargo (Elaborado)</label>
+                            <input type="text" id="metaCargoElab" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
+                        </div>
+                        <div class="hidden sm:block"></div>
+
+                        <div>
+                            <label for="metaRevisado" class="block font-semibold text-slate-600 mb-1">Revisado por</label>
+                            <input type="text" id="metaRevisado" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
+                        </div>
+                        <div>
+                            <label for="metaCargoRev" class="block font-semibold text-slate-600 mb-1">Cargo (Revisado)</label>
+                            <input type="text" id="metaCargoRev" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
+                        </div>
+                        <div class="hidden sm:block"></div>
+
+                        <div>
+                            <label for="metaAprobado" class="block font-semibold text-slate-600 mb-1">Aprobado por</label>
+                            <input type="text" id="metaAprobado" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
+                        </div>
+                        <div>
+                            <label for="metaCargoApr" class="block font-semibold text-slate-600 mb-1">Cargo (Aprobado)</label>
+                            <input type="text" id="metaCargoApr" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabla de versiones -->
+                <div>
+                    <div class="flex justify-between items-center mb-2 border-b pb-1">
+                        <h3 class="font-bold text-slate-800 uppercase tracking-wider">Historial de Cambios (Últimas 4 filas visibles)</h3>
+                        <button id="btnAddVersionRow" type="button" class="bg-sky-600 hover:bg-sky-500 text-white px-2.5 py-1 rounded text-[11px] font-semibold">+ Agregar Registro</button>
+                    </div>
+                    <div id="modalVersionsList" class="space-y-2">
+                        <!-- Filas editables dinámicas -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-5 py-3 bg-slate-100 border-t flex justify-end gap-2">
+                <button id="btnCancelMeta" type="button" class="px-4 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-200">Cancelar</button>
+                <button id="btnSaveMeta" type="button" class="px-4 py-1.5 rounded-lg bg-sky-600 text-white font-semibold text-xs hover:bg-sky-500">Guardar Cambios</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE CONFIRMACIÓN PARA ACCIONES DESTRUCTIVAS -->
+    <div id="modal-confirm" class="no-print fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-800 text-white flex justify-between items-center">
+                <h2 id="confirmTitle" class="font-bold text-sm">Confirmar acción</h2>
+                <button id="btnConfirmCloseX" type="button" class="text-slate-400 hover:text-white text-lg font-bold" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="p-5 text-xs text-slate-700 leading-relaxed">
+                <p id="confirmMessage"></p>
+            </div>
+            <div class="px-5 py-3 bg-slate-100 border-t flex justify-end gap-2">
+                <button id="btnConfirmCancel" type="button" class="px-4 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-200">Cancelar</button>
+                <button id="btnConfirmOk" type="button" class="px-4 py-1.5 rounded-lg bg-rose-600 text-white font-semibold text-xs hover:bg-rose-500">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- INDICADOR FLOTANTE DE ARRASTRE EN SVG -->
+    <div id="dragGhost" class="no-print fixed pointer-events-none hidden z-50 bg-sky-700 text-white text-[11px] font-bold px-2.5 py-1 rounded shadow-lg uppercase"></div>
+
+    <!-- TOAST / MENSAJE FLOTANTE (Reemplazo seguro de alert/confirm) -->
+    <div id="toastMsg" class="no-print fixed bottom-4 right-4 bg-slate-900 text-white px-4 py-2.5 rounded-lg shadow-lg text-xs font-medium transform translate-y-20 opacity-0 transition-all duration-300 z-50"></div>
+
+    <script>
+        // ==========================================
+        // 1. CONSTANTES Y ESTRUCTURA DE DATOS INICIAL
+        // ==========================================
+        const STORAGE_KEY = 'klin_sgc_orgchart_v1';
+        const MAX_UNDO_HISTORY = 40;
+        const MAX_LOGO_BYTES = 500 * 1024;
+        const VALID_STYLES = new Set(['primary', 'highlight', 'soft']);
+        const VALID_TYPES = new Set(['line', 'staff']);
+
+        const DEFAULT_ORG_DATA = {
+            id: 'root',
+            title: 'GERENTE GENERAL',
+            style: 'primary',
+            type: 'line',
+            children: [
+                {
+                    id: 'sub-rrhh',
+                    title: 'SUBGERENTE RRHH',
+                    style: 'primary',
+                    type: 'line',
+                    children: [
+                        {
+                            id: 'jefe-procesos',
+                            title: 'JEFE DE PROCESOS',
+                            style: 'primary',
+                            type: 'line',
+                            children: [
+                                { id: 'jefe-remu', title: 'JEFE DE REMUNERACIONES', style: 'primary', type: 'staff', children: [] },
+                                { id: 'adm-cert', title: 'ADMINISTRATIVO CERTIFICACIÓN', style: 'soft', type: 'line', children: [] },
+                                { id: 'analista-remu', title: 'ANALISTA REMUNERACIONES', style: 'primary', type: 'line', children: [] },
+                                { id: 'analista-rrhh', title: 'ANALISTA RRHH', style: 'primary', type: 'line', children: [] }
+                            ]
+                        },
+                        {
+                            id: 'jefe-gestion',
+                            title: 'JEFE DE GESTIÓN DE PERSONAS',
+                            style: 'primary',
+                            type: 'line',
+                            children: [
+                                { id: 'adm-rrhh', title: 'ADMINISTRATIVO RRHH', style: 'primary', type: 'line', children: [] }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    id: 'jefe-prev',
+                    title: 'JEFE PREVENCIÓN DE RIESGOS',
+                    style: 'primary',
+                    type: 'line',
+                    children: [
+                        { id: 'exp-prev', title: 'EXPERTO PREVENCIÓN DE RIESGOS', style: 'primary', type: 'line', children: [] },
+                        { id: 'asist-prev', title: 'ASISTENTE PREVENCIÓN RIESGOS', style: 'primary', type: 'line', children: [] }
+                    ]
+                },
+                {
+                    id: 'sub-finanzas',
+                    title: 'SUB GERENTE FINANZAS',
+                    style: 'primary',
+                    type: 'line',
+                    children: [
+                        {
+                            id: 'jefe-contab',
+                            title: 'JEFE DE CONTABILIDAD Y FINANZAS',
+                            style: 'primary',
+                            type: 'line',
+                            children: [
+                                { id: 'analista-fin', title: 'ANALISTA FINANZAS', style: 'primary', type: 'staff', children: [] },
+                                { id: 'secretaria', title: 'SECRETARIA', style: 'soft', type: 'line', children: [] }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    id: 'sub-operaciones',
+                    title: 'SUB GERENTE DE OPERACIONES',
+                    style: 'highlight',
+                    type: 'line',
+                    children: [
+                        {
+                            id: 'jefe-operaciones',
+                            title: 'JEFE DE OPERACIONES',
+                            style: 'primary',
+                            type: 'line',
+                            children: [
+                                { id: 'asist-op', title: 'ASISTENTE OPERACIONES', style: 'primary', type: 'staff', children: [] },
+                                {
+                                    id: 'sup-zonal',
+                                    title: 'SUPERVISOR ZONAL ADMINISTRADOR DE CONTRATO / CLUSTER',
+                                    style: 'primary',
+                                    type: 'line',
+                                    children: [
+                                        {
+                                            id: 'enc-turno',
+                                            title: 'ENCARGADO DE TURNO',
+                                            style: 'soft',
+                                            type: 'line',
+                                            children: [
+                                                { id: 'aux-op', title: 'AUXILIARES / OPERARIOS', style: 'soft', type: 'line', children: [] }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                },
+                {
+                    id: 'jefa-cuentas',
+                    title: 'JEFA DE CUENTAS',
+                    style: 'primary',
+                    type: 'line',
+                    children: [
+                        { id: 'asist-com', title: 'ASISTENTE COMERCIAL', style: 'primary', type: 'line', children: [] }
+                    ]
+                },
+                {
+                    id: 'jefe-asistencia',
+                    title: 'JEFE CONTROL Y GESTIÓN DE ASISTENCIA',
+                    style: 'primary',
+                    type: 'line',
+                    children: [
+                        { id: 'analista-asist', title: 'ANALISTA DE ASISTENCIA', style: 'primary', type: 'staff', children: [] },
+                        { id: 'adm-asist', title: 'ADM. CONTROL ASISTENCIA', style: 'primary', type: 'line', children: [] }
+                    ]
+                }
+            ]
+        };
+
+        const DEFAULT_META = {
+            logo: 'Klin',
+            logoImage: '',
+            version: '04',
+            date: '01-03-2026',
+            preparedBy: 'Ana Navarrete',
+            preparedRole: 'Gestión de Personas',
+            reviewedBy: 'Catalina Esquivel',
+            reviewedRole: 'Gte RRHH',
+            approvedBy: 'Ariel Maturana',
+            approvedRole: 'Gerente General',
+            versions: [
+                { ver: '01', desc: 'Creación', resp: 'Ana Navarrete', date: '01-03-2024' },
+                { ver: '02', desc: 'Creación Dpto. Control y Gestión de Asistencia / Cambio Encargado de Turno', resp: 'Ana Navarrete', date: '03-03-2025' },
+                { ver: '03', desc: 'Eliminación cargo KAM', resp: 'Ana Navarrete', date: '01-03-2026' },
+                { ver: '04', desc: 'Incorporación cargo Sub Gerente de Operaciones', resp: 'Ana Navarrete', date: 'Actualizado' }
+            ]
+        };
+
+        // Dimensiones geométricas base en unidades lógicas SVG
+        const BOX_W = 122;
+        const BOX_H = 44;
+        const STAFF_W = 104;
+        const STAFF_H = 38;
+        const H_GAP = 16;
+        const V_GAP = 32;
+        const STAFF_GAP = 14;
+        const STAFF_TOP_OFFSET = 10;
+        const STAFF_V_STEP = 44;
+        const STAFF_BOTTOM_MARGIN = 12;
+        const BUS_OFFSET = 16;
+
+        // Estado de la aplicación
+        let orgTree = cloneDeep(DEFAULT_ORG_DATA);
+        let docMeta = cloneDeep(DEFAULT_META);
+        let selectedNodeId = 'sub-operaciones';
+        let currentZoom = 1;
+        let undoStack = [];
+        let redoStack = [];
+        let titleSnapshotPending = true;
+        let draftVersions = [];
+        let draftLogoImage = '';
+        let pendingConfirmAction = null;
+        let dragState = null;
+
+        // ==========================================
+        // 2. UTILIDADES Y VALIDACIÓN EN FRONTERAS
+        // ==========================================
+        function cloneDeep(value) {
+            return JSON.parse(JSON.stringify(value));
+        }
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        /**
+         * Normaliza los metadatos aceptando claves nuevas y legadas para retrocompatibilidad.
+         */
+        function normalizeMeta(raw) {
+            if (!raw || typeof raw !== 'object') {
+                return cloneDeep(DEFAULT_META);
+            }
+            const pickText = (primary, legacy, fallback) => {
+                if (typeof primary === 'string') return primary;
+                if (typeof legacy === 'string') return legacy;
+                return fallback;
+            };
+            const versions = Array.isArray(raw.versions)
+                ? raw.versions
+                    .filter(v => v && typeof v === 'object')
+                    .map(v => ({
+                        ver: String(v.ver ?? ''),
+                        desc: String(v.desc ?? ''),
+                        resp: String(v.resp ?? ''),
+                        date: String(v.date ?? '')
+                    }))
+                : cloneDeep(DEFAULT_META.versions);
+
+            return {
+                logo: pickText(raw.logo, null, DEFAULT_META.logo),
+                logoImage: typeof raw.logoImage === 'string' && raw.logoImage.startsWith('data:image/') ? raw.logoImage : '',
+                version: pickText(raw.version, null, DEFAULT_META.version),
+                date: pickText(raw.date, null, DEFAULT_META.date),
+                preparedBy: pickText(raw.preparedBy, raw.elaborado, DEFAULT_META.preparedBy),
+                preparedRole: pickText(raw.preparedRole, raw.cargoElab, DEFAULT_META.preparedRole),
+                reviewedBy: pickText(raw.reviewedBy, raw.revisado, DEFAULT_META.reviewedBy),
+                reviewedRole: pickText(raw.reviewedRole, raw.cargoRev, DEFAULT_META.reviewedRole),
+                approvedBy: pickText(raw.approvedBy, raw.aprobado, DEFAULT_META.approvedBy),
+                approvedRole: pickText(raw.approvedRole, raw.cargoApr, DEFAULT_META.approvedRole),
+                versions
+            };
+        }
+
+        /**
+         * Valida y sanea recursivamente un árbol importado garantizando IDs únicos y reglas staff.
+         */
+        function normalizeTree(raw) {
+            if (!raw || typeof raw !== 'object' || typeof raw.title !== 'string') {
+                return null;
+            }
+            const seenIds = new Set();
+
+            function sanitizeNode(node, isRoot) {
+                if (!node || typeof node !== 'object') return null;
+                let safeId = typeof node.id === 'string' && node.id.trim() ? node.id.trim() : `node-${seenIds.size + 1}`;
+                while (seenIds.has(safeId)) {
+                    safeId = `${safeId}-${seenIds.size + 1}`;
+                }
+                seenIds.add(safeId);
+
+                const safeType = isRoot ? 'line' : (VALID_TYPES.has(node.type) ? node.type : 'line');
+                const safeStyle = VALID_STYLES.has(node.style) ? node.style : 'primary';
+                const rawChildren = Array.isArray(node.children) ? node.children : [];
+                // Los nodos staff son hojas de apoyo y no pueden contener sub-áreas dependientes
+                const safeChildren = safeType === 'staff'
+                    ? []
+                    : rawChildren.map(child => sanitizeNode(child, false)).filter(Boolean);
+
+                return {
+                    id: safeId,
+                    title: String(node.title || 'SIN NOMBRE').trim() || 'SIN NOMBRE',
+                    style: safeStyle,
+                    type: safeType,
+                    children: safeChildren
+                };
+            }
+
+            return sanitizeNode(raw, true);
+        }
+
+        // ==========================================
+        // 3. MOTOR DE DISEÑO Y AUTO-REORGANIZACIÓN SVG
+        // ==========================================
+        /**
+         * Calcula extensiones asimétricas (_leftExtent, _rightExtent) y altura segura
+         * para evitar solapamientos con ramas vecinas o cruces sobre nodos staff.
+         */
+        function computeSubtreeMetrics(node) {
+            const lineChildren = (node.children || []).filter(c => c.type !== 'staff');
+            const staffChildren = (node.children || []).filter(c => c.type === 'staff');
+
+            lineChildren.forEach(computeSubtreeMetrics);
+
+            const hasStaff = staffChildren.length > 0;
+            const selfLeft = BOX_W / 2;
+            const selfRight = hasStaff ? Math.max(BOX_W / 2, STAFF_GAP + STAFF_W) : (BOX_W / 2);
+
+            if (lineChildren.length === 0) {
+                node._leftExtent = selfLeft;
+                node._rightExtent = selfRight;
+                node._subtreeWidth = selfLeft + selfRight;
+                node._parentRelX = 0;
+            } else {
+                const childrenBlockW = lineChildren.reduce((sum, c) => sum + c._subtreeWidth, 0)
+                    + (lineChildren.length - 1) * H_GAP;
+                const firstRelX = lineChildren[0]._leftExtent;
+                const lastRelX = childrenBlockW - lineChildren[lineChildren.length - 1]._rightExtent;
+                const parentRelX = (firstRelX + lastRelX) / 2;
+
+                node._leftExtent = Math.max(selfLeft, parentRelX);
+                node._rightExtent = Math.max(selfRight, childrenBlockW - parentRelX);
+                node._subtreeWidth = node._leftExtent + node._rightExtent;
+                node._parentRelX = parentRelX;
+            }
+
+            node._lineChildren = lineChildren;
+            node._staffChildren = staffChildren;
+
+            // Reservar altura suficiente debajo del staff antes de trazar la barra busY hacia los hijos
+            const staffZoneHeight = hasStaff
+                ? (STAFF_TOP_OFFSET + (staffChildren.length - 1) * STAFF_V_STEP + STAFF_H + STAFF_BOTTOM_MARGIN + BUS_OFFSET)
+                : 0;
+            node._verticalSpan = BOX_H + Math.max(V_GAP, staffZoneHeight);
+        }
+
+        /**
+         * Asigna coordenadas (x, y) exactas centrando cada padre respecto a sus hijos de línea.
+         */
+        function assignCoordinates(node, leftX, topY) {
+            node._x = leftX + node._leftExtent;
+            node._y = topY;
+
+            if (node._lineChildren.length > 0) {
+                let cursorX = node._x - node._parentRelX;
+                const nextTopY = topY + node._verticalSpan;
+
+                node._lineChildren.forEach(child => {
+                    assignCoordinates(child, cursorX, nextTopY);
+                    cursorX += child._subtreeWidth + H_GAP;
+                });
+            }
+
+            node._staffChildren.forEach((staff, idx) => {
+                staff._x = node._x + STAFF_GAP + (STAFF_W / 2);
+                staff._y = topY + BOX_H + STAFF_TOP_OFFSET + (idx * STAFF_V_STEP);
+            });
+        }
+
+        /**
+         * Divide títulos largos en hasta 4 líneas equilibradas dentro de la tarjeta SVG.
+         */
+        function wrapTextLines(text, maxCharsPerLine = 17) {
+            const rawWords = String(text || '').trim().toUpperCase().split(/\s+/).filter(Boolean);
+            if (rawWords.length === 0) return ['SIN NOMBRE'];
+
+            // Partir palabras excesivamente largas para evitar desbordes horizontales
+            const words = [];
+            rawWords.forEach(word => {
+                if (word.length <= maxCharsPerLine) {
+                    words.push(word);
+                } else {
+                    for (let i = 0; i < word.length; i += maxCharsPerLine) {
+                        words.push(word.slice(i, i + maxCharsPerLine));
+                    }
+                }
+            });
+
+            const lines = [];
+            let currentLine = '';
+            words.forEach(word => {
+                if (!currentLine) {
+                    currentLine = word;
+                } else if ((currentLine + ' ' + word).length <= maxCharsPerLine) {
+                    currentLine += ' ' + word;
+                } else {
+                    lines.push(currentLine);
+                    currentLine = word;
+                }
+            });
+            if (currentLine) lines.push(currentLine);
+
+            if (lines.length > 4) {
+                return [lines[0], lines[1], lines[2], lines.slice(3).join(' ')];
+            }
+            return lines;
+        }
+
+        /**
+         * Calcula tamaño de fuente adaptativo para que el texto quepa dentro del rectángulo.
+         */
+        function computeAdaptiveFontSize(lines, width, height, isStaff) {
+            const maxLineLen = Math.max(...lines.map(l => l.length), 1);
+            const maxByWidth = (width - 10) / (maxLineLen * 0.64);
+            const maxByHeight = (height - 8) / (lines.length * 1.28);
+            const baseSize = isStaff ? 8.2 : 9.2;
+            return Math.max(5.5, Math.min(baseSize, maxByWidth, maxByHeight));
+        }
+
+        /**
+         * Genera el markup SVG para una tarjeta individual con anillo de selección separado.
+         */
+        function createNodeBoxSVG(node, width, height, isStaff) {
+            const x = node._x - width / 2;
+            const y = node._y;
+            const isSelected = node.id === selectedNodeId;
+
+            let fillUrl = 'url(#gradPrimary)';
+            let strokeAttr = '';
+            if (node.style === 'soft') {
+                fillUrl = 'url(#gradSoft)';
+            } else if (node.style === 'highlight') {
+                fillUrl = 'url(#gradHighlight)';
+                strokeAttr = 'stroke="#0284c7" stroke-width="1.5"';
+            }
+
+            const maxChars = isStaff ? 15 : 18;
+            const lines = wrapTextLines(node.title, maxChars);
+            const fontSize = computeAdaptiveFontSize(lines, width, height, isStaff);
+            const lineHeight = fontSize + 2.2;
+            const totalTextHeight = (lines.length - 1) * lineHeight;
+            const startY = y + (height / 2) - (totalTextHeight / 2);
+
+            const textTags = lines.map((line, idx) => (
+                `<text class="org-label" x="${node._x}" y="${startY + idx * lineHeight}" font-size="${fontSize.toFixed(2)}px">${escapeHtml(line)}</text>`
+            )).join('');
+
+            const selectionRing = isSelected
+                ? `<rect class="selection-ring" x="${x - 2}" y="${y - 2}" width="${width + 4}" height="${height + 4}" rx="8" ry="8" fill="none" stroke="#0369a1" stroke-width="2.5" />`
+                : '';
+
+            return `
+                <g class="node-group ${isSelected ? 'node-selected' : ''}" data-node-id="${escapeHtml(node.id)}" tabindex="0" role="button" aria-label="${escapeHtml(node.title)}">
+                    <rect class="node-rect" x="${x}" y="${y}" width="${width}" height="${height}" rx="6" ry="6" fill="${fillUrl}" ${strokeAttr} />
+                    ${selectionRing}
+                    ${textTags}
+                </g>
+            `;
+        }
+
+        /**
+         * Renderiza todo el árbol SVG y ajusta automáticamente el viewBox sin recortes.
+         */
+        function renderOrgChart() {
+            const svg = document.getElementById('orgSvg');
+            computeSubtreeMetrics(orgTree);
+            assignCoordinates(orgTree, 20, 14);
+
+            let minX = Infinity;
+            let maxX = -Infinity;
+            let maxY = -Infinity;
+
+            function scanBounds(node) {
+                minX = Math.min(minX, node._x - BOX_W / 2 - 10);
+                maxX = Math.max(maxX, node._x + BOX_W / 2 + 10);
+                maxY = Math.max(maxY, node._y + BOX_H + 14);
+
+                node._staffChildren.forEach(st => {
+                    minX = Math.min(minX, st._x - STAFF_W / 2 - 10);
+                    maxX = Math.max(maxX, st._x + STAFF_W / 2 + 10);
+                    maxY = Math.max(maxY, st._y + STAFF_H + 14);
+                });
+
+                node._lineChildren.forEach(scanBounds);
+            }
+            scanBounds(orgTree);
+
+            const vbX = minX - 10;
+            const vbWidth = Math.max(900, maxX - minX + 20);
+            const vbHeight = Math.max(420, maxY + 10);
+            svg.setAttribute('viewBox', `${vbX} 0 ${vbWidth} ${vbHeight}`);
+
+            const svgDefs = `
+                <defs>
+                    <linearGradient id="gradPrimary" x1="0%" y1="50%" x2="100%" y2="50%">
+                        <stop offset="0%" stop-color="#c7f9e5" />
+                        <stop offset="50%" stop-color="#bce3fa" />
+                        <stop offset="100%" stop-color="#8ab8fc" />
+                    </linearGradient>
+                    <linearGradient id="gradSoft" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="#d5f7ea" />
+                        <stop offset="100%" stop-color="#d9e6fc" />
+                    </linearGradient>
+                    <linearGradient id="gradHighlight" x1="0%" y1="50%" x2="100%" y2="50%">
+                        <stop offset="0%" stop-color="#a7f3d0" />
+                        <stop offset="50%" stop-color="#93c5fd" />
+                        <stop offset="100%" stop-color="#60a5fa" />
+                    </linearGradient>
+                </defs>
+                <style>
+                    .org-line { stroke: #1e293b; stroke-width: 1.5; fill: none; stroke-linecap: round; }
+                    .org-label { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-weight: 700; fill: #0f172a; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+                </style>
+            `;
+
+            let linesLayer = '<g id="lines-layer">';
+            let nodesLayer = '<g id="nodes-layer">';
+
+            function drawNodeRecursive(node) {
+                const parentBottomY = node._y + BOX_H;
+
+                if (node._lineChildren.length > 0) {
+                    const firstChild = node._lineChildren[0];
+                    const lastChild = node._lineChildren[node._lineChildren.length - 1];
+                    const busY = firstChild._y - BUS_OFFSET;
+
+                    linesLayer += `<line class="org-line" x1="${node._x}" y1="${parentBottomY}" x2="${node._x}" y2="${busY}" />`;
+                    if (node._lineChildren.length > 1) {
+                        linesLayer += `<line class="org-line" x1="${firstChild._x}" y1="${busY}" x2="${lastChild._x}" y2="${busY}" />`;
+                    }
+                    node._lineChildren.forEach(child => {
+                        linesLayer += `<line class="org-line" x1="${child._x}" y1="${busY}" x2="${child._x}" y2="${child._y}" />`;
+                    });
+                } else if (node._staffChildren.length > 0) {
+                    const lastStaff = node._staffChildren[node._staffChildren.length - 1];
+                    const endTrunkY = lastStaff._y + (STAFF_H / 2);
+                    linesLayer += `<line class="org-line" x1="${node._x}" y1="${parentBottomY}" x2="${node._x}" y2="${endTrunkY}" />`;
+                }
+
+                node._staffChildren.forEach(staff => {
+                    const midY = staff._y + (STAFF_H / 2);
+                    const staffLeftX = staff._x - (STAFF_W / 2);
+                    linesLayer += `<line class="org-line" x1="${node._x}" y1="${midY}" x2="${staffLeftX}" y2="${midY}" />`;
+                    nodesLayer += createNodeBoxSVG(staff, STAFF_W, STAFF_H, true);
+                });
+
+                nodesLayer += createNodeBoxSVG(node, BOX_W, BOX_H, false);
+                node._lineChildren.forEach(drawNodeRecursive);
+            }
+
+            drawNodeRecursive(orgTree);
+            linesLayer += '</g>';
+            nodesLayer += '</g>';
+            svg.innerHTML = svgDefs + linesLayer + nodesLayer;
+        }
+
+        // ==========================================
+        // 4. PERSISTENCIA E HISTORIAL UNDO / REDO
+        // ==========================================
+        function saveStateToStorage() {
+            try {
+                const payload = JSON.stringify({
+                    schemaVersion: 1,
+                    orgTree,
+                    docMeta
+                });
+                localStorage.setItem(STORAGE_KEY, payload);
+            } catch (err) {
+                showToast('No se pudo guardar en el navegador (espacio insuficiente). Usa Guardar JSON.');
+            }
+        }
+
+        function loadStateFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                const validTree = normalizeTree(parsed.orgTree);
+                if (validTree) {
+                    orgTree = validTree;
+                }
+                if (parsed.docMeta) {
+                    docMeta = normalizeMeta(parsed.docMeta);
+                }
+            } catch (err) {
+                showToast('Respaldo local dañado; se cargó la estructura base.');
+            }
+        }
+
+        function updateHistoryButtons() {
+            document.getElementById('btnUndo').disabled = undoStack.length === 0;
+            document.getElementById('btnRedo').disabled = redoStack.length === 0;
+        }
+
+        function pushUndoSnapshot() {
+            undoStack.push({
+                orgTree: cloneDeep(orgTree),
+                docMeta: cloneDeep(docMeta),
+                selectedNodeId
+            });
+            if (undoStack.length > MAX_UNDO_HISTORY) {
+                undoStack.shift();
+            }
+            redoStack = [];
+            updateHistoryButtons();
+        }
+
+        function applySnapshot(snapshot) {
+            orgTree = cloneDeep(snapshot.orgTree);
+            docMeta = cloneDeep(snapshot.docMeta);
+            const exists = findNodeAndParent(snapshot.selectedNodeId);
+            selectedNodeId = exists ? snapshot.selectedNodeId : orgTree.id;
+            titleSnapshotPending = true;
+            renderMetaInfo();
+            selectNode(selectedNodeId);
+            saveStateToStorage();
+            updateHistoryButtons();
+        }
+
+        function undo() {
+            if (undoStack.length === 0) return;
+            redoStack.push({
+                orgTree: cloneDeep(orgTree),
+                docMeta: cloneDeep(docMeta),
+                selectedNodeId
+            });
+            const previous = undoStack.pop();
+            applySnapshot(previous);
+            showToast('Cambio deshecho');
+        }
+
+        function redo() {
+            if (redoStack.length === 0) return;
+            undoStack.push({
+                orgTree: cloneDeep(orgTree),
+                docMeta: cloneDeep(docMeta),
+                selectedNodeId
+            });
+            const next = redoStack.pop();
+            applySnapshot(next);
+            showToast('Cambio rehecho');
+        }
+
+        // ==========================================
+        // 5. INTERACCIÓN Y EDICIÓN DEL ÁRBOL
+        // ==========================================
+        function findNodeAndParent(id, current = orgTree, parent = null) {
+            if (current.id === id) return { node: current, parent };
+            for (const child of (current.children || [])) {
+                const found = findNodeAndParent(id, child, current);
+                if (found) return found;
+            }
+            return null;
+        }
+
+        function isDescendant(ancestorNode, targetId) {
+            for (const child of (ancestorNode.children || [])) {
+                if (child.id === targetId || isDescendant(child, targetId)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function populateParentSelect(node, currentParent) {
+            const select = document.getElementById('inputParent');
+            select.innerHTML = '';
+
+            function collectEligible(candidate, depth) {
+                if (candidate.type === 'staff') return;
+                if (candidate.id === node.id || isDescendant(node, candidate.id)) return;
+
+                const opt = document.createElement('option');
+                opt.value = candidate.id;
+                const indent = depth > 0 ? `${'— '.repeat(Math.min(depth, 4))}` : '';
+                opt.textContent = `${indent}${candidate.title}`;
+                select.appendChild(opt);
+
+                (candidate.children || []).forEach(child => collectEligible(child, depth + 1));
+            }
+
+            collectEligible(orgTree, 0);
+            if (currentParent) {
+                select.value = currentParent.id;
+            }
+        }
+
+        function updateReorderControls(node, parent) {
+            const isRoot = !parent;
+            const reorderWrapper = document.getElementById('reorderWrapper');
+            reorderWrapper.style.display = isRoot ? 'none' : 'block';
+            if (isRoot) return;
+
+            const isStaff = node.type === 'staff';
+            const sameTypeSiblings = (parent.children || []).filter(c => c.type === node.type);
+            const idx = sameTypeSiblings.findIndex(c => c.id === node.id);
+
+            const btnPrev = document.getElementById('btnMovePrev');
+            const btnNext = document.getElementById('btnMoveNext');
+            btnPrev.textContent = isStaff ? '↑ Subir' : '← Izquierda';
+            btnNext.textContent = isStaff ? '↓ Bajar' : 'Derecha →';
+            btnPrev.disabled = idx <= 0;
+            btnNext.disabled = idx === -1 || idx >= sameTypeSiblings.length - 1;
+
+            populateParentSelect(node, parent);
+        }
+
+        function selectNode(id) {
+            const found = findNodeAndParent(id);
+            if (!found) return;
+
+            selectedNodeId = id;
+            titleSnapshotPending = true;
+            const { node, parent } = found;
+
+            document.getElementById('inputTitle').value = node.title;
+            document.getElementById('inputStyle').value = node.style || 'primary';
+            document.getElementById('inputRelation').value = node.type || 'line';
+
+            const isRoot = !parent;
+            const isStaff = node.type === 'staff';
+            document.getElementById('typeControlWrapper').style.display = isRoot ? 'none' : 'block';
+            document.getElementById('deleteWrapper').style.display = isRoot ? 'none' : 'block';
+            document.getElementById('addDependencyWrapper').style.display = isStaff ? 'none' : 'block';
+            document.getElementById('staffNoChildrenHint').style.display = isStaff ? 'block' : 'none';
+            document.getElementById('nodeBadge').textContent = isRoot ? 'Nivel Máximo' : (isStaff ? 'Staff Lateral' : 'Área / Cargo');
+
+            updateReorderControls(node, parent);
+            renderOrgChart();
+        }
+
+        function moveSelectedNodeSibling(direction) {
+            const found = findNodeAndParent(selectedNodeId);
+            if (!found || !found.parent) return;
+
+            const siblings = found.parent.children || [];
+            const matchingIndices = [];
+            siblings.forEach((child, index) => {
+                if (child.type === found.node.type) matchingIndices.push(index);
+            });
+
+            const posInGroup = matchingIndices.indexOf(siblings.indexOf(found.node));
+            const targetGroupPos = posInGroup + direction;
+            if (targetGroupPos < 0 || targetGroupPos >= matchingIndices.length) return;
+
+            pushUndoSnapshot();
+            const fromIndex = matchingIndices[posInGroup];
+            const toIndex = matchingIndices[targetGroupPos];
+            const temp = siblings[fromIndex];
+            siblings[fromIndex] = siblings[toIndex];
+            siblings[toIndex] = temp;
+
+            saveStateToStorage();
+            selectNode(selectedNodeId);
+            showToast('Orden actualizado');
+        }
+
+        function reparentNode(nodeId, newParentId) {
+            const source = findNodeAndParent(nodeId);
+            const target = findNodeAndParent(newParentId);
+            if (!source || !source.parent || !target) return false;
+
+            if (target.node.id === source.parent.id) return false;
+            if (target.node.type === 'staff') {
+                showToast('Un cargo Staff Lateral no puede tener subordinados.');
+                return false;
+            }
+            if (target.node.id === source.node.id || isDescendant(source.node, target.node.id)) {
+                showToast('No se puede mover un cargo dentro de su propia rama.');
+                return false;
+            }
+
+            pushUndoSnapshot();
+            source.parent.children = source.parent.children.filter(c => c.id !== nodeId);
+            target.node.children = target.node.children || [];
+            target.node.children.push(source.node);
+
+            saveStateToStorage();
+            selectNode(nodeId);
+            showToast(`"${source.node.title}" reasignado a "${target.node.title}"`);
+            return true;
+        }
+
+        function addChildNode(relationType) {
+            const found = findNodeAndParent(selectedNodeId);
+            if (!found) return;
+            if (found.node.type === 'staff') {
+                showToast('Selecciona un cargo de línea principal para agregar dependencias.');
+                return;
+            }
+
+            pushUndoSnapshot();
+            const newId = `node-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+            const newNode = {
+                id: newId,
+                title: relationType === 'staff' ? 'ASISTENTE / ANALISTA' : 'NUEVA ÁREA / CARGO',
+                style: 'highlight',
+                type: relationType,
+                children: []
+            };
+
+            found.node.children = found.node.children || [];
+            found.node.children.push(newNode);
+
+            saveStateToStorage();
+            selectNode(newId);
+            showToast(relationType === 'staff' ? 'Cargo Staff agregado y reorganizado' : 'Nueva área agregada y reorganizada');
+        }
+
+        function requestDeleteSelectedNode() {
+            const found = findNodeAndParent(selectedNodeId);
+            if (!found || !found.parent) {
+                showToast('No se puede eliminar la Gerencia General.');
+                return;
+            }
+            const childCount = (found.node.children || []).length;
+            const branchNote = childCount > 0 ? ' y toda su rama dependiente' : '';
+            showConfirmModal(
+                'Eliminar cargo',
+                `¿Seguro que deseas eliminar "${found.node.title}"${branchNote}? Puedes revertirlo con Deshacer (Ctrl+Z).`,
+                () => {
+                    pushUndoSnapshot();
+                    found.parent.children = found.parent.children.filter(c => c.id !== selectedNodeId);
+                    saveStateToStorage();
+                    selectNode(found.parent.id);
+                    showToast('Cargo eliminado y organigrama reajustado');
+                }
+            );
+        }
+
+        function requestResetDefaultData() {
+            showConfirmModal(
+                'Restaurar estructura base',
+                '¿Deseas restaurar el organigrama original y los datos SGC de fábrica? Se conservará la opción de Deshacer (Ctrl+Z) en esta sesión.',
+                () => {
+                    pushUndoSnapshot();
+                    orgTree = cloneDeep(DEFAULT_ORG_DATA);
+                    docMeta = cloneDeep(DEFAULT_META);
+                    saveStateToStorage();
+                    renderMetaInfo();
+                    selectNode('sub-operaciones');
+                    showToast('Organigrama restaurado a la estructura base');
+                }
+            );
+        }
+
+        // ==========================================
+        // 6. DRAG & DROP EN EL LIENZO SVG
+        // ==========================================
+        function setupSvgInteractions() {
+            const svg = document.getElementById('orgSvg');
+            const ghost = document.getElementById('dragGhost');
+
+            svg.addEventListener('pointerdown', (e) => {
+                if (e.button !== 0) return;
+                const group = e.target.closest('.node-group');
+                if (!group) return;
+
+                const nodeId = group.getAttribute('data-node-id');
+                if (!nodeId) return;
+
+                dragState = {
+                    nodeId,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    active: false,
+                    targetId: null
+                };
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!dragState) return;
+                const dx = e.clientX - dragState.startX;
+                const dy = e.clientY - dragState.startY;
+
+                if (!dragState.active) {
+                    if (Math.hypot(dx, dy) < 8) return;
+                    // El nodo raíz no puede reasignarse a otro padre
+                    if (dragState.nodeId === orgTree.id) {
+                        dragState = null;
+                        return;
+                    }
+                    dragState.active = true;
+                    const found = findNodeAndParent(dragState.nodeId);
+                    ghost.textContent = found ? found.node.title : 'MOVIENDO CARGO';
+                    ghost.classList.remove('hidden');
+                    const sourceEl = svg.querySelector(`[data-node-id="${CSS.escape(dragState.nodeId)}"]`);
+                    if (sourceEl) sourceEl.classList.add('node-dragging');
+                }
+
+                ghost.style.left = `${e.clientX + 12}px`;
+                ghost.style.top = `${e.clientY + 12}px`;
+
+                svg.querySelectorAll('.node-drop-target').forEach(el => el.classList.remove('node-drop-target'));
+                const elUnder = document.elementFromPoint(e.clientX, e.clientY);
+                const targetGroup = elUnder ? elUnder.closest('.node-group') : null;
+                const candidateId = targetGroup ? targetGroup.getAttribute('data-node-id') : null;
+
+                dragState.targetId = null;
+                if (candidateId && candidateId !== dragState.nodeId) {
+                    const source = findNodeAndParent(dragState.nodeId);
+                    const target = findNodeAndParent(candidateId);
+                    if (source && target && target.node.type !== 'staff' && !isDescendant(source.node, candidateId)) {
+                        targetGroup.classList.add('node-drop-target');
+                        dragState.targetId = candidateId;
+                    }
+                }
+            });
+
+            function finishDrag() {
+                if (!dragState) return;
+                const currentDrag = dragState;
+                dragState = null;
+
+                ghost.classList.add('hidden');
+                svg.querySelectorAll('.node-dragging, .node-drop-target').forEach(el => {
+                    el.classList.remove('node-dragging', 'node-drop-target');
+                });
+
+                if (!currentDrag.active) {
+                    selectNode(currentDrag.nodeId);
+                    return;
+                }
+                if (currentDrag.targetId) {
+                    reparentNode(currentDrag.nodeId, currentDrag.targetId);
+                }
+            }
+
+            window.addEventListener('pointerup', finishDrag);
+            window.addEventListener('pointercancel', finishDrag);
+
+            // Soporte de teclado sobre tarjetas SVG
+            svg.addEventListener('keydown', (e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                const group = e.target.closest('.node-group');
+                if (!group) return;
+                e.preventDefault();
+                const nodeId = group.getAttribute('data-node-id');
+                if (nodeId) selectNode(nodeId);
+            });
+        }
+
+        // ==========================================
+        // 7. GESTIÓN DE METADATOS SGC, LOGO Y MODALES
+        // ==========================================
+        function renderMetaInfo() {
+            const logoTextEl = document.getElementById('docLogo');
+            const logoImgEl = document.getElementById('docLogoImg');
+            if (docMeta.logoImage) {
+                logoImgEl.src = docMeta.logoImage;
+                logoImgEl.classList.remove('hidden');
+                logoTextEl.classList.add('hidden');
+            } else {
+                logoImgEl.removeAttribute('src');
+                logoImgEl.classList.add('hidden');
+                logoTextEl.classList.remove('hidden');
+                logoTextEl.textContent = docMeta.logo;
+            }
+
+            document.getElementById('docVersion').textContent = docMeta.version;
+            document.getElementById('docDate').textContent = docMeta.date;
+            document.getElementById('docElaborado').textContent = docMeta.preparedBy;
+            document.getElementById('docCargoElab').textContent = docMeta.preparedRole;
+            document.getElementById('docRevisado').textContent = docMeta.reviewedBy;
+            document.getElementById('docCargoRev').textContent = docMeta.reviewedRole;
+            document.getElementById('docAprobado').textContent = docMeta.approvedBy;
+            document.getElementById('docCargoApr').textContent = docMeta.approvedRole;
+
+            const tbody = document.getElementById('versionTableBody');
+            tbody.innerHTML = '';
+            const visibleVersions = docMeta.versions.slice(-4);
+            visibleVersions.forEach((v, i) => {
+                const isLast = i === visibleVersions.length - 1;
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${isLast ? `<strong>${escapeHtml(v.ver)}</strong>` : escapeHtml(v.ver)}</td>
+                    <td>${isLast ? `<strong>${escapeHtml(v.desc)}</strong>` : escapeHtml(v.desc)}</td>
+                    <td>${escapeHtml(v.resp)}</td>
+                    <td>${escapeHtml(v.date)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateModalLogoPreview() {
+            const preview = document.getElementById('metaLogoPreview');
+            const btnClear = document.getElementById('btnClearLogoImage');
+            if (draftLogoImage) {
+                preview.src = draftLogoImage;
+                preview.classList.remove('hidden');
+                btnClear.classList.remove('hidden');
+            } else {
+                preview.removeAttribute('src');
+                preview.classList.add('hidden');
+                btnClear.classList.add('hidden');
+            }
+        }
+
+        function renderModalVersions() {
+            const container = document.getElementById('modalVersionsList');
+            container.innerHTML = '';
+
+            draftVersions.forEach((v, idx) => {
+                const row = document.createElement('div');
+                row.className = 'grid grid-cols-12 gap-1.5 items-center bg-slate-50 p-1.5 rounded border border-slate-200';
+                row.innerHTML = `
+                    <input type="text" data-field="ver" data-idx="${idx}" value="${escapeHtml(v.ver)}" class="col-span-2 border rounded px-1.5 py-1" placeholder="Ver.">
+                    <input type="text" data-field="desc" data-idx="${idx}" value="${escapeHtml(v.desc)}" class="col-span-5 border rounded px-1.5 py-1" placeholder="Descripción">
+                    <input type="text" data-field="resp" data-idx="${idx}" value="${escapeHtml(v.resp)}" class="col-span-2 border rounded px-1.5 py-1" placeholder="Responsable">
+                    <input type="text" data-field="date" data-idx="${idx}" value="${escapeHtml(v.date)}" class="col-span-2 border rounded px-1.5 py-1" placeholder="Fecha">
+                    <button type="button" data-remove-idx="${idx}" class="col-span-1 text-rose-600 hover:bg-rose-100 rounded py-1 font-bold text-center" title="Eliminar registro">&times;</button>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function openMetaModal() {
+            document.getElementById('metaLogo').value = docMeta.logo;
+            document.getElementById('metaVersion').value = docMeta.version;
+            document.getElementById('metaDate').value = docMeta.date;
+            document.getElementById('metaElaborado').value = docMeta.preparedBy;
+            document.getElementById('metaCargoElab').value = docMeta.preparedRole;
+            document.getElementById('metaRevisado').value = docMeta.reviewedBy;
+            document.getElementById('metaCargoRev').value = docMeta.reviewedRole;
+            document.getElementById('metaAprobado').value = docMeta.approvedBy;
+            document.getElementById('metaCargoApr').value = docMeta.approvedRole;
+
+            // Trabajar sobre borradores para que Cancelar descarte cambios sin mutar docMeta
+            draftVersions = cloneDeep(docMeta.versions);
+            draftLogoImage = docMeta.logoImage || '';
+            updateModalLogoPreview();
+            renderModalVersions();
+
+            const modal = document.getElementById('modal-meta');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const modal = document.getElementById(id);
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            if (id === 'modal-confirm') {
+                pendingConfirmAction = null;
+            }
+        }
+
+        function addVersionRow() {
+            const nextNum = String(draftVersions.length + 1).padStart(2, '0');
+            const today = new Date().toLocaleDateString('es-CL').replace(/\//g, '-');
+            draftVersions.push({
+                ver: nextNum,
+                desc: 'Actualización de estructura organizacional',
+                resp: document.getElementById('metaElaborado').value || docMeta.preparedBy,
+                date: today
+            });
+            document.getElementById('metaVersion').value = nextNum;
+            document.getElementById('metaDate').value = today;
+            renderModalVersions();
+        }
+
+        function saveMetaModal() {
+            pushUndoSnapshot();
+            docMeta.logo = document.getElementById('metaLogo').value.trim() || 'Klin';
+            docMeta.logoImage = draftLogoImage;
+            docMeta.version = document.getElementById('metaVersion').value;
+            docMeta.date = document.getElementById('metaDate').value;
+            docMeta.preparedBy = document.getElementById('metaElaborado').value;
+            docMeta.preparedRole = document.getElementById('metaCargoElab').value;
+            docMeta.reviewedBy = document.getElementById('metaRevisado').value;
+            docMeta.reviewedRole = document.getElementById('metaCargoRev').value;
+            docMeta.approvedBy = document.getElementById('metaAprobado').value;
+            docMeta.approvedRole = document.getElementById('metaCargoApr').value;
+            docMeta.versions = cloneDeep(draftVersions);
+
+            saveStateToStorage();
+            renderMetaInfo();
+            closeModal('modal-meta');
+            showToast('Datos SGC actualizados correctamente');
+        }
+
+        function handleLogoFileChange(file) {
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast('Formato no válido. Usa PNG, JPG, SVG o WebP.');
+                return;
+            }
+            if (file.size > MAX_LOGO_BYTES) {
+                showToast('La imagen supera los 500 KB permitidos.');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = () => {
+                draftLogoImage = String(reader.result || '');
+                updateModalLogoPreview();
+            };
+            reader.onerror = () => {
+                showToast('No se pudo leer el archivo de imagen.');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function showConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            pendingConfirmAction = onConfirm;
+            const modal = document.getElementById('modal-confirm');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // ==========================================
+        // 8. CONTROL DE ZOOM Y EXPORTACIONES
+        // ==========================================
+        function changeZoom(delta) {
+            currentZoom = Math.min(1.5, Math.max(0.35, +(currentZoom + delta).toFixed(2)));
+            applyZoom();
+        }
+
+        function fitZoom() {
+            const workspace = document.getElementById('workspace');
+            const sheetWidthPx = 1122;
+            const sheetHeightPx = 794;
+            const scaleW = (workspace.clientWidth - 48) / sheetWidthPx;
+            const scaleH = (workspace.clientHeight - 48) / sheetHeightPx;
+            currentZoom = Math.min(1, Math.max(0.35, +Math.min(scaleW, scaleH).toFixed(2)));
+            applyZoom();
+        }
+
+        function applyZoom() {
+            const sheet = document.getElementById('a4Sheet');
+            sheet.style.transform = `scale(${currentZoom})`;
+            document.getElementById('zoomLabel').textContent = `${Math.round(currentZoom * 100)}%`;
+        }
+
+        function triggerBlobDownload(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function getSafeVersionTag() {
+            return String(docMeta.version || '01').replace(/[^a-zA-Z0-9_-]/g, '');
+        }
+
+        function exportToJSON() {
+            const payload = JSON.stringify({
+                schemaVersion: 1,
+                exportedAt: new Date().toISOString(),
+                orgTree,
+                docMeta
+            }, null, 2);
+            const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
+            triggerBlobDownload(blob, `organigrama_sgc_v${getSafeVersionTag()}.json`);
+            showToast('Respaldo JSON descargado');
+        }
+
+        function importFromJSON(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const parsed = JSON.parse(String(reader.result || ''));
+                    const validTree = normalizeTree(parsed.orgTree || parsed);
+                    if (!validTree) {
+                        showToast('El archivo JSON no contiene un organigrama válido.');
+                        return;
+                    }
+                    pushUndoSnapshot();
+                    orgTree = validTree;
+                    if (parsed.docMeta) {
+                        docMeta = normalizeMeta(parsed.docMeta);
+                    }
+                    saveStateToStorage();
+                    renderMetaInfo();
+                    selectNode(orgTree.id);
+                    showToast('Organigrama importado correctamente');
+                } catch (err) {
+                    showToast('Error al leer el JSON: formato inválido.');
+                }
+            };
+            reader.onerror = () => {
+                showToast('No se pudo leer el archivo seleccionado.');
+            };
+            reader.readAsText(file, 'utf-8');
+        }
+
+        /**
+         * Construye un SVG autónomo sin anillo de selección y con fondo blanco sólido.
+         */
+        function buildStandaloneSvgString() {
+            const svgEl = document.getElementById('orgSvg');
+            const clone = svgEl.cloneNode(true);
+            clone.querySelectorAll('.selection-ring').forEach(ring => ring.remove());
+            clone.removeAttribute('class');
+            clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+
+            const vb = (svgEl.getAttribute('viewBox') || '0 0 900 420').trim().split(/\s+/).map(Number);
+            const [vx, vy, vw, vh] = vb.length === 4 && vb.every(Number.isFinite) ? vb : [0, 0, 900, 420];
+            clone.setAttribute('width', String(Math.round(vw)));
+            clone.setAttribute('height', String(Math.round(vh)));
+
+            const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+            bgRect.setAttribute('x', String(vx));
+            bgRect.setAttribute('y', String(vy));
+            bgRect.setAttribute('width', String(vw));
+            bgRect.setAttribute('height', String(vh));
+            bgRect.setAttribute('fill', '#ffffff');
+            clone.insertBefore(bgRect, clone.firstChild);
+
+            return `<?xml version="1.0" encoding="UTF-8"?>\n${new XMLSerializer().serializeToString(clone)}`;
+        }
+
+        function exportToSVG() {
+            const svgString = buildStandaloneSvgString();
+            const blob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+            triggerBlobDownload(blob, `organigrama_sgc_v${getSafeVersionTag()}.svg`);
+            showToast('Archivo SVG exportado');
+        }
+
+        function exportToPNG() {
+            const svgString = buildStandaloneSvgString();
+            const svgEl = document.getElementById('orgSvg');
+            const vb = (svgEl.getAttribute('viewBox') || '0 0 900 420').trim().split(/\s+/).map(Number);
+            const vw = vb[2] || 900;
+            const vh = vb[3] || 420;
+            const scale = 2;
+
+            const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(svgBlob);
+            const img = new Image();
+
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(vw * scale);
+                canvas.height = Math.round(vh * scale);
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                URL.revokeObjectURL(url);
+
+                canvas.toBlob((pngBlob) => {
+                    if (!pngBlob) {
+                        showToast('No se pudo generar la imagen PNG.');
+                        return;
+                    }
+                    triggerBlobDownload(pngBlob, `organigrama_sgc_v${getSafeVersionTag()}.png`);
+                    showToast('Imagen PNG exportada');
+                }, 'image/png');
+            };
+
+            img.onerror = () => {
+                URL.revokeObjectURL(url);
+                showToast('Error al renderizar el PNG desde el SVG.');
+            };
+            img.src = url;
+        }
+
+        function exportToPDF() {
+            showToast('Preparando documento A4 Horizontal para guardar como PDF...');
+            setTimeout(() => {
+                window.print();
+            }, 350);
+        }
+
+        // ==========================================
+        // 9. NOTIFICACIONES Y EVENTOS GLOBALES
+        // ==========================================
+        let toastTimer;
+        function showToast(msg) {
+            const toast = document.getElementById('toastMsg');
+            toast.textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        function bindEvents() {
+            // Controles de barra superior
+            document.getElementById('btnZoomOut').addEventListener('click', () => changeZoom(-0.1));
+            document.getElementById('btnZoomIn').addEventListener('click', () => changeZoom(0.1));
+            document.getElementById('btnZoomFit').addEventListener('click', fitZoom);
+            document.getElementById('btnUndo').addEventListener('click', undo);
+            document.getElementById('btnRedo').addEventListener('click', redo);
+            document.getElementById('btnOpenMeta').addEventListener('click', openMetaModal);
+            document.getElementById('btnResetDefault').addEventListener('click', requestResetDefaultData);
+            document.getElementById('btnExportJson').addEventListener('click', exportToJSON);
+            document.getElementById('btnExportSvg').addEventListener('click', exportToSVG);
+            document.getElementById('btnExportPng').addEventListener('click', exportToPNG);
+            document.getElementById('btnExportPdf').addEventListener('click', exportToPDF);
+
+            const importInput = document.getElementById('importJsonInput');
+            document.getElementById('btnImportJson').addEventListener('click', () => importInput.click());
+            importInput.addEventListener('change', (e) => {
+                importFromJSON(e.target.files[0]);
+                e.target.value = '';
+            });
+
+            // Inspector lateral
+            const inputTitle = document.getElementById('inputTitle');
+            inputTitle.addEventListener('input', (e) => {
+                const found = findNodeAndParent(selectedNodeId);
+                if (!found) return;
+                if (titleSnapshotPending) {
+                    pushUndoSnapshot();
+                    titleSnapshotPending = false;
+                }
+                found.node.title = e.target.value || 'SIN NOMBRE';
+                saveStateToStorage();
+                renderOrgChart();
+            });
+            inputTitle.addEventListener('blur', () => {
+                titleSnapshotPending = true;
+            });
+
+            document.getElementById('inputStyle').addEventListener('change', (e) => {
+                const found = findNodeAndParent(selectedNodeId);
+                if (!found) return;
+                pushUndoSnapshot();
+                found.node.style = e.target.value;
+                saveStateToStorage();
+                renderOrgChart();
+            });
+
+            document.getElementById('inputRelation').addEventListener('change', (e) => {
+                const found = findNodeAndParent(selectedNodeId);
+                if (!found || !found.parent) return;
+                if (e.target.value === 'staff' && found.node.children && found.node.children.length > 0) {
+                    showToast('Un cargo Staff lateral no puede tener sub-áreas dependientes.');
+                    e.target.value = 'line';
+                    return;
+                }
+                pushUndoSnapshot();
+                found.node.type = e.target.value;
+                saveStateToStorage();
+                selectNode(selectedNodeId);
+            });
+
+            document.getElementById('btnMovePrev').addEventListener('click', () => moveSelectedNodeSibling(-1));
+            document.getElementById('btnMoveNext').addEventListener('click', () => moveSelectedNodeSibling(1));
+            document.getElementById('inputParent').addEventListener('change', (e) => {
+                reparentNode(selectedNodeId, e.target.value);
+            });
+            document.getElementById('btnAddLine').addEventListener('click', () => addChildNode('line'));
+            document.getElementById('btnAddStaff').addEventListener('click', () => addChildNode('staff'));
+            document.getElementById('btnDeleteNode').addEventListener('click', requestDeleteSelectedNode);
+
+            // Modal SGC
+            document.getElementById('btnCloseMetaX').addEventListener('click', () => closeModal('modal-meta'));
+            document.getElementById('btnCancelMeta').addEventListener('click', () => closeModal('modal-meta'));
+            document.getElementById('btnSaveMeta').addEventListener('click', saveMetaModal);
+            document.getElementById('btnAddVersionRow').addEventListener('click', addVersionRow);
+
+            const logoFileInput = document.getElementById('metaLogoFile');
+            document.getElementById('btnUploadLogo').addEventListener('click', () => logoFileInput.click());
+            logoFileInput.addEventListener('change', (e) => {
+                handleLogoFileChange(e.target.files[0]);
+                e.target.value = '';
+            });
+            document.getElementById('btnClearLogoImage').addEventListener('click', () => {
+                draftLogoImage = '';
+                updateModalLogoPreview();
+            });
+
+            // Delegación de eventos en filas de versiones dentro del modal
+            const versionsContainer = document.getElementById('modalVersionsList');
+            versionsContainer.addEventListener('input', (e) => {
+                const idx = Number(e.target.getAttribute('data-idx'));
+                const field = e.target.getAttribute('data-field');
+                if (Number.isInteger(idx) && field && draftVersions[idx]) {
+                    draftVersions[idx][field] = e.target.value;
+                }
+            });
+            versionsContainer.addEventListener('click', (e) => {
+                const removeBtn = e.target.closest('[data-remove-idx]');
+                if (!removeBtn) return;
+                const idx = Number(removeBtn.getAttribute('data-remove-idx'));
+                if (Number.isInteger(idx)) {
+                    draftVersions.splice(idx, 1);
+                    renderModalVersions();
+                }
+            });
+
+            // Modal de confirmación
+            document.getElementById('btnConfirmCloseX').addEventListener('click', () => closeModal('modal-confirm'));
+            document.getElementById('btnConfirmCancel').addEventListener('click', () => closeModal('modal-confirm'));
+            document.getElementById('btnConfirmOk').addEventListener('click', () => {
+                const action = pendingConfirmAction;
+                closeModal('modal-confirm');
+                if (typeof action === 'function') action();
+            });
+
+            // Cerrar modales al hacer clic en el backdrop
+            ['modal-meta', 'modal-confirm'].forEach(modalId => {
+                const modalEl = document.getElementById(modalId);
+                modalEl.addEventListener('click', (e) => {
+                    if (e.target === modalEl) closeModal(modalId);
+                });
+            });
+
+            // Atajos globales: Escape para cerrar modales, Ctrl+Z / Ctrl+Y para Undo/Redo fuera de inputs
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    closeModal('modal-confirm');
+                    closeModal('modal-meta');
+                    return;
+                }
+                const tag = document.activeElement ? document.activeElement.tagName : '';
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+                if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+                    e.preventDefault();
+                    undo();
+                } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) {
+                    e.preventDefault();
+                    redo();
+                }
+            });
+
+            setupSvgInteractions();
+        }
+
+        // Inicialización al cargar la página
+        window.addEventListener('load', () => {
+            loadStateFromStorage();
+            bindEvents();
+            renderMetaInfo();
+            const initialSelection = findNodeAndParent(selectedNodeId) ? selectedNodeId : orgTree.id;
+            selectNode(initialSelection);
+            updateHistoryButtons();
+            fitZoom();
+        });
+
+        window.addEventListener('resize', fitZoom);
+    </script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+# Sistema operativo y editores
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+.idea/
+
+# Dependencias y compilación (Fase 2)
+node_modules/
+dist/
+build/
+coverage/
+
+# Entornos y logs
+.env
+.env.local
+.env.*.local
+*.log

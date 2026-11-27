@@ -1,10 +1,10 @@
-# Editor de Organigrama SGC - Klin / SGC Org Chart Editor
+# Editor de Organigrama SGC / SGC Org Chart Editor
 
 > **Español** | [English](#english)
 
 ## Español
 
-Editor visual interactivo de organigramas corporativos diseñado para documentos del **Sistema de Gestión de Calidad (SGC)** en formato **A4 horizontal (Landscape)**, contenido en un único archivo HTML autocontenido ([editor_de_organigrama_sgc_klin.html](editor_de_organigrama_sgc_klin.html)).
+Editor visual interactivo de organigramas corporativos diseñado para documentos del **Sistema de Gestión de Calidad (SGC)** en formato **A4 horizontal (Landscape)**, contenido en un único archivo HTML autocontenido ([editor_de_organigrama_sgc.html](editor_de_organigrama_sgc.html)).
 
 ### Características principales
 - **Documento SGC A4 Horizontal:** Encabezado institucional (logo en texto o imagen, versión, fecha y firmas de Elaborado / Revisado / Aprobado) y tabla de control de cambios al pie de página.
@@ -22,7 +22,7 @@ Editor visual interactivo de organigramas corporativos diseñado para documentos
 
 ### Uso rápido
 1. Descarga o clona este repositorio.
-2. Abre [editor_de_organigrama_sgc_klin.html](editor_de_organigrama_sgc_klin.html) directamente en cualquier navegador moderno (no requiere servidor).
+2. Abre [editor_de_organigrama_sgc.html](editor_de_organigrama_sgc.html) directamente en cualquier navegador moderno (no requiere servidor).
 
 ### Hoja de ruta
 - **Fase 2:** Evolución a proyecto modular con Vite, TypeScript, Tailwind CSS compilado offline y pruebas unitarias automatizadas.
@@ -33,7 +33,7 @@ Editor visual interactivo de organigramas corporativos diseñado para documentos
 
 ## English
 
-Interactive visual organizational chart editor tailored for **Quality Management System (QMS / SGC)** documents in **A4 Landscape** format, delivered as a single self-contained HTML file ([editor_de_organigrama_sgc_klin.html](editor_de_organigrama_sgc_klin.html)).
+Interactive visual organizational chart editor tailored for **Quality Management System (QMS / SGC)** documents in **A4 Landscape** format, delivered as a single self-contained HTML file ([editor_de_organigrama_sgc.html](editor_de_organigrama_sgc.html)).
 
 ### Key Features
 - **A4 Landscape QMS Document:** Institutional header (text or image logo, version, date, and Prepared / Reviewed / Approved signatures) plus a revision history footer table.
@@ -51,7 +51,7 @@ Interactive visual organizational chart editor tailored for **Quality Management
 
 ### Quick Start
 1. Download or clone this repository.
-2. Open [editor_de_organigrama_sgc_klin.html](editor_de_organigrama_sgc_klin.html) directly in any modern browser (no server required).
+2. Open [editor_de_organigrama_sgc.html](editor_de_organigrama_sgc.html) directly in any modern browser (no server required).
 
 ### Roadmap
 - **Phase 2:** Modular architecture with Vite, TypeScript, offline-compiled Tailwind CSS, and automated unit tests.

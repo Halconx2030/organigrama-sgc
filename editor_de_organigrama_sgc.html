@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Editor de Organigrama SGC - Klin</title>
+    <title>Editor de Organigrama SGC</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
@@ -128,7 +128,7 @@
     <!-- BARRA SUPERIOR DE HERRAMIENTAS (No se imprime) -->
     <header class="no-print bg-slate-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-md z-20 shrink-0">
         <div class="flex items-center gap-3">
-            <div class="bg-sky-500 text-white font-extrabold px-2.5 py-1 rounded-lg text-lg tracking-tight">Klin</div>
+            <div class="bg-sky-500 text-white font-extrabold px-2.5 py-1 rounded-lg text-lg tracking-tight">SGC</div>
             <div>
                 <h1 class="text-sm sm:text-base font-bold leading-tight">Gestor de Organigrama SGC</h1>
                 <p class="text-[11px] text-slate-400 hidden sm:block">Haz clic en un cargo para editarlo o arrástralo sobre otro para reasignar dependencia</p>
@@ -287,7 +287,7 @@
                     <tbody>
                         <tr>
                             <td rowspan="2" style="width: 15%; text-align: center; font-weight: 800; font-size: 17pt; color: #0369a1; letter-spacing: -0.5px;" id="docLogoCell">
-                                <span id="docLogo">Klin</span>
+                                <span id="docLogo">Mi Empresa</span>
                                 <img id="docLogoImg" alt="Logo empresa" class="hidden mx-auto max-h-11 max-w-full object-contain">
                             </td>
                             <td rowspan="2" style="width: 45%; text-align: center; font-weight: 700; font-size: 9pt; background-color: #f8fafc;">
@@ -475,7 +475,7 @@
         // ==========================================
         // 1. CONSTANTES Y ESTRUCTURA DE DATOS INICIAL
         // ==========================================
-        const STORAGE_KEY = 'klin_sgc_orgchart_v1';
+        const STORAGE_KEY = 'sgc_orgchart_v1';
         const MAX_UNDO_HISTORY = 40;
         const MAX_LOGO_BYTES = 500 * 1024;
         const VALID_STYLES = new Set(['primary', 'highlight', 'soft']);
@@ -601,7 +601,7 @@
         };
 
         const DEFAULT_META = {
-            logo: 'Klin',
+            logo: 'Mi Empresa',
             logoImage: '',
             version: '04',
             date: '01-03-2026',
@@ -1499,7 +1499,7 @@
 
         function saveMetaModal() {
             pushUndoSnapshot();
-            docMeta.logo = document.getElementById('metaLogo').value.trim() || 'Klin';
+            docMeta.logo = document.getElementById('metaLogo').value.trim() || 'Mi Empresa';
             docMeta.logoImage = draftLogoImage;
             docMeta.version = document.getElementById('metaVersion').value;
             docMeta.date = document.getElementById('metaDate').value;

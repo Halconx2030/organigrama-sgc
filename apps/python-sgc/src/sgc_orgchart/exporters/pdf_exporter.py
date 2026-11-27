@@ -1,0 +1,277 @@
+"""Exportador PDF A4 Horizontal (Landscape) vectorial determinista con ReportLab."""
+
+from __future__ import annotations
+
+import base64
+from io import BytesIO
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfgen.canvas import Canvas
+
+from sgc_orgchart.domain.defaults import DEFAULT_COMPANY_THEME
+from sgc_orgchart.domain.models import CompanyTheme, DocumentMeta, OrgNode
+from sgc_orgchart.layout.constants import BOX_H, BUS_OFFSET, STAFF_H, STAFF_W
+from sgc_orgchart.layout.metrics import PositionedNode, compute_layout
+from sgc_orgchart.layout.text_fit import compute_adaptive_font_size, wrap_text_lines
+
+
+def _rl_color(hex_str: str) -> colors.Color:
+    return colors.HexColor(hex_str)
+
+
+def _decode_logo_image(data_url: str) -> ImageReader | None:
+    if not data_url.startswith("data:image/") or ";base64," not in data_url:
+        return None
+    try:
+        _, b64_part = data_url.split(";base64,", 1)
+        raw = base64.b64decode(b64_part)
+        return ImageReader(BytesIO(raw))
+    except Exception:
+        return None
+
+
+def _draw_sgc_header(c: Canvas, meta: DocumentMeta, page_w: float, page_h: float) -> float:
+    margin_x = 9 * mm
+    top_y = page_h - 7 * mm
+    usable_w = page_w - 2 * margin_x
+    header_h = 20 * mm
+    bottom_y = top_y - header_h
+
+    c.setStrokeColor(colors.HexColor("#334155"))
+    c.setLineWidth(0.75)
+    c.rect(margin_x, bottom_y, usable_w, header_h, stroke=1, fill=0)
+
+    col_logo_w = usable_w * 0.15
+    col_title_w = usable_w * 0.45
+    col_right_x = margin_x + col_logo_w + col_title_w
+    col_ver_w = usable_w * 0.22
+    mid_y = bottom_y + header_h * 0.5
+
+    # Divisiones verticales y horizontales
+    c.line(margin_x + col_logo_w, bottom_y, margin_x + col_logo_w, top_y)
+    c.line(col_right_x, bottom_y, col_right_x, top_y)
+    c.line(col_right_x, mid_y, margin_x + usable_w, mid_y)
+    c.line(col_right_x + col_ver_w, mid_y, col_right_x + col_ver_w, top_y)
+
+    # Logo o texto
+    img_reader = _decode_logo_image(meta.logoImage)
+    if img_reader is not None:
+        c.drawImage(
+            img_reader,
+            margin_x + 2 * mm,
+            bottom_y + 2 * mm,
+            width=col_logo_w - 4 * mm,
+            height=header_h - 4 * mm,
+            preserveAspectRatio=True,
+            anchor="c",
+            mask="auto",
+        )
+    else:
+        c.setFillColor(colors.HexColor("#0369a1"))
+        c.setFont("Helvetica-Bold", 11)
+        c.drawCentredString(margin_x + col_logo_w / 2.0, bottom_y + header_h * 0.43, meta.logo[:20])
+
+    # Título central
+    c.setFillColor(colors.HexColor("#0f172a"))
+    c.setFont("Helvetica-Bold", 8.5)
+    c.drawCentredString(
+        margin_x + col_logo_w + col_title_w / 2.0,
+        bottom_y + header_h * 0.62,
+        "SISTEMA DE GESTIÓN DE CALIDAD",
+    )
+    c.setFont("Helvetica-Bold", 11)
+    c.drawCentredString(
+        margin_x + col_logo_w + col_title_w / 2.0, bottom_y + header_h * 0.26, "ORGANIGRAMA"
+    )
+
+    # Versión, fecha y página
+    c.setFont("Helvetica", 7)
+    c.drawString(col_right_x + 2 * mm, mid_y + 5.5 * mm, f"VERSIÓN: {meta.version}")
+    c.drawString(col_right_x + 2 * mm, mid_y + 2 * mm, f"FECHA: {meta.date}")
+    c.drawString(col_right_x + col_ver_w + 2 * mm, mid_y + 4 * mm, "PÁGINA: 1 de 1")
+
+    # Firmas Elaborado / Revisado / Aprobado
+    sig_w = (usable_w - col_logo_w - col_title_w) / 3.0
+    signatures = [
+        ("Elaborado por:", meta.preparedBy, meta.preparedRole),
+        ("Revisado por:", meta.reviewedBy, meta.reviewedRole),
+        ("Aprobado por:", meta.approvedBy, meta.approvedRole),
+    ]
+    for idx, (label, person, role) in enumerate(signatures):
+        sx = col_right_x + idx * sig_w
+        if idx > 0:
+            c.line(sx, bottom_y, sx, mid_y)
+        c.setFont("Helvetica-Bold", 5.8)
+        c.drawString(sx + 1.5 * mm, bottom_y + 6.3 * mm, label)
+        c.setFont("Helvetica", 5.8)
+        c.drawString(sx + 1.5 * mm, bottom_y + 3.8 * mm, person[:24])
+        c.drawString(sx + 1.5 * mm, bottom_y + 1.3 * mm, role[:24])
+
+    return bottom_y
+
+
+def _draw_sgc_footer(c: Canvas, meta: DocumentMeta, page_w: float) -> float:
+    margin_x = 9 * mm
+    bottom_y = 7 * mm
+    usable_w = page_w - 2 * margin_x
+    table_w = usable_w * 0.68
+    visible_versions = meta.versions[-4:]
+    row_h = 4.2 * mm
+    total_h = (len(visible_versions) + 1) * row_h
+
+    c.setStrokeColor(colors.HexColor("#475569"))
+    c.setLineWidth(0.6)
+    c.setFillColor(colors.HexColor("#e2e8f0"))
+    c.rect(margin_x, bottom_y + len(visible_versions) * row_h, table_w, row_h, stroke=1, fill=1)
+
+    col_ratios = [0.10, 0.56, 0.20, 0.14]
+    headers = ["Versión", "Cambios realizados", "Responsable", "Fecha"]
+    c.setFillColor(colors.HexColor("#0f172a"))
+    c.setFont("Helvetica-Bold", 6.2)
+
+    cx = margin_x
+    for ratio, title in zip(col_ratios, headers, strict=True):
+        w = table_w * ratio
+        c.rect(cx, bottom_y + len(visible_versions) * row_h, w, row_h, stroke=1, fill=0)
+        c.drawString(cx + 1.5 * mm, bottom_y + len(visible_versions) * row_h + 1.3 * mm, title)
+        cx += w
+
+    for r_idx, entry in enumerate(visible_versions):
+        ry = bottom_y + (len(visible_versions) - 1 - r_idx) * row_h
+        is_last = r_idx == len(visible_versions) - 1
+        c.setFont("Helvetica-Bold" if is_last else "Helvetica", 5.8)
+        values = [entry.ver[:8], entry.desc[:58], entry.resp[:20], entry.date[:14]]
+        cx = margin_x
+        for ratio, val in zip(col_ratios, values, strict=True):
+            w = table_w * ratio
+            c.rect(cx, ry, w, row_h, stroke=1, fill=0)
+            c.drawString(cx + 1.5 * mm, ry + 1.3 * mm, val)
+            cx += w
+
+    c.setFillColor(colors.HexColor("#475569"))
+    c.setFont("Helvetica-Oblique", 6.5)
+    c.drawRightString(
+        margin_x + usable_w,
+        bottom_y + 1.5 * mm,
+        "La impresión o copia de este documento constituye una Copia No Controlada.",
+    )
+    return bottom_y + total_h
+
+
+def _draw_pdf_box(
+    c: Canvas,
+    node: PositionedNode,
+    is_staff: bool,
+    theme: CompanyTheme,
+    origin_x: float,
+    origin_top_y: float,
+    vb_x: float,
+    scale: float,
+) -> None:
+    bx = origin_x + (node.x - node.width / 2.0 - vb_x) * scale
+    by_top = origin_top_y - node.y * scale
+    bw = node.width * scale
+    bh = node.height * scale
+    by = by_top - bh
+
+    fill_hex = theme.primaryColor
+    if node.style == "soft":
+        fill_hex = theme.softColor
+    elif node.style == "highlight":
+        fill_hex = theme.highlightColor
+
+    c.setFillColor(_rl_color(fill_hex))
+    stroke_col = (
+        _rl_color(theme.highlightColor) if node.style == "highlight" else colors.HexColor("#334155")
+    )
+    c.setStrokeColor(stroke_col)
+    c.setLineWidth(1.0 if node.style == "highlight" else 0.4)
+    c.roundRect(bx, by, bw, bh, radius=4 * scale, stroke=1, fill=1)
+
+    lines = wrap_text_lines(node.title, 15 if is_staff else 18)
+    raw_font = compute_adaptive_font_size(lines, node.width, node.height, is_staff)
+    font_pt = raw_font * scale
+    c.setFillColor(colors.HexColor("#0f172a"))
+    c.setFont("Helvetica-Bold", max(4.0, font_pt))
+    line_h = (raw_font + 2.2) * scale
+    total_h = (len(lines) - 1) * line_h
+    center_y = by + bh / 2.0 + total_h / 2.0 - font_pt * 0.35
+    for idx, line in enumerate(lines):
+        c.drawCentredString(bx + bw / 2.0, center_y - idx * line_h, line)
+
+
+def _draw_pdf_tree(
+    c: Canvas,
+    node: PositionedNode,
+    theme: CompanyTheme,
+    origin_x: float,
+    origin_top_y: float,
+    vb_x: float,
+    scale: float,
+) -> None:
+    def to_px(svg_x: float) -> float:
+        return origin_x + (svg_x - vb_x) * scale
+
+    def to_py(svg_y: float) -> float:
+        return origin_top_y - svg_y * scale
+
+    c.setStrokeColor(colors.HexColor("#1e293b"))
+    c.setLineWidth(max(0.5, 1.2 * scale))
+    p_bottom = to_py(node.y + BOX_H)
+    nx = to_px(node.x)
+
+    if node.line_children:
+        first_c = node.line_children[0]
+        last_c = node.line_children[-1]
+        bus_y = to_py(first_c.y - BUS_OFFSET)
+        c.line(nx, p_bottom, nx, bus_y)
+        if len(node.line_children) > 1:
+            c.line(to_px(first_c.x), bus_y, to_px(last_c.x), bus_y)
+        for child in node.line_children:
+            cx = to_px(child.x)
+            c.line(cx, bus_y, cx, to_py(child.y))
+    elif node.staff_children:
+        last_s = node.staff_children[-1]
+        c.line(nx, p_bottom, nx, to_py(last_s.y + STAFF_H / 2.0))
+
+    for staff in node.staff_children:
+        mid_y = to_py(staff.y + STAFF_H / 2.0)
+        c.line(nx, mid_y, to_px(staff.x - STAFF_W / 2.0), mid_y)
+        _draw_pdf_box(c, staff, True, theme, origin_x, origin_top_y, vb_x, scale)
+
+    _draw_pdf_box(c, node, False, theme, origin_x, origin_top_y, vb_x, scale)
+    for child in node.line_children:
+        _draw_pdf_tree(c, child, theme, origin_x, origin_top_y, vb_x, scale)
+
+
+def export_to_pdf(
+    org_tree: OrgNode,
+    doc_meta: DocumentMeta,
+    theme: CompanyTheme | None = None,
+) -> bytes:
+    """Genera un PDF A4 Horizontal vectorial determinista con encabezado y pie SGC."""
+    active_theme = theme or DEFAULT_COMPANY_THEME
+    page_w, page_h = landscape(A4)
+    buf = BytesIO()
+    c = Canvas(buf, pagesize=(page_w, page_h))
+
+    header_bottom = _draw_sgc_header(c, doc_meta, page_w, page_h)
+    footer_top = _draw_sgc_footer(c, doc_meta, page_w)
+
+    margin_x = 9 * mm
+    avail_w = page_w - 2 * margin_x
+    avail_h = max(40.0, header_bottom - footer_top - 6 * mm)
+
+    layout = compute_layout(org_tree)
+    vb = layout.view_box
+    scale = min(avail_w / vb.width, avail_h / vb.height)
+    origin_x = margin_x + (avail_w - vb.width * scale) / 2.0
+    origin_top_y = footer_top + 3 * mm + (avail_h + vb.height * scale) / 2.0
+
+    _draw_pdf_tree(c, layout.root, active_theme, origin_x, origin_top_y, vb.x, scale)
+    c.showPage()
+    c.save()
+    return buf.getvalue()

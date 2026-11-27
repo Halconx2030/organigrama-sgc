@@ -1,0 +1,246 @@
+{
+  "defaultTree": {
+    "id": "root",
+    "title": "GERENTE GENERAL",
+    "style": "primary",
+    "type": "line",
+    "children": [
+      {
+        "id": "sub-rrhh",
+        "title": "SUBGERENTE RRHH",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "jefe-procesos",
+            "title": "JEFE DE PROCESOS",
+            "style": "primary",
+            "type": "line",
+            "children": [
+              { "id": "jefe-remu", "title": "JEFE DE REMUNERACIONES", "style": "primary", "type": "staff", "children": [] },
+              { "id": "adm-cert", "title": "ADMINISTRATIVO CERTIFICACIÓN", "style": "soft", "type": "line", "children": [] },
+              { "id": "analista-remu", "title": "ANALISTA REMUNERACIONES", "style": "primary", "type": "line", "children": [] },
+              { "id": "analista-rrhh", "title": "ANALISTA RRHH", "style": "primary", "type": "line", "children": [] }
+            ]
+          },
+          {
+            "id": "jefe-gestion",
+            "title": "JEFE DE GESTIÓN DE PERSONAS",
+            "style": "primary",
+            "type": "line",
+            "children": [
+              { "id": "adm-rrhh", "title": "ADMINISTRATIVO RRHH", "style": "primary", "type": "line", "children": [] }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "jefe-prev",
+        "title": "JEFE PREVENCIÓN DE RIESGOS",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          { "id": "exp-prev", "title": "EXPERTO PREVENCIÓN DE RIESGOS", "style": "primary", "type": "line", "children": [] },
+          { "id": "asist-prev", "title": "ASISTENTE PREVENCIÓN RIESGOS", "style": "primary", "type": "line", "children": [] }
+        ]
+      },
+      {
+        "id": "sub-finanzas",
+        "title": "SUB GERENTE FINANZAS",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "jefe-contab",
+            "title": "JEFE DE CONTABILIDAD Y FINANZAS",
+            "style": "primary",
+            "type": "line",
+            "children": [
+              { "id": "analista-fin", "title": "ANALISTA FINANZAS", "style": "primary", "type": "staff", "children": [] },
+              { "id": "secretaria", "title": "SECRETARIA", "style": "soft", "type": "line", "children": [] }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "sub-operaciones",
+        "title": "SUB GERENTE DE OPERACIONES",
+        "style": "highlight",
+        "type": "line",
+        "children": [
+          {
+            "id": "jefe-operaciones",
+            "title": "JEFE DE OPERACIONES",
+            "style": "primary",
+            "type": "line",
+            "children": [
+              { "id": "asist-op", "title": "ASISTENTE OPERACIONES", "style": "primary", "type": "staff", "children": [] },
+              {
+                "id": "sup-zonal",
+                "title": "SUPERVISOR ZONAL ADMINISTRADOR DE CONTRATO / CLUSTER",
+                "style": "primary",
+                "type": "line",
+                "children": [
+                  {
+                    "id": "enc-turno",
+                    "title": "ENCARGADO DE TURNO",
+                    "style": "soft",
+                    "type": "line",
+                    "children": [
+                      { "id": "aux-op", "title": "AUXILIARES / OPERARIOS", "style": "soft", "type": "line", "children": [] }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "jefa-cuentas",
+        "title": "JEFA DE CUENTAS",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          { "id": "asist-com", "title": "ASISTENTE COMERCIAL", "style": "primary", "type": "line", "children": [] }
+        ]
+      },
+      {
+        "id": "jefe-asistencia",
+        "title": "JEFE CONTROL Y GESTIÓN DE ASISTENCIA",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          { "id": "analista-asist", "title": "ANALISTA DE ASISTENCIA", "style": "primary", "type": "staff", "children": [] },
+          { "id": "adm-asist", "title": "ADM. CONTROL ASISTENCIA", "style": "primary", "type": "line", "children": [] }
+        ]
+      }
+    ]
+  },
+  "defaultMeta": {
+    "logo": "Mi Empresa",
+    "logoImage": "",
+    "version": "04",
+    "date": "01-03-2026",
+    "preparedBy": "Ana Navarrete",
+    "preparedRole": "Gestión de Personas",
+    "reviewedBy": "Catalina Esquivel",
+    "reviewedRole": "Gte RRHH",
+    "approvedBy": "Ariel Maturana",
+    "approvedRole": "Gerente General",
+    "versions": [
+      { "ver": "01", "desc": "Creación", "resp": "Ana Navarrete", "date": "01-03-2024" },
+      { "ver": "02", "desc": "Creación Dpto. Control y Gestión de Asistencia / Cambio Encargado de Turno", "resp": "Ana Navarrete", "date": "03-03-2025" },
+      { "ver": "03", "desc": "Eliminación cargo KAM", "resp": "Ana Navarrete", "date": "01-03-2026" },
+      { "ver": "04", "desc": "Incorporación cargo Sub Gerente de Operaciones", "resp": "Ana Navarrete", "date": "Actualizado" }
+    ]
+  },
+  "stressTree5Levels": {
+    "id": "ceo",
+    "title": "DIRECCIÓN GENERAL CORPORATIVA",
+    "style": "primary",
+    "type": "line",
+    "children": [
+      { "id": "staff-legal", "title": "ASESORÍA LEGAL", "style": "soft", "type": "staff", "children": [] },
+      { "id": "staff-calidad", "title": "AUDITORÍA INTERNA SGC", "style": "highlight", "type": "staff", "children": [] },
+      {
+        "id": "dir-ops",
+        "title": "GERENCIA DE OPERACIONES",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          { "id": "staff-ops-1", "title": "ANALISTA DE DATOS", "style": "soft", "type": "staff", "children": [] },
+          {
+            "id": "jefe-planta",
+            "title": "JEFE DE PLANTA INDUSTRIAL",
+            "style": "primary",
+            "type": "line",
+            "children": [
+              {
+                "id": "sup-a",
+                "title": "SUPERVISOR TURNO A",
+                "style": "primary",
+                "type": "line",
+                "children": [
+                  { "id": "op-a1", "title": "OPERADOR DE LÍNEA A1", "style": "soft", "type": "line", "children": [] },
+                  { "id": "op-a2", "title": "OPERADOR DE LÍNEA A2", "style": "soft", "type": "line", "children": [] }
+                ]
+              },
+              {
+                "id": "sup-b",
+                "title": "SUPERVISOR TURNO B",
+                "style": "primary",
+                "type": "line",
+                "children": [
+                  { "id": "op-b1", "title": "OPERADOR DE LÍNEA B1", "style": "soft", "type": "line", "children": [] }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "dir-com",
+        "title": "GERENCIA COMERCIAL",
+        "style": "highlight",
+        "type": "line",
+        "children": [
+          { "id": "staff-mkt", "title": "DISEÑO Y COMUNICACIONES", "style": "soft", "type": "staff", "children": [] },
+          { "id": "jefe-ventas", "title": "JEFE DE VENTAS NACIONALES", "style": "primary", "type": "line", "children": [] }
+        ]
+      }
+    ]
+  },
+  "legacyV1Doc": {
+    "schemaVersion": 1,
+    "orgTree": {
+      "id": "root",
+      "title": "GERENCIA GENERAL",
+      "style": "primary",
+      "type": "line",
+      "children": [
+        { "id": "area-1", "title": "CALIDAD", "style": "highlight", "type": "line", "children": [] }
+      ]
+    },
+    "docMeta": {
+      "logo": "Empresa Legada S.A.",
+      "logoImage": "javascript:alert(1)",
+      "version": "02",
+      "date": "15-10-2025",
+      "elaborado": "Juan Pérez",
+      "cargoElab": "Analista SGC",
+      "revisado": "María Soto",
+      "cargoRev": "Jefa Calidad",
+      "aprobado": "Carlos Díaz",
+      "cargoApr": "Gerente General",
+      "versions": [
+        { "ver": "01", "desc": "Inicial", "resp": "Juan Pérez", "date": "01-01-2025" },
+        { "ver": "02", "desc": "Revisión anual", "resp": "María Soto", "date": "15-10-2025" }
+      ]
+    }
+  },
+  "malformedTree": {
+    "id": "root",
+    "title": "  ",
+    "style": "unknown-style",
+    "type": "staff",
+    "children": [
+      {
+        "id": "dup",
+        "title": "CARGO A",
+        "style": "primary",
+        "type": "staff",
+        "children": [
+          { "id": "forbidden-child", "title": "HIJO ILEGAL DE STAFF", "style": "soft", "type": "line", "children": [] }
+        ]
+      },
+      {
+        "id": "dup",
+        "title": "CARGO B",
+        "style": "soft",
+        "type": "line",
+        "children": []
+      }
+    ]
+  }
+}

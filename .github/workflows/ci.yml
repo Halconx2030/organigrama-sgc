@@ -1,0 +1,51 @@
+name: CI — Editor de Organigrama SGC (Dual Stack)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  web-ts:
+    name: Web TypeScript (Vite + Vitest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web-ts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: apps/web-ts/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run test:coverage
+      - run: npm run build
+      - run: npm run build:singlefile
+      - name: Verificar cero CDNs externos en singlefile
+        run: |
+          if grep -E "cdn\.tailwindcss\.com|fonts\.googleapis\.com" dist-singlefile/index.html; then
+            echo "ERROR: Se detectaron dependencias CDN externas"
+            exit 1
+          fi
+
+  python-sgc:
+    name: Python Moderno (FastAPI + NiceGUI + Pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/python-sgc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m pip install --upgrade pip
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests
+      - run: mypy src
+      - run: pytest --cov=sgc_orgchart --cov-fail-under=85

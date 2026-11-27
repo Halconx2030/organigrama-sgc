@@ -1,0 +1,93 @@
+{
+  "planId": "mp-sgc-orgchart-dual-2026",
+  "lastUpdated": "2026-11-27T18:56:00-03:00",
+  "milestones": [
+    {
+      "id": "M0",
+      "phase": "CONTRACT_DESIGN",
+      "title": "Gobernanza, Contrato Compartido y Scaffolding Paralelo",
+      "owner": "central-orchestrator",
+      "dependsOn": [],
+      "status": "completed",
+      "requiredDeliverables": [
+        "MASTER_PLAN.md",
+        "MILESTONES.json",
+        "shared/schemas/sgc-workspace.schema.json",
+        "shared/schemas/golden-trees.json",
+        "apps/web-ts/package.json",
+        "apps/python-sgc/pyproject.toml"
+      ],
+      "retryCount": 0
+    },
+    {
+      "id": "M1",
+      "phase": "PARALLEL_EXECUTION",
+      "title": "Capa de Dominio Pura y Multi-Empresa (TS y Python)",
+      "owner": "central-orchestrator",
+      "dependsOn": ["M0"],
+      "status": "completed",
+      "requiredDeliverables": [
+        "apps/web-ts/src/domain/",
+        "apps/python-sgc/src/sgc_orgchart/domain/"
+      ],
+      "retryCount": 0
+    },
+    {
+      "id": "M2",
+      "phase": "PARALLEL_EXECUTION",
+      "title": "Motor de Layout SVG Puro y Verificación Geométrica",
+      "owner": "central-orchestrator",
+      "dependsOn": ["M1"],
+      "status": "completed",
+      "requiredDeliverables": [
+        "apps/web-ts/src/layout/",
+        "apps/python-sgc/src/sgc_orgchart/layout/"
+      ],
+      "retryCount": 0
+    },
+    {
+      "id": "M3",
+      "phase": "PARALLEL_EXECUTION",
+      "title": "Estado, Undo/Redo y Persistencia Multi-Empresa",
+      "owner": "central-orchestrator",
+      "dependsOn": ["M2"],
+      "status": "completed",
+      "requiredDeliverables": [
+        "apps/web-ts/src/state/",
+        "apps/web-ts/src/persistence/",
+        "apps/python-sgc/src/sgc_orgchart/application/",
+        "apps/python-sgc/src/sgc_orgchart/infrastructure/"
+      ],
+      "retryCount": 0
+    },
+    {
+      "id": "M4",
+      "phase": "PARALLEL_EXECUTION",
+      "title": "Exportadores Profesionales SGC (SVG, PNG, PDF, Excel)",
+      "owner": "central-orchestrator",
+      "dependsOn": ["M3"],
+      "status": "completed",
+      "requiredDeliverables": [
+        "apps/web-ts/src/exporters/",
+        "apps/python-sgc/src/sgc_orgchart/exporters/"
+      ],
+      "retryCount": 0
+    },
+    {
+      "id": "M5",
+      "phase": "QA_AND_PACKAGING",
+      "title": "UI Completa, API OpenAPI 3.1 Congelada, Offline Build y CI/CD",
+      "owner": "central-orchestrator",
+      "dependsOn": ["M4"],
+      "status": "completed",
+      "requiredDeliverables": [
+        "apps/web-ts/src/ui/",
+        "apps/python-sgc/openapi-freeze.json",
+        "apps/python-sgc/src/sgc_orgchart/api/",
+        "apps/python-sgc/src/sgc_orgchart/ui/",
+        ".github/workflows/ci.yml"
+      ],
+      "retryCount": 0
+    }
+  ]
+}

@@ -1,0 +1,135 @@
+@import "tailwindcss";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+@import "@fontsource/inter/800.css";
+
+body {
+  font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+}
+
+/* Estilos específicos para la hoja A4 Horizontal (Landscape) */
+.a4-sheet {
+  width: 297mm;
+  height: 210mm;
+  background: #ffffff;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+  padding: 7mm 9mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  box-sizing: border-box;
+  transform-origin: top center;
+  transition: transform 0.2s ease;
+}
+
+/* Tablas SGC */
+.sgc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 7.5pt;
+  color: #0f172a;
+}
+
+.sgc-table td,
+.sgc-table th {
+  border: 1px solid #334155;
+  padding: 3px 6px;
+  vertical-align: middle;
+}
+
+.version-table {
+  width: 68%;
+  border-collapse: collapse;
+  font-size: 6.8pt;
+  color: #0f172a;
+}
+
+.version-table th,
+.version-table td {
+  border: 1px solid #475569;
+  padding: 2px 5px;
+  text-align: left;
+}
+
+.version-table th {
+  background-color: #e2e8f0;
+  font-weight: 700;
+}
+
+/* Reglas de Impresión / Exportación a PDF */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 0;
+  }
+
+  html,
+  body {
+    width: 297mm;
+    height: 210mm;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    overflow: hidden !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .workspace-container {
+    padding: 0 !important;
+    margin: 0 !important;
+    background: none !important;
+    display: block !important;
+    overflow: visible !important;
+    width: 297mm !important;
+    height: 210mm !important;
+  }
+
+  .a4-sheet {
+    box-shadow: none !important;
+    margin: 0 !important;
+    transform: scale(1) !important;
+    width: 297mm !important;
+    height: 210mm !important;
+    border: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .selection-ring {
+    display: none !important;
+  }
+}
+
+/* Interactividad en SVG */
+.node-group {
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+  outline: none;
+}
+
+.node-group:hover .node-rect,
+.node-group:focus-visible .node-rect {
+  filter: brightness(0.96) drop-shadow(0 2px 4px rgba(2, 132, 199, 0.25));
+}
+
+.selection-ring {
+  pointer-events: none;
+  filter: drop-shadow(0 0 4px rgba(2, 132, 199, 0.35));
+}
+
+.node-dragging {
+  opacity: 0.45;
+}
+
+.node-drop-target .node-rect {
+  stroke: #0284c7 !important;
+  stroke-width: 2.5px !important;
+  stroke-dasharray: 4 3;
+  filter: drop-shadow(0 0 6px rgba(2, 132, 199, 0.45));
+}

@@ -5,14 +5,32 @@ Desktop.ini
 .vscode/
 .idea/
 
-# Dependencias y compilación (Fase 2)
+# Dependencias y compilación Web TS
 node_modules/
 dist/
+dist-singlefile/
 build/
 coverage/
+
+# Entornos y artefactos Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+*.db
+*.sqlite3
 
 # Entornos y logs
 .env
 .env.local
 .env.*.local
 *.log
+
+# Ejecutables y empaquetado local
+releases/
+*.spec

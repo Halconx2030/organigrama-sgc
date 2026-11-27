@@ -1,0 +1,199 @@
+import './styles/main.css';
+import {
+  exportChartToPdf,
+  exportChartToPng,
+  exportChartToSvg,
+  getSafeVersionTag,
+  triggerBlobDownload,
+} from './exporters/index.ts';
+import {
+  IndexedDbWorkspaceStorage,
+  parseImportedPayload,
+  serializeChartV1,
+  serializeWorkspaceV2,
+} from './persistence/index.ts';
+import { WorkspaceStore, type StoreSnapshot } from './state/index.ts';
+import {
+  CompanySwitcherController,
+  ConfirmModalController,
+  InspectorController,
+  MetaModalController,
+  ZoomController,
+  renderA4Sheet,
+  setupSvgInteractions,
+  showToast,
+} from './ui/index.ts';
+
+function updateHistoryButtons(state: StoreSnapshot): void {
+  const undoBtn = document.getElementById('btnUndo') as HTMLButtonElement | null;
+  const redoBtn = document.getElementById('btnRedo') as HTMLButtonElement | null;
+  if (undoBtn) undoBtn.disabled = !state.canUndo;
+  if (redoBtn) redoBtn.disabled = !state.canRedo;
+}
+
+function bindTopBarActions(
+  store: WorkspaceStore,
+  confirmModal: ConfirmModalController,
+): void {
+  document.getElementById('btnUndo')?.addEventListener('click', () => {
+    const res = store.undo();
+    if (res.message) showToast(res.message);
+  });
+  document.getElementById('btnRedo')?.addEventListener('click', () => {
+    const res = store.redo();
+    if (res.message) showToast(res.message);
+  });
+
+  document.getElementById('btnResetDefault')?.addEventListener('click', () => {
+    confirmModal.open(
+      'Restaurar estructura base',
+      '¿Deseas restaurar el organigrama original y los datos SGC de fábrica? Se conservará la opción de Deshacer (Ctrl+Z).',
+      () => {
+        store.resetActiveChartToDefault();
+        showToast('Organigrama restaurado a la estructura base');
+      },
+    );
+  });
+
+  document.getElementById('btnExportJson')?.addEventListener('click', () => {
+    const { activeChart } = store.getSnapshot();
+    const payload = serializeChartV1(activeChart.orgTree, activeChart.docMeta);
+    triggerBlobDownload(
+      new Blob([payload], { type: 'application/json;charset=utf-8' }),
+      `organigrama_sgc_v${getSafeVersionTag(activeChart.docMeta.version)}.json`,
+    );
+    showToast('Respaldo JSON descargado');
+  });
+
+  document.getElementById('btnExportWorkspace')?.addEventListener('click', () => {
+    const { workspace } = store.getSnapshot();
+    const payload = serializeWorkspaceV2(workspace);
+    triggerBlobDownload(
+      new Blob([payload], { type: 'application/json;charset=utf-8' }),
+      'sgc_workspace_multiempresa.sgc-workspace.json',
+    );
+    showToast('Respaldo multi-empresa v2 descargado');
+  });
+
+  const importInput = document.getElementById('importJsonInput') as HTMLInputElement | null;
+  document.getElementById('btnImportJson')?.addEventListener('click', () => importInput?.click());
+  importInput?.addEventListener('change', (e) => {
+    const target = e.target as HTMLInputElement;
+    const file = target.files?.[0];
+    target.value = '';
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const parsed = parseImportedPayload(typeof reader.result === 'string' ? reader.result : '');
+      if (!parsed) {
+        showToast('El archivo JSON no contiene un organigrama válido.');
+        return;
+      }
+      if (parsed.kind === 'workspace-v2') {
+        store.replaceWorkspace(parsed.workspace);
+        showToast('Espacio multi-empresa v2 importado');
+      } else {
+        store.replaceActiveChart(parsed.orgTree, parsed.docMeta);
+        showToast('Organigrama importado correctamente');
+      }
+    };
+    reader.onerror = () => showToast('No se pudo leer el archivo seleccionado.');
+    reader.readAsText(file, 'utf-8');
+  });
+
+  document.getElementById('btnExportSvg')?.addEventListener('click', () => {
+    const { activeChart, activeCompany } = store.getSnapshot();
+    exportChartToSvg(activeChart.orgTree, activeChart.docMeta, activeCompany.theme);
+    showToast('Archivo SVG exportado');
+  });
+
+  document.getElementById('btnExportPng')?.addEventListener('click', () => {
+    const { activeChart, activeCompany } = store.getSnapshot();
+    void exportChartToPng(activeChart.orgTree, activeChart.docMeta, activeCompany.theme).then(
+      (ok) => showToast(ok ? 'Imagen PNG exportada' : 'Error al renderizar el PNG desde el SVG.'),
+    );
+  });
+
+  document.getElementById('btnExportPdf')?.addEventListener('click', () => {
+    showToast('Preparando documento A4 Horizontal para guardar como PDF...');
+    exportChartToPdf();
+  });
+}
+
+function isEditableElementFocused(): boolean {
+  const tag = document.activeElement?.tagName ?? '';
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+function handleUndoRedoShortcut(e: KeyboardEvent, store: WorkspaceStore): void {
+  const key = e.key.toLowerCase();
+  if (!(e.ctrlKey || e.metaKey)) return;
+  if (!e.shiftKey && key === 'z') {
+    e.preventDefault();
+    const res = store.undo();
+    if (res.message) showToast(res.message);
+    return;
+  }
+  if (key === 'y' || (e.shiftKey && key === 'z')) {
+    e.preventDefault();
+    const res = store.redo();
+    if (res.message) showToast(res.message);
+  }
+}
+
+function bindGlobalShortcuts(
+  store: WorkspaceStore,
+  confirmModal: ConfirmModalController,
+  metaModal: MetaModalController,
+  companySwitcher: CompanySwitcherController,
+): void {
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      confirmModal.close();
+      metaModal.close();
+      companySwitcher.closeModal();
+      companySwitcher.closeRenameModal();
+      return;
+    }
+    if (isEditableElementFocused()) return;
+    handleUndoRedoShortcut(e, store);
+  });
+}
+
+async function bootstrap(): Promise<void> {
+  const storage = new IndexedDbWorkspaceStorage();
+  const store = new WorkspaceStore(undefined, storage);
+  const confirmModal = new ConfirmModalController();
+  const zoomControls = new ZoomController();
+  const inspector = new InspectorController(store, confirmModal);
+  const metaModal = new MetaModalController(store);
+  const companySwitcher = new CompanySwitcherController(store, confirmModal);
+
+  confirmModal.bindEvents();
+  zoomControls.bindEvents();
+  inspector.bindEvents();
+  metaModal.bindEvents();
+  companySwitcher.bindEvents();
+  bindTopBarActions(store, confirmModal);
+  bindGlobalShortcuts(store, confirmModal, metaModal, companySwitcher);
+  setupSvgInteractions(store);
+
+  store.subscribe((state) => {
+    renderA4Sheet(
+      state.activeChart.orgTree,
+      state.activeChart.docMeta,
+      state.selectedNodeId,
+      state.activeCompany.theme,
+    );
+    inspector.render(state);
+    companySwitcher.render(state);
+    updateHistoryButtons(state);
+  });
+
+  const warning = await store.initialize();
+  if (warning) showToast(warning);
+  zoomControls.fitZoom();
+}
+
+void bootstrap();

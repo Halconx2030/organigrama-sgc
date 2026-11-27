@@ -4,30 +4,46 @@
 
 ## Español
 
-Editor visual interactivo de organigramas corporativos diseñado para documentos del **Sistema de Gestión de Calidad (SGC)** en formato **A4 horizontal (Landscape)**, contenido en un único archivo HTML autocontenido ([editor_de_organigrama_sgc.html](editor_de_organigrama_sgc.html)).
+Editor visual interactivo de organigramas corporativos diseñado para documentos del **Sistema de Gestión de Calidad (SGC)** en formato **A4 horizontal (Landscape)**, disponible ahora en **dos implementaciones modulares paralelas** (ambas **100% offline** y con soporte **Multi-Empresa**) además del prototipo original de referencia ([editor_de_organigrama_sgc.html](editor_de_organigrama_sgc.html)).
 
-### Características principales
-- **Documento SGC A4 Horizontal:** Encabezado institucional (logo en texto o imagen, versión, fecha y firmas de Elaborado / Revisado / Aprobado) y tabla de control de cambios al pie de página.
-- **Motor de Layout SVG sin solapamientos:** Cálculo asimétrico de subárboles que separa automáticamente ramas hermanas y cargos *Staff* laterales, evitando cruces de líneas sobre tarjetas y ajustando el tamaño de fuente al contenido.
-- **Edición interactiva:**
-  - Agregar, editar o eliminar cargos de línea y *Staff* lateral.
-  - Reordenamiento entre hermanos y reasignación de superior directo (mediante selector o arrastrando y soltando en el mapa SVG).
-  - Historial **Deshacer / Rehacer** (`Ctrl+Z` / `Ctrl+Y`, hasta 40 pasos).
-- **Persistencia y Respaldo:**
-  - Auto-guardado automático en `localStorage`.
-  - Importación y exportación de respaldos en formato **JSON**.
-- **Exportación:**
-  - **PDF** listo para imprimir en A4 horizontal (`@media print`).
-  - **SVG** vectorial autónomo y **PNG** de alta resolución (`2x`).
+### Estructura del Monorepo
+- [editor_de_organigrama_sgc.html](editor_de_organigrama_sgc.html) — Prototipo monolítico original (referencia).
+- [shared/schemas/](shared/schemas/) — Contrato compartido JSON Schema `schemaVersion: 2` ([sgc-workspace.schema.json](shared/schemas/sgc-workspace.schema.json)) y fixtures de paridad ([golden-trees.json](shared/schemas/golden-trees.json)).
+- [apps/web-ts/](apps/web-ts/) — **Opción 1 (Web TypeScript):** Vite + TypeScript estricto + Tailwind CSS v4 + `@fontsource/inter` offline + `IndexedDB` + build `singlefile`.
+- [apps/python-sgc/](apps/python-sgc/) — **Opción 2 (Python Moderno):** Arquitectura Limpia con FastAPI (OpenAPI 3.1 congelado), NiceGUI, SQLAlchemy + Alembic, ReportLab PDF A4 vectorial, Pillow/resvg PNG y Excel `.xlsx` (`openpyxl`).
 
-### Uso rápido
-1. Descarga o clona este repositorio.
-2. Abre [editor_de_organigrama_sgc.html](editor_de_organigrama_sgc.html) directamente en cualquier navegador moderno (no requiere servidor).
+### Ejecutables de Doble Clic (`releases/`)
 
-### Hoja de ruta
-- **Fase 2 (Mejora planificada):** Evolución a proyecto modular con Vite, TypeScript, Tailwind CSS compilado offline y pruebas unitarias automatizadas.
-  - Ver plan técnico detallado: [docs/PHASE2_MODULAR_ARCHITECTURE_PLAN.md](docs/PHASE2_MODULAR_ARCHITECTURE_PLAN.md)
-  - Ver plan visual interactivo (offline): [docs/plan_evolucion_fase2.html](docs/plan_evolucion_fase2.html)
+Ambas opciones se pueden compilar como aplicaciones de escritorio listas para abrir con **doble clic** (sin consola ni instalación previa):
+
+- **Opción 1 (Web Offline):** [releases/OrganigramaSGC_Web.lnk](releases/OrganigramaSGC_Web.lnk) -> [releases/web-ts/OrganigramaSGC_Web.exe](releases/web-ts/OrganigramaSGC_Web.exe) (abre ventana dedicada sin barra de direcciones y guarda datos en `data/web_profile`).
+- **Opción 2 (Python Escritorio):** [releases/OrganigramaSGC_Python.lnk](releases/OrganigramaSGC_Python.lnk) -> [releases/python-sgc/OrganigramaSGC_Python/OrganigramaSGC_Python.exe](releases/python-sgc/OrganigramaSGC_Python/OrganigramaSGC_Python.exe) (ventana nativa `NiceGUI + pywebview` con base SQLite portable en `data/sgc_orgcharts.db`).
+
+Para recompilar ambos ejecutables:
+```powershell
+powershell -ExecutionPolicy Bypass -File apps/web-ts/scripts/build_executable.ps1
+powershell -ExecutionPolicy Bypass -File apps/python-sgc/scripts/build_executable.ps1
+```
+
+### Ejecución Rápida (Desarrollo)
+
+#### Opción 1: Web TypeScript (`apps/web-ts`)
+```powershell
+cd apps/web-ts
+npm install
+npm run dev              # Servidor local de desarrollo
+npm run build:singlefile # Genera dist-singlefile/index.html 100% offline (doble clic)
+npm run test:coverage    # Pruebas Vitest con cobertura >= 85%
+```
+
+#### Opción 2: Python Moderno (`apps/python-sgc`)
+```powershell
+cd apps/python-sgc
+python -m venv .venv
+.\.venv\Scripts\pip.exe install -e ".[dev]"
+.\.venv\Scripts\python.exe -m sgc_orgchart.ui.main --mode web
+.\.venv\Scripts\pytest.exe --cov=sgc_orgchart --cov-fail-under=85
+```
 
 ---
 
@@ -35,27 +51,30 @@ Editor visual interactivo de organigramas corporativos diseñado para documentos
 
 ## English
 
-Interactive visual organizational chart editor tailored for **Quality Management System (QMS / SGC)** documents in **A4 Landscape** format, delivered as a single self-contained HTML file ([editor_de_organigrama_sgc.html](editor_de_organigrama_sgc.html)).
+Interactive visual organizational chart editor tailored for **Quality Management System (QMS / SGC)** documents in **A4 Landscape** format, now available as **two parallel modular implementations** (both **100% offline** with **Multi-Company** support) alongside the original reference prototype ([editor_de_organigrama_sgc.html](editor_de_organigrama_sgc.html)).
 
-### Key Features
-- **A4 Landscape QMS Document:** Institutional header (text or image logo, version, date, and Prepared / Reviewed / Approved signatures) plus a revision history footer table.
-- **Overlap-free SVG Layout Engine:** Asymmetric subtree metric computation that automatically spaces sibling branches and lateral *Staff* roles, preventing connector intersections and adapting font sizes to fit each card.
-- **Interactive Editing:**
-  - Add, edit, or delete line and lateral *Staff* positions.
-  - Reorder siblings and reassign reporting lines via selector or SVG drag-and-drop.
-  - **Undo / Redo** history (`Ctrl+Z` / `Ctrl+Y`, up to 40 steps).
-- **Persistence & Backup:**
-  - Automatic saving to `localStorage`.
-  - **JSON** backup export and import with schema validation.
-- **Exports:**
-  - Print-ready A4 Landscape **PDF** (`@media print`).
-  - Standalone vector **SVG** and high-resolution (`2x`) **PNG**.
+### Monorepo Structure
+- [editor_de_organigrama_sgc.html](editor_de_organigrama_sgc.html) — Original monolithic prototype (reference).
+- [shared/schemas/](shared/schemas/) — Shared `schemaVersion: 2` JSON Schema ([sgc-workspace.schema.json](shared/schemas/sgc-workspace.schema.json)) and parity fixtures ([golden-trees.json](shared/schemas/golden-trees.json)).
+- [apps/web-ts/](apps/web-ts/) — **Option 1 (Web TypeScript):** Vite + strict TypeScript + Tailwind CSS v4 + offline `@fontsource/inter` + `IndexedDB` + `singlefile` build.
+- [apps/python-sgc/](apps/python-sgc/) — **Option 2 (Modern Python):** Clean Architecture with FastAPI (frozen OpenAPI 3.1), NiceGUI, SQLAlchemy + Alembic, vector ReportLab A4 PDF, Pillow/resvg PNG, and `.xlsx` Excel (`openpyxl`).
 
 ### Quick Start
-1. Download or clone this repository.
-2. Open [editor_de_organigrama_sgc.html](editor_de_organigrama_sgc.html) directly in any modern browser (no server required).
 
-### Roadmap
-- **Phase 2 (Planned enhancement):** Modular architecture with Vite, TypeScript, offline-compiled Tailwind CSS, and automated unit tests.
-  - Technical plan (Markdown): [docs/PHASE2_MODULAR_ARCHITECTURE_PLAN.md](docs/PHASE2_MODULAR_ARCHITECTURE_PLAN.md)
-  - Interactive visual plan (offline HTML): [docs/plan_evolucion_fase2.html](docs/plan_evolucion_fase2.html)
+#### Option 1: Web TypeScript (`apps/web-ts`)
+```powershell
+cd apps/web-ts
+npm install
+npm run dev
+npm run build:singlefile
+npm run test:coverage
+```
+
+#### Option 2: Modern Python (`apps/python-sgc`)
+```powershell
+cd apps/python-sgc
+python -m venv .venv
+.\.venv\Scripts\pip.exe install -e ".[dev]"
+.\.venv\Scripts\python.exe -m sgc_orgchart.ui.main --mode web
+.\.venv\Scripts\pytest.exe --cov=sgc_orgchart --cov-fail-under=85
+```

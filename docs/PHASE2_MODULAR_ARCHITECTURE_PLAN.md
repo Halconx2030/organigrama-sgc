@@ -8,14 +8,14 @@
 ## 1. Resumen Ejecutivo (Español / English)
 
 ### Español
-El **Editor de Organigrama SGC** funciona actualmente como un prototipo monolítico autocontenido de **1.884 líneas** (~94,5 KB) y **55 funciones** en un único archivo HTML. Aunque esta modalidad permite abrir la herramienta con doble clic mediante `file://`, presenta limitaciones estructurales importantes: dependencia de internet para cargar Tailwind CSS y Google Fonts desde CDN, ausencia de tipado estático, imposibilidad de ejecutar pruebas unitarias automatizadas sobre el motor geométrico SVG y acoplamiento entre lógica de dominio, estado y manipulación directa del DOM.
+El **Editor de Organigrama SGC** funciona actualmente como un prototipo monolítico autocontenido de **1.884 líneas** (~94,5 KB) y **55 funciones** en un único archivo HTML. Aunque esta modalidad permite abrir la herramienta con doble clic mediante `file://`, presenta limitaciones estructurales importantes: dependencia de internet para cargar Tailwind CSS y Google Fonts desde CDN, ausencia de tipado estático, almacenamiento limitado a una única empresa en `localStorage`, imposibilidad de ejecutar pruebas unitarias automatizadas sobre el motor geométrico SVG y acoplamiento entre lógica de dominio, estado y manipulación directa del DOM.
 
-Este documento define el plan técnico para evolucionar el proyecto hacia una **arquitectura modular formal** basada en **Vite + TypeScript estricto + Tailwind CSS compilado offline + Vitest + Git/CI**, manteniendo además la capacidad opcional de empaquetar un HTML único portable (`vite-plugin-singlefile`) cuando se requiera distribución sin servidor.
+Este documento define el plan técnico para evolucionar el proyecto hacia una **arquitectura modular formal** basada en **Vite + TypeScript estricto + Tailwind CSS compilado offline + Vitest + Git/CI**, incorporando **soporte Multi-Empresa sobre IndexedDB (`idb`)** y dos modos **Autoejecutables sin instalación**: un HTML único portable (`vite-plugin-singlefile`) y un ejecutable nativo ligero con **Tauri v2**.
 
 ### English
-The **SGC Org Chart Editor** currently operates as a self-contained monolithic prototype spanning **1,884 lines** (~94.5 KB) and **55 functions** in a single HTML file. While this enables zero-setup execution via `file://`, it introduces structural constraints: runtime reliance on external CDNs for Tailwind CSS and Google Fonts, lack of static type safety, inability to run automated unit tests against the SVG layout engine, and tight coupling between domain rules, state management, and direct DOM manipulation.
+The **SGC Org Chart Editor** currently operates as a self-contained monolithic prototype spanning **1,884 lines** (~94.5 KB) and **55 functions** in a single HTML file. While this enables zero-setup execution via `file://`, it introduces structural constraints: runtime reliance on external CDNs for Tailwind CSS and Google Fonts, lack of static type safety, single-company `localStorage` persistence, inability to run automated unit tests against the SVG layout engine, and tight coupling between domain rules, state management, and direct DOM manipulation.
 
-This plan outlines the migration path toward a **formal modular architecture** powered by **Vite + strict TypeScript + offline-compiled Tailwind CSS + Vitest + Git/CI**, while preserving an optional portable single-file HTML build (`vite-plugin-singlefile`) for offline distribution.
+This plan outlines the migration path toward a **formal modular architecture** powered by **Vite + strict TypeScript + offline-compiled Tailwind CSS + Vitest + Git/CI**, adding **Multi-Company management over IndexedDB (`idb`)** and two **zero-install Self-Executable** distribution modes: a portable single-file HTML (`vite-plugin-singlefile`) and a lightweight native desktop binary via **Tauri v2**.
 
 ### Diagnóstico Cuantitativo del Estado Actual
 
@@ -201,7 +201,48 @@ export interface OrgChartDocument {
   orgTree: OrgNode;
   docMeta: DocumentMeta;
 }
+
+export interface CompanyTheme {
+  primaryColor: string;
+  highlightColor: string;
+  softColor: string;
+}
+
+export interface OrgChartEntry {
+  chartId: string;
+  name: string;
+  updatedAt: string;
+  orgTree: OrgNode;
+  docMeta: DocumentMeta;
+}
+
+export interface CompanyProfile {
+  companyId: string;
+  name: string;
+  taxId?: string;
+  defaultLogoText: string;
+  defaultLogoImage?: string;
+  theme: CompanyTheme;
+  charts: OrgChartEntry[];
+}
+
+export interface MultiCompanyWorkspace {
+  schemaVersion: 2;
+  activeCompanyId: string;
+  activeChartId: string;
+  companies: CompanyProfile[];
+}
 ```
+
+---
+
+## 6.1 Soporte Multi-Empresa y Empaquetado Autoejecutable
+
+- **Aislamiento Multi-Empresa:** Selector rápido en la barra superior (`src/ui/company-switcher.ts`) y gestión CRUD (`src/domain/company-ops.ts`). Cada empresa almacena su razón social, ID fiscal, logo por defecto, paleta SGC (`CompanyTheme`) y catálogo independiente de organigramas.
+- **IndexedDB (`idb`) con migración automática v1 -> v2:** Reemplaza el límite de ~5 MB de `localStorage` para soportar logos de múltiples empresas y respaldos portables `.sgc-workspace.json`.
+- **Autoejecutables (Cero Instalación):**
+  1. `vite-plugin-singlefile`: genera `dist/organigrama-sgc.html` 100% offline ejecutable con doble clic (`file://`).
+  2. **Tauri v2 + `plugin-fs`:** compila un binario nativo ligero (`.exe` / `.app` / `.AppImage`, ~6–12 MB) con respaldo automático en carpeta local o USB y CSP configurada para scripts/estilos embebidos.
 
 ---
 
@@ -237,6 +278,10 @@ export interface OrgChartDocument {
 - **Acciones:** Crear `.github/workflows/ci.yml` ejecutando `tsc --noEmit`, `eslint`, `vitest run --coverage` y `vite build`. Configurar script opcional `npm run build:singlefile` con `vite-plugin-singlefile`.
 - **Criterio de aceptación:** Pipeline en verde en rama `main` con cobertura global `>= 85%`.
 
+### Hito 7 — Soporte Multi-Empresa (IndexedDB) y Binario Autoejecutable (Tauri v2)
+- **Acciones:** Implementar `CompanyProfile`, `src/ui/company-switcher.ts`, persistencia offline en `IndexedDB` (`idb`) con migración v1 -> v2 y empaquetado autoejecutable en **Tauri v2** con `plugin-fs`.
+- **Criterio de aceptación:** Cambio instantáneo entre empresas sin fuga de logos/datos y ejecución autoejecutable verificada sin Node.js instalado.
+
 ---
 
 ## 8. Estrategia de Pruebas y Cobertura Mínima (>= 85%)
@@ -258,6 +303,8 @@ export interface OrgChartDocument {
 - **Pérdida de portabilidad `file://`:** Mitigado agregando un perfil `build:singlefile` con `vite-plugin-singlefile` para distribuir un único HTML compilado cuando no haya servidor web.
 - **Diferencias visuales al reemplazar Tailwind CDN:** Mitigado fijando la configuración de colores/fuentes en `tailwind.config.ts` y comparando capturas A4 antes y después de migrar.
 - **Regresiones en Drag & Drop SVG:** Mitigado aislando `reparentNode` en `src/domain/tree-ops.ts` con pruebas unitarias previas a conectar eventos `pointer`.
+- **Cuota de almacenamiento en múltiples empresas:** Mitigado migrando de `localStorage` a `IndexedDB (idb)` y respaldos en disco vía `Tauri plugin-fs`.
+- **Bloqueo CSP en Tauri v2 con `singlefile`:** Mitigado configurando `tauri.conf.json` para scripts/estilos inline embebidos sin orígenes externos.
 
 ### Definition of Done (DoD)
 - [ ] Cero dependencias de red externas en producción (Tailwind y fuentes empaquetadas localmente).
@@ -265,3 +312,4 @@ export interface OrgChartDocument {
 - [ ] Cobertura de pruebas `>= 85%` en `npm run test:coverage`.
 - [ ] Complejidad cognitiva `<= 12` por función y duplicación `< 3%`.
 - [ ] Exportación a PDF A4 horizontal, SVG, PNG y JSON verificada sin regresiones visuales.
+- [ ] Soporte Multi-Empresa aislado y empaquetado autoejecutable (`singlefile` + `Tauri v2`) validados.

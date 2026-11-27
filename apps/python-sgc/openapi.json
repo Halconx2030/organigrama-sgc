@@ -1,0 +1,1395 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SGC Org Chart Editor API",
+    "description": "API REST Multi-Empresa para el Editor de Organigrama SGC (OpenAPI 3.1).",
+    "version": "2.0.0"
+  },
+  "paths": {
+    "/health/live": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Health Live",
+        "description": "Verifica que el proceso ASGI está vivo.",
+        "operationId": "health_live_health_live_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Health Ready",
+        "description": "Verifica conectividad real a SQLite/PostgreSQL.",
+        "operationId": "health_ready_health_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/companies": {
+      "get": {
+        "tags": [
+          "companies"
+        ],
+        "summary": "List Companies",
+        "description": "Lista todas las empresas aisladas del espacio de trabajo.",
+        "operationId": "list_companies_api_v1_companies_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CompanyProfile"
+                  },
+                  "type": "array",
+                  "title": "Response List Companies Api V1 Companies Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "companies"
+        ],
+        "summary": "Create Company Endpoint",
+        "description": "Crea una nueva empresa y la activa.",
+        "operationId": "create_company_endpoint_api_v1_companies_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCompanyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyProfile"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/companies/{company_id}": {
+      "put": {
+        "tags": [
+          "companies"
+        ],
+        "summary": "Update Company Endpoint",
+        "description": "Actualiza datos corporativos y paleta SGC de una empresa.",
+        "operationId": "update_company_endpoint_api_v1_companies__company_id__put",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Company Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCompanyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompanyProfile"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "companies"
+        ],
+        "summary": "Delete Company Endpoint",
+        "description": "Elimina una empresa siempre que exista al menos otra.",
+        "operationId": "delete_company_endpoint_api_v1_companies__company_id__delete",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Company Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/companies/{company_id}/charts": {
+      "get": {
+        "tags": [
+          "charts"
+        ],
+        "summary": "List Charts",
+        "description": "Lista los organigramas pertenecientes únicamente a company_id.",
+        "operationId": "list_charts_api_v1_companies__company_id__charts_get",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Company Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrgChartEntry"
+                  },
+                  "title": "Response List Charts Api V1 Companies  Company Id  Charts Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "charts"
+        ],
+        "summary": "Create Chart Endpoint",
+        "description": "Crea un nuevo organigrama dentro de la empresa indicada.",
+        "operationId": "create_chart_endpoint_api_v1_companies__company_id__charts_post",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Company Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChartRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgChartEntry"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/companies/{company_id}/charts/{chart_id}": {
+      "get": {
+        "tags": [
+          "charts"
+        ],
+        "summary": "Get Chart Endpoint",
+        "description": "Obtiene un organigrama específico validando aislamiento por company_id.",
+        "operationId": "get_chart_endpoint_api_v1_companies__company_id__charts__chart_id__get",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Company Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgChartEntry"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "charts"
+        ],
+        "summary": "Update Chart Endpoint",
+        "description": "Reemplaza el árbol y metadatos SGC de un organigrama.",
+        "operationId": "update_chart_endpoint_api_v1_companies__company_id__charts__chart_id__put",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Company Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateChartContentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgChartEntry"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "charts"
+        ],
+        "summary": "Rename Chart Endpoint",
+        "description": "Renombra un organigrama dentro de una empresa.",
+        "operationId": "rename_chart_endpoint_api_v1_companies__company_id__charts__chart_id__patch",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Company Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameChartRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgChartEntry"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "charts"
+        ],
+        "summary": "Delete Chart Endpoint",
+        "description": "Elimina un organigrama conservando al menos uno por empresa.",
+        "operationId": "delete_chart_endpoint_api_v1_companies__company_id__charts__chart_id__delete",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Company Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/companies/{company_id}/charts/{chart_id}/undo": {
+      "post": {
+        "tags": [
+          "charts"
+        ],
+        "summary": "Undo Chart Endpoint",
+        "description": "Deshace el último cambio registrado en el organigrama.",
+        "operationId": "undo_chart_endpoint_api_v1_companies__company_id__charts__chart_id__undo_post",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Company Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgChartEntry"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/companies/{company_id}/charts/{chart_id}/redo": {
+      "post": {
+        "tags": [
+          "charts"
+        ],
+        "summary": "Redo Chart Endpoint",
+        "description": "Rehace el último cambio deshecho en el organigrama.",
+        "operationId": "redo_chart_endpoint_api_v1_companies__company_id__charts__chart_id__redo_post",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Company Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgChartEntry"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/companies/{company_id}/charts/{chart_id}/export/{fmt}": {
+      "get": {
+        "tags": [
+          "exports"
+        ],
+        "summary": "Export Chart Endpoint",
+        "description": "Exporta el organigrama en formato svg, png, pdf, excel o json.",
+        "operationId": "export_chart_endpoint_api_v1_companies__company_id__charts__chart_id__export__fmt__get",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Company Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "fmt",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Fmt"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspace/export": {
+      "get": {
+        "tags": [
+          "exports"
+        ],
+        "summary": "Export Workspace Endpoint",
+        "description": "Exporta todo el workspace multi-empresa en formato schemaVersion=2.",
+        "operationId": "export_workspace_endpoint_api_v1_workspace_export_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspace/import": {
+      "post": {
+        "tags": [
+          "exports"
+        ],
+        "summary": "Import Workspace Endpoint",
+        "description": "Importa un respaldo JSON v1 o v2 validando el esquema.",
+        "operationId": "import_workspace_endpoint_api_v1_workspace_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportJsonRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MultiCompanyWorkspace"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/companies/{company_id}/charts/import-excel": {
+      "post": {
+        "tags": [
+          "exports"
+        ],
+        "summary": "Import Excel Endpoint",
+        "description": "Importa un organigrama SGC desde un archivo .xlsx.",
+        "operationId": "import_excel_endpoint_api_v1_companies__company_id__charts_import_excel_post",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Company Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_excel_endpoint_api_v1_companies__company_id__charts_import_excel_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgChartEntry"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Body_import_excel_endpoint_api_v1_companies__company_id__charts_import_excel_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_excel_endpoint_api_v1_companies__company_id__charts_import_excel_post"
+      },
+      "CompanyProfile": {
+        "properties": {
+          "companyId": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Companyid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "taxId": {
+            "type": "string",
+            "title": "Taxid",
+            "default": ""
+          },
+          "defaultLogoText": {
+            "type": "string",
+            "title": "Defaultlogotext",
+            "default": "Mi Empresa"
+          },
+          "defaultLogoImage": {
+            "type": "string",
+            "title": "Defaultlogoimage",
+            "default": ""
+          },
+          "theme": {
+            "$ref": "#/components/schemas/CompanyTheme"
+          },
+          "charts": {
+            "items": {
+              "$ref": "#/components/schemas/OrgChartEntry"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Charts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "companyId",
+          "name",
+          "charts"
+        ],
+        "title": "CompanyProfile",
+        "description": "Perfil de empresa aislada con su catálogo de organigramas."
+      },
+      "CompanyTheme": {
+        "properties": {
+          "primaryColor": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Primarycolor",
+            "default": "#bce3fa"
+          },
+          "highlightColor": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Highlightcolor",
+            "default": "#60a5fa"
+          },
+          "softColor": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Softcolor",
+            "default": "#d9e6fc"
+          }
+        },
+        "type": "object",
+        "title": "CompanyTheme",
+        "description": "Paleta de colores corporativa por empresa."
+      },
+      "CreateChartRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "CreateChartRequest",
+        "description": "Solicitud de creación de un nuevo organigrama dentro de una empresa."
+      },
+      "CreateCompanyRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "tax_id": {
+            "type": "string",
+            "title": "Tax Id",
+            "default": ""
+          },
+          "default_logo_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Logo Text"
+          },
+          "default_logo_image": {
+            "type": "string",
+            "title": "Default Logo Image",
+            "default": ""
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompanyTheme"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "CreateCompanyRequest",
+        "description": "Solicitud de creación de una nueva empresa."
+      },
+      "DocumentMeta": {
+        "properties": {
+          "logo": {
+            "type": "string",
+            "title": "Logo",
+            "default": "Mi Empresa"
+          },
+          "logoImage": {
+            "type": "string",
+            "title": "Logoimage",
+            "default": ""
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "default": "04"
+          },
+          "date": {
+            "type": "string",
+            "title": "Date",
+            "default": "01-03-2026"
+          },
+          "preparedBy": {
+            "type": "string",
+            "title": "Preparedby",
+            "default": "Ana Navarrete"
+          },
+          "preparedRole": {
+            "type": "string",
+            "title": "Preparedrole",
+            "default": "Gestión de Personas"
+          },
+          "reviewedBy": {
+            "type": "string",
+            "title": "Reviewedby",
+            "default": "Catalina Esquivel"
+          },
+          "reviewedRole": {
+            "type": "string",
+            "title": "Reviewedrole",
+            "default": "Gte RRHH"
+          },
+          "approvedBy": {
+            "type": "string",
+            "title": "Approvedby",
+            "default": "Ariel Maturana"
+          },
+          "approvedRole": {
+            "type": "string",
+            "title": "Approvedrole",
+            "default": "Gerente General"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionEntry"
+            },
+            "type": "array",
+            "title": "Versions",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "DocumentMeta",
+        "description": "Metadatos institucionales del documento SGC A4."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthStatusResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "database": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Database"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "HealthStatusResponse",
+        "description": "Respuesta estándar de los healthchecks /health/live y /health/ready."
+      },
+      "ImportJsonRequest": {
+        "properties": {
+          "payload_json": {
+            "type": "string",
+            "minLength": 2,
+            "title": "Payload Json"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payload_json"
+        ],
+        "title": "ImportJsonRequest",
+        "description": "Solicitud de importación JSON v1 o v2."
+      },
+      "MultiCompanyWorkspace": {
+        "properties": {
+          "schemaVersion": {
+            "type": "integer",
+            "const": 2,
+            "title": "Schemaversion",
+            "default": 2
+          },
+          "activeCompanyId": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Activecompanyid"
+          },
+          "activeChartId": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Activechartid"
+          },
+          "companies": {
+            "items": {
+              "$ref": "#/components/schemas/CompanyProfile"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Companies"
+          }
+        },
+        "type": "object",
+        "required": [
+          "activeCompanyId",
+          "activeChartId",
+          "companies"
+        ],
+        "title": "MultiCompanyWorkspace",
+        "description": "Contrato raíz schemaVersion=2 compartido con Web TS."
+      },
+      "OrgChartEntry": {
+        "properties": {
+          "chartId": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Chartid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "updatedAt": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Updatedat"
+          },
+          "orgTree": {
+            "$ref": "#/components/schemas/OrgNode-Output"
+          },
+          "docMeta": {
+            "$ref": "#/components/schemas/DocumentMeta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chartId",
+          "name",
+          "updatedAt",
+          "orgTree",
+          "docMeta"
+        ],
+        "title": "OrgChartEntry",
+        "description": "Organigrama individual perteneciente a una empresa."
+      },
+      "OrgNode-Input": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Title"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "primary",
+              "highlight",
+              "soft"
+            ],
+            "title": "Style",
+            "default": "primary"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "line",
+              "staff"
+            ],
+            "title": "Type",
+            "default": "line"
+          },
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/OrgNode-Input"
+            },
+            "type": "array",
+            "title": "Children",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "OrgNode",
+        "description": "Nodo jerárquico inmutable de un organigrama."
+      },
+      "OrgNode-Output": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Title"
+          },
+          "style": {
+            "type": "string",
+            "enum": [
+              "primary",
+              "highlight",
+              "soft"
+            ],
+            "title": "Style",
+            "default": "primary"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "line",
+              "staff"
+            ],
+            "title": "Type",
+            "default": "line"
+          },
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/OrgNode-Output"
+            },
+            "type": "array",
+            "title": "Children",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "title": "OrgNode",
+        "description": "Nodo jerárquico inmutable de un organigrama."
+      },
+      "RenameChartRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "RenameChartRequest",
+        "description": "Solicitud de cambio de nombre de un organigrama."
+      },
+      "UpdateChartContentRequest": {
+        "properties": {
+          "orgTree": {
+            "$ref": "#/components/schemas/OrgNode-Input"
+          },
+          "docMeta": {
+            "$ref": "#/components/schemas/DocumentMeta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "orgTree",
+          "docMeta"
+        ],
+        "title": "UpdateChartContentRequest",
+        "description": "Solicitud de actualización completa de árbol y metadatos SGC."
+      },
+      "UpdateCompanyRequest": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "tax_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Id"
+          },
+          "default_logo_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Logo Text"
+          },
+          "default_logo_image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Logo Image"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CompanyTheme"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "UpdateCompanyRequest",
+        "description": "Solicitud de actualización parcial de empresa."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VersionEntry": {
+        "properties": {
+          "ver": {
+            "type": "string",
+            "title": "Ver",
+            "default": ""
+          },
+          "desc": {
+            "type": "string",
+            "title": "Desc",
+            "default": ""
+          },
+          "resp": {
+            "type": "string",
+            "title": "Resp",
+            "default": ""
+          },
+          "date": {
+            "type": "string",
+            "title": "Date",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "VersionEntry",
+        "description": "Registro individual en la tabla de control de cambios SGC."
+      }
+    }
+  }
+}

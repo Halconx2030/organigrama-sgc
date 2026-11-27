@@ -1,0 +1,1698 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Propuesta de Evolución en Python (2026) — Editor de Organigrama SGC</title>
+    <style>
+        :root {
+            --bg-page: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-subtle: #f1f5f9;
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --border-color: #e2e8f0;
+            --py-blue: #1d4ed8;
+            --py-blue-bright: #2563eb;
+            --py-blue-soft: #dbeafe;
+            --py-gold: #d97706;
+            --py-gold-soft: #fef3c7;
+            --success: #059669;
+            --success-soft: #d1fae5;
+            --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+            --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.1);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-main);
+            line-height: 1.6;
+        }
+
+        /* Barra de progreso superior */
+        .progress-track {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: rgba(226, 232, 240, 0.75);
+            z-index: 100;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #1d4ed8, #f59e0b, #059669);
+            transition: width 0.1s linear;
+        }
+
+        /* Layout principal con TOC lateral */
+        .page-shell {
+            max-width: 1340px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 270px minmax(0, 1fr);
+            gap: 28px;
+            padding: 28px 24px 64px;
+        }
+
+        .toc-sidebar {
+            position: sticky;
+            top: 24px;
+            align-self: start;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 18px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .toc-title {
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+            margin: 0 0 12px;
+        }
+
+        .toc-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .toc-link {
+            display: block;
+            padding: 6px 10px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-muted);
+            text-decoration: none;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .toc-link:hover {
+            background: var(--bg-subtle);
+            color: var(--text-main);
+        }
+
+        .toc-link.active {
+            background: var(--py-blue-soft);
+            color: var(--py-blue);
+            font-weight: 700;
+        }
+
+        .toc-checklist-box {
+            margin-top: 18px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border-color);
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .mini-bar {
+            width: 100%;
+            height: 8px;
+            background: var(--bg-subtle);
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 6px;
+        }
+
+        .mini-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--py-blue-bright), var(--success));
+            transition: width 0.25s ease;
+        }
+
+        /* Contenido principal */
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .hero {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 58%, #1d4ed8 100%);
+            color: #ffffff;
+            border-radius: 18px;
+            padding: 32px;
+            box-shadow: var(--shadow-md);
+            border-bottom: 4px solid #f59e0b;
+        }
+
+        .hero-top {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.16);
+            color: #ffffff;
+            letter-spacing: 0.03em;
+        }
+
+        .badge-gold {
+            background: rgba(245, 158, 11, 0.24);
+            border: 1px solid rgba(251, 191, 36, 0.55);
+            color: #fef3c7;
+        }
+
+        .hero-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            border: 1px solid transparent;
+            border-radius: 9px;
+            padding: 7px 13px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.1s ease, background-color 0.15s ease;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-light {
+            background: #ffffff;
+            color: #0f172a;
+        }
+
+        .btn-light:hover {
+            background: #e2e8f0;
+        }
+
+        .btn-ghost {
+            background: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+
+        .btn-ghost:hover {
+            background: rgba(255, 255, 255, 0.24);
+        }
+
+        .hero h1 {
+            margin: 0 0 10px;
+            font-size: 28px;
+            line-height: 1.2;
+        }
+
+        .hero p {
+            margin: 0;
+            max-width: 820px;
+            color: rgba(255, 255, 255, 0.92);
+            font-size: 15px;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 24px 28px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .card h2 {
+            margin: 0 0 14px;
+            font-size: 20px;
+            color: var(--text-main);
+            border-bottom: 2px solid var(--bg-subtle);
+            padding-bottom: 10px;
+        }
+
+        .card h3 {
+            margin: 18px 0 8px;
+            font-size: 15px;
+            color: var(--py-blue);
+        }
+
+        /* KPIs */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+            gap: 14px;
+            margin-top: 14px;
+        }
+
+        .kpi-box {
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 14px 16px;
+        }
+
+        .kpi-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+        }
+
+        .kpi-now {
+            font-size: 20px;
+            font-weight: 800;
+            color: var(--text-main);
+            margin: 4px 0;
+        }
+
+        .kpi-target {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--success);
+        }
+
+        /* Tarjetas de justificación */
+        .reasons-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 14px;
+            margin-top: 12px;
+        }
+
+        .reason-card {
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px;
+            background: #ffffff;
+        }
+
+        .reason-tag {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: var(--py-blue-soft);
+            color: var(--py-blue);
+            margin-bottom: 8px;
+        }
+
+        .reason-tag-gold {
+            background: var(--py-gold-soft);
+            color: #92400e;
+        }
+
+        .reason-card h4 {
+            margin: 0 0 6px;
+            font-size: 15px;
+        }
+
+        .reason-card p {
+            margin: 0;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        /* Tablas */
+        .table-wrap {
+            overflow-x: auto;
+            margin-top: 12px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        th, td {
+            border: 1px solid var(--border-color);
+            padding: 9px 12px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background: var(--bg-subtle);
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            background: var(--bg-subtle);
+            padding: 2px 5px;
+            border-radius: 5px;
+            color: #0f172a;
+        }
+
+        pre {
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 16px;
+            border-radius: 12px;
+            overflow-x: auto;
+            font-size: 12px;
+            line-height: 1.5;
+            margin: 10px 0 0;
+        }
+
+        pre code {
+            background: transparent;
+            color: inherit;
+            padding: 0;
+        }
+
+        .ver-pill {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: var(--success-soft);
+            color: #065f46;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            white-space: nowrap;
+        }
+
+        .cat-pill {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: var(--bg-subtle);
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        /* Filtros y Tabs */
+        .filter-bar, .tab-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 12px 0;
+        }
+
+        .filter-btn, .tab-btn {
+            background: var(--bg-subtle);
+            color: var(--text-muted);
+            border: 1px solid var(--border-color);
+            border-radius: 999px;
+            padding: 6px 13px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .filter-btn.active, .tab-btn.active {
+            background: var(--py-blue);
+            color: #ffffff;
+            border-color: var(--py-blue);
+        }
+
+        .tab-panel {
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px 18px;
+            background: #f8fafc;
+        }
+
+        .tab-panel.hidden, .lang-panel.hidden {
+            display: none;
+        }
+
+        .callout {
+            border-left: 4px solid var(--py-gold);
+            background: var(--py-gold-soft);
+            color: #78350f;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 13px;
+            margin-top: 12px;
+        }
+
+        /* Hitos interactivos */
+        .milestones-list {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            margin-top: 12px;
+        }
+
+        .milestone-item {
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px;
+            background: #ffffff;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .milestone-item.completed {
+            border-color: #86efac;
+            background: #f0fdf4;
+        }
+
+        .milestone-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .milestone-check {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 15px;
+        }
+
+        .milestone-check input {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--success);
+            cursor: pointer;
+        }
+
+        .milestone-meta {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: var(--bg-subtle);
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        .milestone-body {
+            margin: 8px 0 0 28px;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .svg-diagram-box {
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px;
+            overflow-x: auto;
+            text-align: center;
+        }
+
+        @media (max-width: 960px) {
+            .page-shell {
+                grid-template-columns: 1fr;
+            }
+            .toc-sidebar {
+                position: static;
+            }
+        }
+
+        @media print {
+            .progress-track,
+            .toc-sidebar,
+            .hero-actions,
+            .filter-bar,
+            .tab-bar {
+                display: none !important;
+            }
+            .page-shell {
+                display: block;
+                padding: 0;
+                max-width: 100%;
+            }
+            .tab-panel.hidden {
+                display: block !important;
+                margin-top: 10px;
+            }
+            .card, .hero {
+                box-shadow: none;
+                break-inside: avoid;
+                margin-bottom: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="progress-track">
+        <div id="readingProgress" class="progress-fill"></div>
+    </div>
+
+    <div class="page-shell">
+        <!-- NAVEGACIÓN LATERAL -->
+        <aside class="toc-sidebar">
+            <p class="toc-title">Contenido (Python 2026)</p>
+            <ul class="toc-list">
+                <li><a class="toc-link" href="#sec-resumen">1. Resumen Ejecutivo</a></li>
+                <li><a class="toc-link" href="#sec-por-que">2. ¿Por qué Python?</a></li>
+                <li><a class="toc-link" href="#sec-radar">3. Librerías al 27-11-2026</a></li>
+                <li><a class="toc-link" href="#sec-comparativa">4. Comparativa y Opciones UI</a></li>
+                <li><a class="toc-link" href="#sec-multiempresa">5. Multi-Empresa y Autoejecutable</a></li>
+                <li><a class="toc-link" href="#sec-arquitectura">6. Arquitectura Hexagonal</a></li>
+                <li><a class="toc-link" href="#sec-mapeo">7. Mapeo de 55 Funciones</a></li>
+                <li><a class="toc-link" href="#sec-contratos">8. Contratos y pyproject.toml</a></li>
+                <li><a class="toc-link" href="#sec-hitos">9. Hoja de Ruta (8 Hitos)</a></li>
+                <li><a class="toc-link" href="#sec-pruebas">10. Pruebas, Riesgos y DoD</a></li>
+            </ul>
+
+            <div class="toc-checklist-box">
+                <div style="display:flex; justify-content:space-between; font-weight:700; color:#0f172a;">
+                    <span>Avance Python</span>
+                    <span id="checklistCounter">0 / 8</span>
+                </div>
+                <div class="mini-bar">
+                    <div id="checklistBar" class="mini-bar-fill"></div>
+                </div>
+                <button id="btnResetChecklist" type="button" style="margin-top:10px; width:100%; padding:5px; font-size:11px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; cursor:pointer;">
+                    Reiniciar checklist
+                </button>
+            </div>
+        </aside>
+
+        <!-- CONTENIDO PRINCIPAL -->
+        <main class="main-content">
+            <header class="hero">
+                <div class="hero-top">
+                    <div class="badges">
+                        <span class="badge badge-gold">ACTUALIZADO AL 27-11-2026</span>
+                        <span class="badge">PYTHON 3.14 / 3.15</span>
+                        <span class="badge">MULTI-EMPRESA (SQLITE / PG)</span>
+                        <span class="badge">AUTOEJECUTABLE (.EXE PORTABLE)</span>
+                        <span class="badge">NICEGUI 4.1 + FASTAPI 0.165 + WEASYPRINT 70</span>
+                        <span class="badge">PYTEST + HYPOTHESIS &gt;= 85%</span>
+                    </div>
+                    <div class="hero-actions">
+                        <button id="btnToggleLang" type="button" class="btn btn-ghost">Ver Resumen en English</button>
+                        <button id="btnPrintPlan" type="button" class="btn btn-light">Imprimir / PDF</button>
+                    </div>
+                </div>
+                <h1>Propuesta de Evolución en Python Moderno</h1>
+                <p>Plan arquitectónico para migrar el prototipo autocontenido (<code>editor_de_organigrama_sgc.html</code>) hacia un sistema <strong>Python 3.14/3.15</strong> con Arquitectura Limpia, exportación PDF A4 vectorial determinista, base de datos SQLite/PostgreSQL, integración Excel SGC y modo híbrido Web + Escritorio Offline.</p>
+            </header>
+
+            <!-- 1. RESUMEN EJECUTIVO -->
+            <section id="sec-resumen" class="card">
+                <h2>1. Resumen Ejecutivo</h2>
+                <div id="summaryEs" class="lang-panel">
+                    <p>El editor actual concentra toda la lógica en un único archivo HTML de <strong>1.884 líneas</strong> (~94,5 KB) y <strong>55 funciones</strong>. Aunque la propuesta previa de Fase 2 (Vite + TypeScript) resuelve la modularidad en el navegador, sigue limitada por el entorno del browser: exportación PDF dependiente del diálogo de impresión de cada navegador, persistencia volátil en <code>localStorage</code> y ausencia de integración nativa con Excel o bases de datos corporativas.</p>
+                    <p>Esta propuesta alternativa plantea construir el <strong>Gestor de Organigrama SGC en Python</strong> utilizando el stack vigente al <strong>27 de noviembre de 2026</strong>: <strong>Python 3.14 / 3.15</strong>, <strong>uv 0.13.10</strong>, <strong>Pydantic 2.14.4</strong>, <strong>NiceGUI 4.1.0</strong> sobre <strong>FastAPI 0.165.0</strong>, <strong>SQLAlchemy 2.1.9 + Alembic 1.20.1</strong>, <strong>WeasyPrint 70.0</strong> para PDF A4 vectorial real, <strong>resvg-py 0.5.0</strong> para PNG de alta resolución y <strong>openpyxl 3.1.5</strong> para plantillas Excel SGC. Además, incorpora <strong>arquitectura Multi-Empresa</strong> nativa y compilación a <strong>ejecutable portable (<code>Nuitka 4.3.4</code> + <code>pywebview 6.2.1</code>)</strong> sin necesidad de instalar Python.</p>
+                </div>
+                <div id="summaryEn" class="lang-panel hidden">
+                    <p>The current editor packs the entire application into a single HTML file of <strong>1,884 lines</strong> (~94.5 KB) and <strong>55 functions</strong>. While the previous Phase 2 proposal (Vite + TypeScript) solves frontend modularity, it remains constrained by browser boundaries: print-dialog-dependent PDF output, volatile <code>localStorage</code> persistence, and no native Excel or corporate database integration.</p>
+                    <p>This alternative proposal designs a <strong>Python-powered QMS Org Chart Manager</strong> using the latest stable ecosystem verified as of <strong>November 27, 2026</strong>: <strong>Python 3.14 / 3.15</strong>, <strong>uv 0.13.10</strong>, <strong>Pydantic 2.14.4</strong>, <strong>NiceGUI 4.1.0</strong> on <strong>FastAPI 0.165.0</strong>, <strong>SQLAlchemy 2.1.9 + Alembic 1.20.1</strong>, <strong>WeasyPrint 70.0</strong> for deterministic vector A4 Landscape PDFs, <strong>resvg-py 0.5.0</strong> for high-DPI PNGs, and <strong>openpyxl 3.1.5</strong> for QMS Excel round-trips, with native <strong>Multi-Company</strong> isolation and a <strong>portable self-executable binary (<code>Nuitka 4.3.4</code> + <code>pywebview 6.2.1</code>)</strong> requiring zero Python setup.</p>
+                </div>
+
+                <div class="kpi-grid">
+                    <div class="kpi-box">
+                        <div class="kpi-label">Runtime y Gestor</div>
+                        <div class="kpi-now">HTML + JS Global</div>
+                        <div class="kpi-target">Python 3.14/3.15 + uv 0.13.10</div>
+                    </div>
+                    <div class="kpi-box">
+                        <div class="kpi-label">Exportación PDF A4</div>
+                        <div class="kpi-now">window.print()</div>
+                        <div class="kpi-target">WeasyPrint 70.0 (Vectorial exacto)</div>
+                    </div>
+                    <div class="kpi-box">
+                        <div class="kpi-label">Persistencia SGC</div>
+                        <div class="kpi-now">localStorage + JSON</div>
+                        <div class="kpi-target">SQLite / PostgreSQL + Excel + JSON</div>
+                    </div>
+                    <div class="kpi-box">
+                        <div class="kpi-label">Calidad y Cobertura</div>
+                        <div class="kpi-now">0% Integrada</div>
+                        <div class="kpi-target">pytest 9.2 + Hypothesis (&gt;= 85%)</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. JUSTIFICACIÓN PYTHON -->
+            <section id="sec-por-que" class="card">
+                <h2>2. ¿Por qué elegir Python para este proyecto?</h2>
+                <div class="reasons-grid">
+                    <article class="reason-card">
+                        <span class="reason-tag">PDF Determinista A4</span>
+                        <h4>Adiós a variaciones entre navegadores</h4>
+                        <p><strong>WeasyPrint 70.0</strong> genera PDFs A4 Landscape idénticos en cualquier equipo, incrustando el SVG vectorial y las tablas SGC sin depender de márgenes o drivers de impresión del usuario.</p>
+                    </article>
+                    <article class="reason-card">
+                        <span class="reason-tag">Base de Datos Auditable</span>
+                        <h4>Multi-Organigrama e Historial Real</h4>
+                        <p>Con <strong>SQLModel / SQLAlchemy 2.1</strong> y <strong>Alembic 1.20</strong> es posible gestionar múltiples áreas, versiones aprobadas, firmas SGC y auditoría de cambios en SQLite local o PostgreSQL.</p>
+                    </article>
+                    <article class="reason-card">
+                        <span class="reason-tag reason-tag-gold">Integración Corporativa</span>
+                        <h4>Importación y Exportación Excel</h4>
+                        <p><strong>openpyxl 3.1.5</strong> permite cargar listados de cargos desde RR.HH. en <code>.xlsx</code> y exportar matrices de puestos y control de versiones directamente a planillas de Calidad.</p>
+                    </article>
+                    <article class="reason-card">
+                        <span class="reason-tag">Pruebas Geométricas Avanzadas</span>
+                        <h4>Property-Based Testing (Hypothesis)</h4>
+                        <p>Además de <code>pytest</code>, <strong>Hypothesis 6.170</strong> genera cientos de árboles aleatorios (profundos, anchos, con <em>Staff</em>) para demostrar matemáticamente 0 solapamientos AABB.</p>
+                    </article>
+                    <article class="reason-card">
+                        <span class="reason-tag">Híbrido Web + Desktop</span>
+                        <h4>Un Solo Código, Dos Modos de Uso</h4>
+                        <p><strong>NiceGUI 4.1</strong> corre como servidor web intranet (Docker OCI) o como aplicación de escritorio offline en Windows mediante <code>ui.run(native=True)</code> con <strong>pywebview 6.2</strong>.</p>
+                    </article>
+                    <article class="reason-card">
+                        <span class="reason-tag reason-tag-gold">Ecosistema 2026</span>
+                        <h4>Velocidad Rust (uv, Ruff, resvg-py)</h4>
+                        <p>Las herramientas modernas escritas en Rust eliminan la lentitud clásica de Python: instalación en milisegundos con <code>uv</code>, lint/format instantáneo con <code>Ruff</code> y PNG sin GTK con <code>resvg-py</code>.</p>
+                    </article>
+                </div>
+            </section>
+
+            <!-- 3. RADAR DE LIBRERÍAS AL 27-11-2026 -->
+            <section id="sec-radar" class="card">
+                <h2>3. Stack Tecnológico y Librerías Verificadas (Corte: 27-11-2026)</h2>
+                <p>Versiones estables verificadas en PyPI y lanzamientos oficiales al <strong>27 de noviembre de 2026</strong>. Filtra por categoría para revisar cada componente:</p>
+
+                <div id="libFilters" class="filter-bar">
+                    <button type="button" class="filter-btn active" data-cat="all">Todas (20)</button>
+                    <button type="button" class="filter-btn" data-cat="runtime">Runtime &amp; Core</button>
+                    <button type="button" class="filter-btn" data-cat="ui">UI &amp; Web</button>
+                    <button type="button" class="filter-btn" data-cat="export">Exportación A4</button>
+                    <button type="button" class="filter-btn" data-cat="data">Persistencia</button>
+                    <button type="button" class="filter-btn" data-cat="qa">Calidad &amp; Testing</button>
+                    <button type="button" class="filter-btn" data-cat="pkg">Empaquetado</button>
+                </div>
+
+                <div class="table-wrap">
+                    <table id="libsTable">
+                        <thead>
+                            <tr>
+                                <th>Paquete / Herramienta</th>
+                                <th>Versión (27-11-2026)</th>
+                                <th>Categoría</th>
+                                <th>Rol en el Proyecto y Novedades 2026</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr data-cat="runtime">
+                                <td><strong>Python</strong></td>
+                                <td><span class="ver-pill">3.15.2</span> / <span class="ver-pill">3.14.10</span></td>
+                                <td><span class="cat-pill">Runtime &amp; Core</span></td>
+                                <td><strong>3.15.2</strong> (oct 2026) aporta Lazy Imports (PEP 810), UTF-8 por defecto (PEP 686), <code>frozendict</code> y profiler Tachyon. Se recomienda <code>requires-python = "&gt;=3.14"</code> (t-strings PEP 750 y anotaciones diferidas PEP 649) para máxima compatibilidad de wheels.</td>
+                            </tr>
+                            <tr data-cat="runtime">
+                                <td><strong>uv (Astral)</strong></td>
+                                <td><span class="ver-pill">0.13.10</span></td>
+                                <td><span class="cat-pill">Runtime &amp; Core</span></td>
+                                <td>Gestor unificado de Python, entornos virtuales, resolución de dependencias y <code>uv.lock</code> determinista.</td>
+                            </tr>
+                            <tr data-cat="runtime">
+                                <td><strong>Pydantic</strong></td>
+                                <td><span class="ver-pill">2.14.4</span></td>
+                                <td><span class="cat-pill">Runtime &amp; Core</span></td>
+                                <td>Contratos inmutables del dominio (<code>OrgNode</code>, <code>DocumentMeta</code>) y validación estricta en fronteras; soporte nativo para Python 3.15 y sentinel <code>MISSING</code>.</td>
+                            </tr>
+                            <tr data-cat="runtime">
+                                <td><strong>pydantic-settings</strong></td>
+                                <td><span class="ver-pill">2.16.3</span></td>
+                                <td><span class="cat-pill">Runtime &amp; Core</span></td>
+                                <td>Carga tipada y validada de variables de entorno (<code>.env</code> / <code>.env.example</code>) sin secretos hardcodeados.</td>
+                            </tr>
+                            <tr data-cat="ui">
+                                <td><strong>NiceGUI</strong></td>
+                                <td><span class="ver-pill">4.1.0</span></td>
+                                <td><span class="cat-pill">UI &amp; Web</span></td>
+                                <td>Framework UI principal en Python (sobre FastAPI + Vue/Quasar + Tailwind embebido offline). Soporta SVG interactivo con eventos pointer y modo nativo escritorio.</td>
+                            </tr>
+                            <tr data-cat="ui">
+                                <td><strong>FastAPI</strong></td>
+                                <td><span class="ver-pill">0.165.0</span></td>
+                                <td><span class="cat-pill">UI &amp; Web</span></td>
+                                <td>API REST tipada con contrato OpenAPI 3.1 congelable, límites de tamaño de payload, OpenTelemetry nativo y healthchecks <code>/health/live</code>, <code>/health/ready</code>.</td>
+                            </tr>
+                            <tr data-cat="ui">
+                                <td><strong>Uvicorn</strong></td>
+                                <td><span class="ver-pill">0.54.0</span></td>
+                                <td><span class="cat-pill">UI &amp; Web</span></td>
+                                <td>Servidor ASGI de producción para servir FastAPI y NiceGUI en intranet o contenedor Docker.</td>
+                            </tr>
+                            <tr data-cat="ui">
+                                <td><strong>pywebview</strong></td>
+                                <td><span class="ver-pill">6.2.1</span></td>
+                                <td><span class="cat-pill">UI &amp; Web</span></td>
+                                <td>Contenedor de ventana nativa usado por <code>NiceGUI native=True</code> para ejecutar la app offline sin barra de navegador.</td>
+                            </tr>
+                            <tr data-cat="ui">
+                                <td><strong>PySide6</strong></td>
+                                <td><span class="ver-pill">6.12.0</span></td>
+                                <td><span class="cat-pill">UI &amp; Web</span></td>
+                                <td>Alternativa Desktop pura (Qt 6.12 con soporte Python 3.15) usando <code>QGraphicsScene</code> y <code>QPdfWriter</code> si se descarta cualquier motor web.</td>
+                            </tr>
+                            <tr data-cat="export">
+                                <td><strong>WeasyPrint</strong></td>
+                                <td><span class="ver-pill">70.0</span></td>
+                                <td><span class="cat-pill">Exportación A4</span></td>
+                                <td>Motor HTML/CSS + SVG a PDF A4 Landscape vectorial determinista con soporte avanzado de paginación y tipografías locales.</td>
+                            </tr>
+                            <tr data-cat="export">
+                                <td><strong>resvg-py</strong></td>
+                                <td><span class="ver-pill">0.5.0</span></td>
+                                <td><span class="cat-pill">Exportación A4</span></td>
+                                <td>Rasterizador SVG a PNG de alta resolución basado en Rust; funciona en Windows sin instalar librerías nativas Cairo/GTK.</td>
+                            </tr>
+                            <tr data-cat="export">
+                                <td><strong>Pillow &amp; Jinja2</strong></td>
+                                <td><span class="ver-pill">13.0.0</span> / <span class="ver-pill">3.1.6</span></td>
+                                <td><span class="cat-pill">Exportación A4</span></td>
+                                <td><code>Pillow 13.0</code> para validación y redimensionado seguro de logos SGC; <code>Jinja2 3.1.6</code> para plantillas de impresión HTML A4. (Alternativas PDF/SVG: <code>ReportLab 5.1.2</code>, <code>CairoSVG 2.9.1</code>).</td>
+                            </tr>
+                            <tr data-cat="export">
+                                <td><strong>openpyxl</strong></td>
+                                <td><span class="ver-pill">3.1.5</span></td>
+                                <td><span class="cat-pill">Exportación A4</span></td>
+                                <td>Importación y exportación de estructura de cargos y tabla de control de cambios SGC en formato <code>.xlsx</code>.</td>
+                            </tr>
+                            <tr data-cat="data">
+                                <td><strong>SQLAlchemy &amp; SQLModel</strong></td>
+                                <td><span class="ver-pill">2.1.9</span> / <span class="ver-pill">0.0.50</span></td>
+                                <td><span class="cat-pill">Persistencia</span></td>
+                                <td>Persistencia relacional parametrizada (cero SQL concatenado) en SQLite local o PostgreSQL corporativo.</td>
+                            </tr>
+                            <tr data-cat="data">
+                                <td><strong>Alembic</strong></td>
+                                <td><span class="ver-pill">1.20.1</span></td>
+                                <td><span class="cat-pill">Persistencia</span></td>
+                                <td>Migraciones de esquema SQL versionadas y reproducibles entre entornos.</td>
+                            </tr>
+                            <tr data-cat="qa">
+                                <td><strong>Ruff (Astral)</strong></td>
+                                <td><span class="ver-pill">0.17.6</span></td>
+                                <td><span class="cat-pill">Calidad &amp; Testing</span></td>
+                                <td>Linter y formateador ultrarrápido; aplica reglas de complejidad cognitiva/ciclomática, orden de imports y prevención de bugs.</td>
+                            </tr>
+                            <tr data-cat="qa">
+                                <td><strong>mypy / basedpyright</strong></td>
+                                <td><span class="ver-pill">2.4.0</span> / <span class="ver-pill">1.40.2</span></td>
+                                <td><span class="cat-pill">Calidad &amp; Testing</span></td>
+                                <td>Verificación estática estricta (<code>--strict</code>). Como alternativas emergentes en Rust destacan <code>ty 0.0.87</code> (Astral) y <code>pyrefly 1.5.0</code> (Meta).</td>
+                            </tr>
+                            <tr data-cat="qa">
+                                <td><strong>pytest + cov + asyncio</strong></td>
+                                <td><span class="ver-pill">9.2.0</span> / <span class="ver-pill">7.1.0</span> / <span class="ver-pill">1.5.0</span></td>
+                                <td><span class="cat-pill">Calidad &amp; Testing</span></td>
+                                <td>Suite de pruebas unitarias e integración (con <code>httpx 0.28.1</code> para FastAPI) y Gate obligatorio de cobertura <code>&gt;= 85%</code>.</td>
+                            </tr>
+                            <tr data-cat="qa">
+                                <td><strong>Hypothesis &amp; Playwright</strong></td>
+                                <td><span class="ver-pill">6.170.17</span> / <span class="ver-pill">1.65.2</span></td>
+                                <td><span class="cat-pill">Calidad &amp; Testing</span></td>
+                                <td><code>Hypothesis</code> valida propiedades geométricas (0 solapamientos en árboles aleatorios); <code>Playwright</code> ejecuta pruebas E2E en navegador.</td>
+                            </tr>
+                            <tr data-cat="pkg">
+                                <td><strong>Nuitka / PyInstaller / pip-audit</strong></td>
+                                <td><span class="ver-pill">4.3.4</span> / <span class="ver-pill">6.22.3</span> / <span class="ver-pill">2.10.1</span></td>
+                                <td><span class="cat-pill">Empaquetado</span></td>
+                                <td><code>Nuitka 4.3.4</code> compila a binario nativo optimizado (<code>PyInstaller 6.22.3</code> como alternativa rápida); <code>pip-audit 2.10.1</code> audita CVEs en CI.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 4. COMPARATIVA TRIPLE Y OPCIONES UI -->
+            <section id="sec-comparativa" class="card">
+                <h2>4. Comparativa Triple y Opciones de Interfaz en Python</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Dimensión</th>
+                                <th>Prototipo Actual (HTML)</th>
+                                <th>Propuesta Fase 2 (TypeScript)</th>
+                                <th>Propuesta Python (Nov 2026)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Arquitectura</strong></td>
+                                <td>Monolito 1.884 líneas</td>
+                                <td>Modular Frontend (Vite + TS)</td>
+                                <td>Hexagonal / Clean Architecture (Python 3.14/3.15)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Exportación PDF A4</strong></td>
+                                <td><code>window.print()</code> dependiente del navegador</td>
+                                <td><code>window.print()</code> mejorado</td>
+                                <td><strong>WeasyPrint 70.0</strong> (PDF vectorial determinista en servidor/local)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Persistencia</strong></td>
+                                <td><code>localStorage</code> + JSON manual</td>
+                                <td><code>localStorage</code> + JSON tipado</td>
+                                <td><strong>SQLite / PostgreSQL</strong> (SQLAlchemy 2.1 + Alembic) + JSON + <strong>Excel</strong></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Pruebas Geométricas</strong></td>
+                                <td>0% integrada</td>
+                                <td>Vitest (casos fijos)</td>
+                                <td><strong>pytest 9.2 + Hypothesis 6.170</strong> (Property-Based Testing)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Distribución</strong></td>
+                                <td>Archivo <code>file://</code></td>
+                                <td>Web estática / <code>singlefile</code></td>
+                                <td><strong>Docker OCI no-root</strong> (Intranet) y/o <strong>Ejecutable Desktop</strong> (Nuitka + pywebview)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Soporte Multi-Empresa</strong></td>
+                                <td>1 empresa a la vez</td>
+                                <td>Multi-Empresa en <code>IndexedDB (idb)</code></td>
+                                <td><strong>Multi-Empresa relacional</strong> (<code>companies</code> + FK <code>company_id</code>) con branding SGC aislado</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Modo Autoejecutable</strong></td>
+                                <td>Doble clic HTML (<code>file://</code>)</td>
+                                <td><code>singlefile</code> HTML / Binario <strong>Tauri v2</strong></td>
+                                <td><strong><code>OrganigramaSGC.exe</code> portable</strong> (Nuitka 4.3 + pywebview 6.2) sin instalar Python</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3>Opciones de Capa Visual (UI) en Python</h3>
+                <div id="uiOptionTabs" class="tab-bar">
+                    <button type="button" class="tab-btn active" data-tab="opt-nicegui">Opción A (Recomendada): NiceGUI 4.1 + FastAPI</button>
+                    <button type="button" class="tab-btn" data-tab="opt-pyside">Opción B: PySide6 6.12 (Qt 6 Nativo)</button>
+                    <button type="button" class="tab-btn" data-tab="opt-htmx">Opción C: FastAPI + Jinja2 + HTMX</button>
+                </div>
+
+                <div id="opt-nicegui" class="tab-panel">
+                    <p><strong>Por qué es la opción recomendada:</strong> Permite escribir toda la interfaz reactiva en Python puro sin mantener un proyecto Node/TypeScript paralelo. Usa Tailwind CSS embebido offline, soporta <code>ui.interactive_image</code> / SVG inline con eventos de clic y arrastre, expone API REST en FastAPI 0.165 y puede abrirse como ventana de escritorio sin navegador usando <code>native=True</code> (<code>pywebview 6.2.1</code>). Otras alternativas declarativas como <code>Flet 0.86.5</code> o <code>Reflex &gt;=0.10.0</code> requieren runtimes Flutter o compilación React/Next.js adicional.</p>
+                </div>
+                <div id="opt-pyside" class="tab-panel hidden">
+                    <p><strong>Cuándo elegir PySide6 6.12.0:</strong> Si la política de TI prohíbe servidores locales o WebViews embebidos y exige una aplicación Windows nativa pura. Ofrece <code>QGraphicsView</code> / <code>QGraphicsScene</code> con zoom suave, drag-and-drop nativo y exportación directa con <code>QPdfWriter</code> / <code>QSvgGenerator</code>, a costa de mayor verbosidad de código UI.</p>
+                </div>
+                <div id="opt-htmx" class="tab-panel hidden">
+                    <p><strong>Cuándo elegir FastAPI 0.165 + Jinja2 3.1.6:</strong> Ideal si el objetivo es exclusivamente un portal web multiusuario en intranet corporativa con consumo mínimo de memoria y renderizado HTML en servidor (SSR) asistido por HTMX local para actualizar fragmentos SVG.</p>
+                </div>
+            </section>
+
+            <!-- 5. MULTI-EMPRESA Y AUTOEJECUTABLE -->
+            <section id="sec-multiempresa" class="card">
+                <h2>5. Soporte Multi-Empresa y Binario Autoejecutable (Cero Instalación)</h2>
+                <p>Diseño pensado para consultoras SGC, holdings o áreas de Calidad con múltiples razones sociales que necesitan aislamiento estricto de datos y distribución sin instalar Python:</p>
+                <div class="reasons-grid">
+                    <article class="reason-card">
+                        <span class="reason-tag">Modelo Relacional Multi-Empresa</span>
+                        <h4>Tablas <code>companies</code> + <code>org_charts</code></h4>
+                        <p>Esquema SQLAlchemy 2.1 con tabla <code>companies</code> (<code>id</code>, <code>slug</code>, <code>name</code>, <code>tax_id</code>, <code>logo_text</code>, <code>logo_image_path</code>, paleta <code>theme_primary</code>/<code>highlight</code>/<code>soft</code>) y FK indexada <code>company_id</code> en <code>org_charts</code> y <code>chart_revisions</code>.</p>
+                    </article>
+                    <article class="reason-card">
+                        <span class="reason-tag">Aislamiento y Branding SGC</span>
+                        <h4>Selector Rápido y Rutas REST</h4>
+                        <p>Selector de empresa activa en barra superior (<code>ui/company_switcher.py</code>), rutas aisladas <code>/api/v1/companies/{company_id}/charts</code>, PDF A4 con logo/paleta propia y libro Excel multi-pestaña (<code>openpyxl 3.1.5</code>).</p>
+                    </article>
+                    <article class="reason-card">
+                        <span class="reason-tag reason-tag-gold">Autoejecutable Portable</span>
+                        <h4><code>OrganigramaSGC.exe</code> (Nuitka 4.3.4 + pywebview)</h4>
+                        <p>Doble clic sin consola negra, sin instalar Python ni navegador. Usa <code>NiceGUI 4.1 (native=True)</code> con <code>pywebview 6.2.1</code> y crea/lee <code>./data/sgc_orgcharts.db</code> junto al ejecutable (ideal para carpeta compartida o USB).</p>
+                    </article>
+                    <article class="reason-card">
+                        <span class="reason-tag reason-tag-gold">Empaquetado CI / Corporativo</span>
+                        <h4>PyInstaller 6.22.3 + Docker OCI No-Root</h4>
+                        <p>Alternativa rápida en CI con <code>PyInstaller 6.22.3</code> (incluyendo DLLs GTK/Pango para WeasyPrint o fallback <code>ReportLab 5.1.2</code>) e imagen Docker OCI no-root para intranet multi-usuario.</p>
+                    </article>
+                </div>
+            </section>
+
+            <!-- 6. ARQUITECTURA HEXAGONAL -->
+            <section id="sec-arquitectura" class="card">
+                <h2>6. Arquitectura Limpia / Hexagonal y Estructura de Carpetas</h2>
+                <p>El núcleo de negocio (<code>domain/</code>) y el motor geométrico SVG (<code>layout/</code>) son <strong>Python puro sin dependencias externas de UI o BD</strong>. Esto garantiza pruebas ultrarrápidas y cumplimiento estricto de Inversión de Dependencias.</p>
+
+                <div class="svg-diagram-box">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 300" width="780" height="300" style="max-width:100%; height:auto;">
+                        <defs>
+                            <marker id="arrowPy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+                            </marker>
+                        </defs>
+                        <rect x="0" y="0" width="780" height="300" fill="#f1f5f9" rx="12" />
+
+                        <!-- Capa Presentación -->
+                        <rect x="110" y="18" width="240" height="48" rx="8" fill="#1d4ed8" />
+                        <text x="230" y="39" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">ui/ (NiceGUI 4.1 / pywebview)</text>
+                        <text x="230" y="55" fill="#dbeafe" font-size="10" text-anchor="middle">Inspector, Modales SGC, Zoom, Drag &amp; Drop</text>
+
+                        <rect x="430" y="18" width="240" height="48" rx="8" fill="#1d4ed8" />
+                        <text x="550" y="39" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">api/ (FastAPI 0.165)</text>
+                        <text x="550" y="55" fill="#dbeafe" font-size="10" text-anchor="middle">OpenAPI 3.1, Healthchecks, Endpoints</text>
+
+                        <!-- Capa Aplicación & Exportadores -->
+                        <rect x="110" y="114" width="240" height="48" rx="8" fill="#0f766e" />
+                        <text x="230" y="135" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">application/</text>
+                        <text x="230" y="151" fill="#ccfbf1" font-size="10" text-anchor="middle">Casos de Uso, Undo/Redo (40), Puertos</text>
+
+                        <rect x="430" y="114" width="240" height="48" rx="8" fill="#b45309" />
+                        <text x="550" y="135" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">exporters/</text>
+                        <text x="550" y="151" fill="#fef3c7" font-size="10" text-anchor="middle">WeasyPrint PDF, resvg-py PNG, openpyxl</text>
+
+                        <!-- Capa Infraestructura & Layout -->
+                        <rect x="60" y="218" width="200" height="52" rx="8" fill="#334155" />
+                        <text x="160" y="240" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">infrastructure/</text>
+                        <text x="160" y="256" fill="#cbd5e1" font-size="10" text-anchor="middle">SQLAlchemy 2.1, Alembic, JSON I/O</text>
+
+                        <rect x="520" y="218" width="200" height="52" rx="8" fill="#334155" />
+                        <text x="620" y="240" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">layout/</text>
+                        <text x="620" y="256" fill="#cbd5e1" font-size="10" text-anchor="middle">Métricas SVG, Text-Fit, SVG Builder</text>
+
+                        <!-- Núcleo Dominio -->
+                        <rect x="290" y="218" width="200" height="52" rx="8" fill="#0f172a" stroke="#f59e0b" stroke-width="2.5" />
+                        <text x="390" y="240" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">domain/</text>
+                        <text x="390" y="256" fill="#fde68a" font-size="10" text-anchor="middle">Pydantic 2.14, Reglas Árbol, Ciclos</text>
+
+                        <!-- Conectores -->
+                        <line x1="230" y1="66" x2="230" y2="110" stroke="#475569" stroke-width="1.8" marker-end="url(#arrowPy)" />
+                        <line x1="550" y1="66" x2="550" y2="110" stroke="#475569" stroke-width="1.8" marker-end="url(#arrowPy)" />
+                        <line x1="470" y1="66" x2="290" y2="110" stroke="#475569" stroke-width="1.8" marker-end="url(#arrowPy)" />
+                        <line x1="300" y1="66" x2="490" y2="110" stroke="#475569" stroke-width="1.8" marker-end="url(#arrowPy)" />
+                        <line x1="190" y1="162" x2="165" y2="214" stroke="#475569" stroke-width="1.8" marker-end="url(#arrowPy)" />
+                        <line x1="270" y1="162" x2="355" y2="214" stroke="#475569" stroke-width="1.8" marker-end="url(#arrowPy)" />
+                        <line x1="550" y1="162" x2="605" y2="214" stroke="#475569" stroke-width="1.8" marker-end="url(#arrowPy)" />
+                        <line x1="505" y1="162" x2="425" y2="214" stroke="#475569" stroke-width="1.8" marker-end="url(#arrowPy)" />
+                        <line x1="260" y1="244" x2="286" y2="244" stroke="#475569" stroke-width="1.8" marker-end="url(#arrowPy)" />
+                        <line x1="520" y1="244" x2="494" y2="244" stroke="#475569" stroke-width="1.8" marker-end="url(#arrowPy)" />
+                    </svg>
+                </div>
+
+                <h3>Estructura del Repositorio Python (`sgc-orgchart-py/`)</h3>
+                <pre><code>sgc-orgchart-py/
+├── .github/workflows/ci.yml           # Ruff, mypy, pytest --cov (&gt;=85%), pip-audit
+├── alembic/                           # Migraciones versionadas (Alembic 1.20.1)
+├── src/sgc_orgchart/
+│   ├── config/settings.py             # pydantic-settings 2.16.3 (.env validado)
+│   ├── domain/
+│   │   ├── models.py                  # OrgNode, DocumentMeta, OrgChartDocument (frozen)
+│   │   ├── defaults.py                # DEFAULT_ORG_DATA y DEFAULT_META
+│   │   ├── validators.py              # normalize_tree, normalize_meta, sanitize_node
+│   │   └── tree_ops.py                # find_node_and_parent, is_descendant, reparent_node
+│   ├── layout/
+│   │   ├── constants.py               # BOX_W, BOX_H, STAFF_W, STAFF_H, H_GAP, V_GAP
+│   │   ├── metrics.py                 # compute_subtree_metrics, assign_coordinates
+│   │   ├── text_fit.py                # wrap_text_lines, compute_adaptive_font_size
+│   │   └── svg_builder.py             # build_org_chart_svg, build_standalone_svg
+│   ├── application/
+│   │   ├── ports.py                   # Protocolos (ChartRepository, ExporterPort)
+│   │   ├── history.py                 # HistoryManager (Undo/Redo max 40 pasos)
+│   │   └── services.py                # Casos de uso del editor SGC
+│   ├── infrastructure/
+│   │   ├── db_models.py               # Modelos SQLModel / SQLAlchemy 2.1
+│   │   ├── sqlite_repo.py             # Repositorio SQL parametrizado
+│   │   └── json_io.py                 # Import/Export JSON compatible con HTML v1
+│   ├── exporters/
+│   │   ├── templates/a4_sheet.html    # Plantilla Jinja2 A4 Landscape SGC
+│   │   ├── pdf_exporter.py            # WeasyPrint 70.0 -&gt; PDF A4 vectorial
+│   │   ├── png_exporter.py            # resvg-py 0.5.0 -&gt; PNG 300 DPI
+│   │   ├── svg_exporter.py            # SVG autónomo limpio
+│   │   └── excel_exporter.py          # openpyxl 3.1.5 (.xlsx)
+│   ├── api/
+│   │   ├── app.py                     # FastAPI 0.165 + /health/live + /health/ready
+│   │   └── routes.py                  # Endpoints REST tipados (OpenAPI 3.1)
+│   ├── ui/
+│   │   ├── main_page.py               # Workspace NiceGUI 4.1 (toolbar + A4 preview)
+│   │   ├── inspector_panel.py         # Panel lateral de edición y reordenamiento
+│   │   ├── meta_dialog.py             # Modal SGC, firmas, logo y versiones
+│   │   ├── confirm_dialog.py          # Diálogo reutilizable de confirmación
+│   │   └── svg_interactions.py        # Selección, zoom y drag-and-drop en SVG
+│   └── main.py                        # Arranque Web (Uvicorn) o Desktop (native=True)
+├── tests/                             # Unitarias, Hypothesis (layout), FastAPI y E2E
+├── .env.example                       # Plantilla 100% paridad con Settings
+├── Dockerfile                         # Multi-stage OCI con usuario no-root
+└── pyproject.toml                     # Configuración uv, Ruff, mypy y pytest</code></pre>
+            </section>
+
+            <!-- 7. MAPEO DE LAS 55 FUNCIONES -->
+            <section id="sec-mapeo" class="card">
+                <h2>7. Mapeo de Migración de las 55 Funciones Actuales a Python</h2>
+                <p>Equivalencia exacta de las 55 funciones de <code>editor_de_organigrama_sgc.html</code> hacia módulos Python tipados en <code>snake_case</code>:</p>
+
+                <div id="layerFilters" class="filter-bar">
+                    <button type="button" class="filter-btn active" data-layer="all">Todas</button>
+                    <button type="button" class="filter-btn" data-layer="domain">Domain</button>
+                    <button type="button" class="filter-btn" data-layer="layout">Layout</button>
+                    <button type="button" class="filter-btn" data-layer="application">Application</button>
+                    <button type="button" class="filter-btn" data-layer="infrastructure">Infrastructure</button>
+                    <button type="button" class="filter-btn" data-layer="exporters">Exporters</button>
+                    <button type="button" class="filter-btn" data-layer="ui">UI</button>
+                </div>
+
+                <div class="table-wrap">
+                    <table id="mappingTable">
+                        <thead>
+                            <tr>
+                                <th>Capa Python</th>
+                                <th>Módulo Destino</th>
+                                <th>Funciones Actuales (JS) &rarr; Equivalente Python</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr data-layer="domain">
+                                <td><strong>Domain</strong></td>
+                                <td><code>domain/validators.py</code></td>
+                                <td><code>cloneDeep</code>, <code>normalizeMeta</code>, <code>normalizeTree</code>, <code>sanitizeNode</code> &rarr; <code>model_copy(deep=True)</code>, <code>normalize_meta()</code>, <code>normalize_tree()</code>, <code>sanitize_node()</code></td>
+                            </tr>
+                            <tr data-layer="domain">
+                                <td><strong>Domain</strong></td>
+                                <td><code>domain/tree_ops.py</code></td>
+                                <td><code>findNodeAndParent</code>, <code>isDescendant</code>, <code>moveSelectedNodeSibling</code>, <code>reparentNode</code>, <code>addChildNode</code> &rarr; <code>find_node_and_parent()</code>, <code>is_descendant()</code>, <code>move_sibling()</code>, <code>reparent_node()</code>, <code>add_child_node()</code></td>
+                            </tr>
+                            <tr data-layer="layout">
+                                <td><strong>Layout</strong></td>
+                                <td><code>layout/metrics.py</code></td>
+                                <td><code>computeSubtreeMetrics</code>, <code>assignCoordinates</code>, <code>scanBounds</code> &rarr; <code>compute_subtree_metrics()</code>, <code>assign_coordinates()</code>, <code>scan_bounds()</code></td>
+                            </tr>
+                            <tr data-layer="layout">
+                                <td><strong>Layout</strong></td>
+                                <td><code>layout/text_fit.py</code></td>
+                                <td><code>wrapTextLines</code>, <code>computeAdaptiveFontSize</code> &rarr; <code>wrap_text_lines()</code>, <code>compute_adaptive_font_size()</code></td>
+                            </tr>
+                            <tr data-layer="layout">
+                                <td><strong>Layout</strong></td>
+                                <td><code>layout/svg_builder.py</code></td>
+                                <td><code>escapeHtml</code>, <code>createNodeBoxSVG</code>, <code>drawNodeRecursive</code>, <code>renderOrgChart</code>, <code>buildStandaloneSvgString</code> &rarr; <code>html.escape</code>, <code>create_node_box_svg()</code>, <code>draw_node_recursive()</code>, <code>build_org_chart_svg()</code>, <code>build_standalone_svg()</code></td>
+                            </tr>
+                            <tr data-layer="application">
+                                <td><strong>Application</strong></td>
+                                <td><code>application/history.py</code></td>
+                                <td><code>pushUndoSnapshot</code>, <code>applySnapshot</code>, <code>undo</code>, <code>redo</code>, <code>updateHistoryButtons</code> &rarr; <code>HistoryManager.push()</code>, <code>apply_snapshot()</code>, <code>undo()</code>, <code>redo()</code>, <code>can_undo / can_redo</code></td>
+                            </tr>
+                            <tr data-layer="infrastructure">
+                                <td><strong>Infrastructure</strong></td>
+                                <td><code>infrastructure/sqlite_repo.py</code> &amp; <code>json_io.py</code></td>
+                                <td><code>saveStateToStorage</code>, <code>loadStateFromStorage</code>, <code>exportToJSON</code>, <code>importFromJSON</code> &rarr; <code>save_chart()</code>, <code>load_chart()</code>, <code>export_json()</code>, <code>import_json()</code></td>
+                            </tr>
+                            <tr data-layer="exporters">
+                                <td><strong>Exporters</strong></td>
+                                <td><code>exporters/*.py</code></td>
+                                <td><code>triggerBlobDownload</code>, <code>getSafeVersionTag</code>, <code>exportToSVG</code>, <code>exportToPNG</code>, <code>exportToPDF</code> &rarr; <code>ui.download()</code>, <code>safe_version_tag()</code>, <code>export_svg()</code>, <code>export_png_resvg()</code>, <code>export_pdf_weasyprint()</code></td>
+                            </tr>
+                            <tr data-layer="ui">
+                                <td><strong>UI</strong></td>
+                                <td><code>ui/*.py</code></td>
+                                <td><code>populateParentSelect</code>, <code>collectEligible</code>, <code>updateReorderControls</code>, <code>selectNode</code>, <code>requestDeleteSelectedNode</code>, <code>requestResetDefaultData</code>, <code>setupSvgInteractions</code>, <code>finishDrag</code>, <code>renderMetaInfo</code>, <code>updateModalLogoPreview</code>, <code>renderModalVersions</code>, <code>openMetaModal</code>, <code>closeModal</code>, <code>addVersionRow</code>, <code>saveMetaModal</code>, <code>handleLogoFileChange</code>, <code>showConfirmModal</code>, <code>changeZoom</code>, <code>fitZoom</code>, <code>applyZoom</code>, <code>showToast</code>, <code>bindEvents</code> &rarr; Componentes reactivos en <code>inspector_panel.py</code>, <code>svg_interactions.py</code>, <code>meta_dialog.py</code>, <code>confirm_dialog.py</code> y <code>main_page.py</code></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 8. CONTRATOS PYDANTIC, PYPROJECT Y HYPOTHESIS -->
+            <section id="sec-contratos" class="card">
+                <h2>8. Contratos Pydantic, Configuración `pyproject.toml` y Test Hypothesis</h2>
+                <p>Ejemplos listos para producción siguiendo las reglas de arquitectura (código en inglés, comentarios en español, inmutabilidad y tipado estricto):</p>
+
+                <div id="codeTabs" class="tab-bar">
+                    <button type="button" class="tab-btn active" data-tab="code-models">domain/models.py (Pydantic 2.14)</button>
+                    <button type="button" class="tab-btn" data-tab="code-pyproject">pyproject.toml (uv 0.13 + Ruff + pytest)</button>
+                    <button type="button" class="tab-btn" data-tab="code-hypothesis">tests/test_metrics_property.py (Hypothesis)</button>
+                </div>
+
+                <div id="code-models" class="tab-panel">
+                    <pre><code>from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+NodeStyle = Literal["primary", "highlight", "soft"]
+RelationType = Literal["line", "staff"]
+
+
+class VersionEntry(BaseModel):
+    """Registro individual de control de cambios del documento SGC."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    ver: str = Field(min_length=1, max_length=24)
+    desc: str = Field(min_length=1, max_length=200)
+    resp: str = Field(min_length=1, max_length=100)
+    date: str = Field(min_length=1, max_length=32)
+
+
+class OrgNode(BaseModel):
+    """Nodo inmutable del organigrama con validación de integridad estructural."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str = Field(min_length=1, max_length=64)
+    title: str = Field(min_length=1, max_length=140)
+    style: NodeStyle = "primary"
+    type: RelationType = "line"
+    children: tuple["OrgNode", ...] = ()
+
+    @model_validator(mode="after")
+    def validate_staff_leaf_rule(self) -> "OrgNode":
+        # Regla SGC: un cargo asesor (staff) no puede tener subordinados directos
+        if self.type == "staff" and self.children:
+            raise ValueError(f"Staff node '{self.id}' cannot contain child positions.")
+        return self
+
+
+class DocumentMeta(BaseModel):
+    """Metadatos institucionales de encabezado y pie de página SGC."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    logo: str = Field(default="SGC", max_length=40)
+    logo_image: str = ""
+    version: str = "1.0"
+    date: str = "2026-11-27"
+    prepared_by: str = ""
+    prepared_role: str = ""
+    reviewed_by: str = ""
+    reviewed_role: str = ""
+    approved_by: str = ""
+    approved_role: str = ""
+    versions: tuple[VersionEntry, ...] = ()
+
+
+class CompanyTheme(BaseModel):
+    """Paleta corporativa SGC asociada a cada empresa."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    primary_color: str = "#1d4ed8"
+    highlight_color: str = "#d97706"
+    soft_color: str = "#dbeafe"
+
+
+class CompanyProfile(BaseModel):
+    """Perfil de empresa para aislamiento multi-tenant SGC."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    company_id: str = Field(min_length=1, max_length=64)
+    slug: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=160)
+    tax_id: str = ""
+    default_logo_text: str = "SGC"
+    default_logo_image: str = ""
+    theme: CompanyTheme = CompanyTheme()
+    is_active: bool = True
+
+
+class OrgChartDocument(BaseModel):
+    """Documento raíz versionado para persistencia JSON y base de datos."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: Literal[2] = 2
+    company_id: str = Field(min_length=1, max_length=64)
+    chart_id: str = Field(min_length=1, max_length=64)
+    org_tree: OrgNode
+    doc_meta: DocumentMeta</code></pre>
+                </div>
+
+                <div id="code-pyproject" class="tab-panel hidden">
+                    <pre><code>[project]
+name = "sgc-orgchart"
+version = "2.0.0"
+description = "Editor de Organigrama SGC A4 Landscape en Python"
+readme = "README.md"
+requires-python = "&gt;=3.14"
+dependencies = [
+    "nicegui&gt;=4.1.0,&lt;5.0",
+    "fastapi&gt;=0.165.0,&lt;0.166",
+    "uvicorn[standard]&gt;=0.54.0",
+    "pydantic&gt;=2.14.4,&lt;3.0",
+    "pydantic-settings&gt;=2.16.3",
+    "sqlmodel&gt;=0.0.50",
+    "sqlalchemy&gt;=2.1.9",
+    "alembic&gt;=1.20.1",
+    "weasyprint&gt;=70.0",
+    "resvg-py&gt;=0.5.0",
+    "pillow&gt;=13.0.0",
+    "jinja2&gt;=3.1.6",
+    "openpyxl&gt;=3.1.5",
+    "pywebview&gt;=6.2.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest&gt;=9.2.0",
+    "pytest-cov&gt;=7.1.0",
+    "pytest-asyncio&gt;=1.5.0",
+    "hypothesis&gt;=6.170.17",
+    "httpx&gt;=0.28.1",
+    "playwright&gt;=1.65.2",
+    "ruff&gt;=0.17.6",
+    "mypy&gt;=2.4.0",
+    "pip-audit&gt;=2.10.1",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "C901", "PLR"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+warn_return_any = true
+
+[tool.pytest.ini_options]
+addopts = "--cov=src/sgc_orgchart --cov-report=term-missing --cov-fail-under=85"
+testpaths = ["tests"]</code></pre>
+                </div>
+
+                <div id="code-hypothesis" class="tab-panel hidden">
+                    <pre><code>from hypothesis import given, strategies as st
+from sgc_orgchart.domain.models import OrgNode
+from sgc_orgchart.layout.metrics import BOX_H, BOX_W, STAFF_H, STAFF_W, compute_layout
+
+
+def org_tree_strategy() -&gt; st.SearchStrategy[OrgNode]:
+    """Genera árboles jerárquicos válidos mezclando cargos de línea y staff."""
+    leaf = st.builds(
+        OrgNode,
+        id=st.uuids().map(str),
+        title=st.text(min_size=3, max_size=40),
+        type=st.sampled_from(["line", "staff"]),
+        children=st.just(()),
+    )
+    return st.recursive(
+        leaf,
+        lambda children: st.builds(
+            OrgNode,
+            id=st.uuids().map(str),
+            title=st.text(min_size=3, max_size=40),
+            type=st.just("line"),  # Solo los nodos de línea pueden tener hijos
+            children=st.lists(children, min_size=1, max_size=4).map(tuple),
+        ),
+        max_leaves=25,
+    )
+
+
+@given(tree=org_tree_strategy())
+def test_layout_never_produces_overlapping_boxes(tree: OrgNode) -&gt; None:
+    # Verificación matemática AABB: ninguna tarjeta debe solaparse con otra
+    positioned = compute_layout(tree)
+    boxes = []
+    for node in positioned:
+        w, h = (STAFF_W, STAFF_H) if node.type == "staff" else (BOX_W, BOX_H)
+        boxes.append((node.x, node.y, node.x + w, node.y + h))
+
+    for i, (ax1, ay1, ax2, ay2) in enumerate(boxes):
+        for bx1, by1, bx2, by2 in boxes[i + 1 :]:
+            overlaps = ax1 &lt; bx2 and ax2 &gt; bx1 and ay1 &lt; by2 and ay2 &gt; by1
+            assert not overlaps, "Se detectó solapamiento geométrico en el layout SVG"</code></pre>
+                </div>
+            </section>
+
+            <!-- 9. HITOS INTERACTIVOS -->
+            <section id="sec-hitos" class="card">
+                <h2>9. Hoja de Ruta en 8 Hitos (Checklist Interactiva)</h2>
+                <p>Marca cada hito conforme avance la implementación en Python; el progreso se guarda localmente en tu navegador:</p>
+
+                <div class="milestones-list">
+                    <div class="milestone-item" data-milestone-id="py1">
+                        <div class="milestone-header">
+                            <label class="milestone-check">
+                                <input type="checkbox" data-milestone="py1">
+                                <span>Hito 1: Scaffolding con uv 0.13.10, Python 3.14/3.15, Ruff y mypy</span>
+                            </label>
+                            <span class="milestone-meta">Infraestructura</span>
+                        </div>
+                        <p class="milestone-body">Inicializar <code>pyproject.toml</code>, <code>uv.lock</code>, <code>.env.example</code> y pipeline base con <code>ruff check</code> y <code>mypy --strict</code> en 0 errores.</p>
+                    </div>
+
+                    <div class="milestone-item" data-milestone-id="py2">
+                        <div class="milestone-header">
+                            <label class="milestone-check">
+                                <input type="checkbox" data-milestone="py2">
+                                <span>Hito 2: Dominio Puro y Contratos Pydantic 2.14.4</span>
+                            </label>
+                            <span class="milestone-meta">Dominio + Tests</span>
+                        </div>
+                        <p class="milestone-body">Implementar modelos congelados en <code>domain/models.py</code>, operaciones sin mutación en <code>tree_ops.py</code> y normalizadores retrocompatibles con JSON v1.</p>
+                    </div>
+
+                    <div class="milestone-item" data-milestone-id="py3">
+                        <div class="milestone-header">
+                            <label class="milestone-check">
+                                <input type="checkbox" data-milestone="py3">
+                                <span>Hito 3: Motor Geométrico SVG Puro + Tests Hypothesis</span>
+                            </label>
+                            <span class="milestone-meta">Geometría + Tests</span>
+                        </div>
+                        <p class="milestone-body">Migrar <code>compute_subtree_metrics</code>, <code>assign_coordinates</code> y <code>wrap_text_lines</code> sin dependencias web. Verificar 0 solapamientos con <code>Hypothesis 6.170</code>.</p>
+                    </div>
+
+                    <div class="milestone-item" data-milestone-id="py4">
+                        <div class="milestone-header">
+                            <label class="milestone-check">
+                                <input type="checkbox" data-milestone="py4">
+                                <span>Hito 4: Aplicación (Undo/Redo 40) y Persistencia SQLAlchemy + Alembic</span>
+                            </label>
+                            <span class="milestone-meta">Estado + BD</span>
+                        </div>
+                        <p class="milestone-body">Implementar historial de 40 pasos, repositorio SQLite/PostgreSQL con consultas parametrizadas, migraciones Alembic 1.20 e importación/exportación JSON y Excel.</p>
+                    </div>
+
+                    <div class="milestone-item" data-milestone-id="py5">
+                        <div class="milestone-header">
+                            <label class="milestone-check">
+                                <input type="checkbox" data-milestone="py5">
+                                <span>Hito 5: Exportadores Deterministas A4 (WeasyPrint 70, resvg-py, openpyxl)</span>
+                            </label>
+                            <span class="milestone-meta">Exportación SGC</span>
+                        </div>
+                        <p class="milestone-body">Generar PDF A4 Landscape vectorial con plantilla Jinja2 + WeasyPrint, PNG de 300 DPI con <code>resvg-py 0.5.0</code> y libro Excel SGC.</p>
+                    </div>
+
+                    <div class="milestone-item" data-milestone-id="py6">
+                        <div class="milestone-header">
+                            <label class="milestone-check">
+                                <input type="checkbox" data-milestone="py6">
+                                <span>Hito 6: Interfaz NiceGUI 4.1 + API FastAPI 0.165 + Modo pywebview</span>
+                            </label>
+                            <span class="milestone-meta">UI + API</span>
+                        </div>
+                        <p class="milestone-body">Conectar inspector lateral, modal SGC con carga de logo, drag-and-drop en SVG, zoom, endpoints OpenAPI 3.1 y ejecución nativa offline vía <code>pywebview 6.2.1</code>.</p>
+                    </div>
+
+                    <div class="milestone-item" data-milestone-id="py7">
+                        <div class="milestone-header">
+                            <label class="milestone-check">
+                                <input type="checkbox" data-milestone="py7">
+                                <span>Hito 7: QA E2E (Playwright), Seguridad (pip-audit) y Contenedor OCI</span>
+                            </label>
+                            <span class="milestone-meta">QA + Docker</span>
+                        </div>
+                        <p class="milestone-body">Ejecutar suite E2E con <code>Playwright 1.65</code>, auditoría CVE con <code>pip-audit 2.10</code>, Quality Gate SonarQube MQR y empaquetado OCI no-root.</p>
+                    </div>
+
+                    <div class="milestone-item" data-milestone-id="py8">
+                        <div class="milestone-header">
+                            <label class="milestone-check">
+                                <input type="checkbox" data-milestone="py8">
+                                <span>Hito 8: Soporte Multi-Empresa (<code>company_id</code>) y Binario Autoejecutable (Nuitka 4.3 + pywebview)</span>
+                            </label>
+                            <span class="milestone-meta">Multi-Empresa + .EXE</span>
+                        </div>
+                        <p class="milestone-body">Implementar tabla <code>companies</code>, selector rápido en UI, aislamiento estricto en consultas SQL, branding SGC por empresa y compilación portable <code>OrganigramaSGC.exe</code> sin instalar Python.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 10. PRUEBAS, RIESGOS Y DOD -->
+            <section id="sec-pruebas" class="card">
+                <h2>10. Estrategia de Pruebas, Riesgos y Definition of Done (DoD)</h2>
+
+                <h3>Matriz de Pruebas y Cobertura Mínima (&gt;= 85%)</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Capa / Módulo</th>
+                                <th>Herramientas</th>
+                                <th>Casos Críticos</th>
+                                <th>Objetivo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><code>domain/</code></td>
+                                <td><code>pytest 9.2</code></td>
+                                <td>Rechazo de ciclos, restricción de hijos en <em>Staff</em>, saneamiento JSON v1</td>
+                                <td><strong>&gt;= 95%</strong></td>
+                            </tr>
+                            <tr>
+                                <td><code>layout/</code></td>
+                                <td><code>pytest + Hypothesis 6.170</code></td>
+                                <td>0 solapamientos AABB en árboles aleatorios, <code>busY</code> libre de cruces</td>
+                                <td><strong>&gt;= 95%</strong></td>
+                            </tr>
+                            <tr>
+                                <td><code>exporters/</code></td>
+                                <td><code>pytest + pypdf / Pillow</code></td>
+                                <td>PDF A4 Landscape válido (1 página), PNG no vacío, Excel legible</td>
+                                <td><strong>&gt;= 85%</strong></td>
+                            </tr>
+                            <tr>
+                                <td><code>api/</code> &amp; <code>ui/</code></td>
+                                <td><code>httpx + Playwright 1.65</code></td>
+                                <td>Contratos OpenAPI 3.1, healthchecks 200, flujo editar/exportar en navegador</td>
+                                <td><strong>&gt;= 80%</strong></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3>Riesgos Específicos de Python y Mitigaciones</h3>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Riesgo</th>
+                                <th>Mitigación Concreta</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Dependencias nativas de Pango/GObject para WeasyPrint en Windows</td>
+                                <td>Usar contenedor Docker OCI (Linux) para despliegue intranet y empaquetar las DLLs de GTK/Pango en el instalador Windows; mantener <code>ReportLab 5.1.2</code> como plan B puro Python.</td>
+                            </tr>
+                            <tr>
+                                <td>Tamaño del binario empaquetado para escritorio</td>
+                                <td>Usar <strong>Nuitka 4.3.4</strong> con exclusión de módulos no usados y Python 3.15 Lazy Imports (PEP 810) para reducir tiempo de arranque.</td>
+                            </tr>
+                            <tr>
+                                <td>Compatibilidad con respaldos JSON del prototipo actual</td>
+                                <td>Incluir adaptador en <code>infrastructure/json_io.py</code> que acepte claves <code>camelCase</code> (v1) y <code>snake_case</code> (v2) normalizándolas con Pydantic.</td>
+                            </tr>
+                            <tr>
+                                <td>Falsos positivos de Windows SmartScreen / Antivirus en <code>.exe</code></td>
+                                <td>Generar builds reproducibles con <strong>Nuitka 4.3.4</strong>, firmar digitalmente el ejecutable con certificado corporativo y ofrecer alternativa OCI Docker para intranet.</td>
+                            </tr>
+                            <tr>
+                                <td>Fuga de datos o logos entre empresas</td>
+                                <td>Incluir pruebas automáticas de aislamiento por <code>company_id</code> en <code>pytest</code> y filtros obligatorios en el repositorio SQLAlchemy.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="callout">
+                    <strong>Definition of Done (DoD) — Estándar SonarQube MQR:</strong>
+                    <ul style="margin:6px 0 0 18px; padding:0;">
+                        <li>Cobertura global <strong>&gt;= 85%</strong> en <code>uv run pytest</code> (incluyendo aislamiento multi-empresa).</li>
+                        <li><code>ruff check</code> (complejidad cognitiva/ciclomática <strong>&lt;= 12</strong>) y <code>mypy --strict</code> con <strong>0 errores</strong>.</li>
+                        <li>Duplicación de código <strong>&lt; 3%</strong> y <strong>0 vulnerabilidades</strong> reportadas por <code>pip-audit 2.10.1</code>.</li>
+                        <li>Contenedor OCI multi-stage con usuario no-root, healthchecks <code>/health/live</code> y <code>/health/ready</code> HTTP 200 y binario autoejecutable <code>OrganigramaSGC.exe</code> probado sin Python instalado.</li>
+                    </ul>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const CHECKLIST_STORAGE_KEY = 'sgc_python_plan_checklist_v1';
+        const MILESTONE_IDS = ['py1', 'py2', 'py3', 'py4', 'py5', 'py6', 'py7', 'py8'];
+
+        /**
+         * Carga el estado guardado de la checklist desde localStorage de forma segura.
+         */
+        function loadChecklistState() {
+            try {
+                const raw = localStorage.getItem(CHECKLIST_STORAGE_KEY);
+                if (!raw) return {};
+                const parsed = JSON.parse(raw);
+                if (!parsed || typeof parsed !== 'object') return {};
+                const safeState = {};
+                MILESTONE_IDS.forEach((id) => {
+                    safeState[id] = Boolean(parsed[id]);
+                });
+                return safeState;
+            } catch (err) {
+                console.warn('No se pudo leer el progreso del checklist:', err);
+                return {};
+            }
+        }
+
+        function saveChecklistState(state) {
+            try {
+                localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(state));
+            } catch (err) {
+                console.warn('No se pudo guardar el progreso del checklist:', err);
+            }
+        }
+
+        function renderChecklist(state) {
+            let doneCount = 0;
+            MILESTONE_IDS.forEach((id) => {
+                const checked = Boolean(state[id]);
+                if (checked) doneCount += 1;
+                const input = document.querySelector(`input[data-milestone="${id}"]`);
+                const card = document.querySelector(`.milestone-item[data-milestone-id="${id}"]`);
+                if (input) input.checked = checked;
+                if (card) card.classList.toggle('completed', checked);
+            });
+
+            const total = MILESTONE_IDS.length;
+            const pct = Math.round((doneCount / total) * 100);
+            document.getElementById('checklistCounter').textContent = `${doneCount} / ${total}`;
+            document.getElementById('checklistBar').style.width = `${pct}%`;
+        }
+
+        function setupChecklist() {
+            let state = loadChecklistState();
+            renderChecklist(state);
+
+            document.querySelectorAll('input[data-milestone]').forEach((input) => {
+                input.addEventListener('change', (event) => {
+                    const id = event.target.getAttribute('data-milestone');
+                    if (!id) return;
+                    state[id] = event.target.checked;
+                    saveChecklistState(state);
+                    renderChecklist(state);
+                });
+            });
+
+            document.getElementById('btnResetChecklist').addEventListener('click', () => {
+                state = {};
+                saveChecklistState(state);
+                renderChecklist(state);
+            });
+        }
+
+        /**
+         * Configura filtros de tablas por atributo de datos (categoría o capa).
+         */
+        function setupTableFilter(barSelector, tableSelector, dataAttr) {
+            const buttons = document.querySelectorAll(`${barSelector} .filter-btn`);
+            const rows = document.querySelectorAll(`${tableSelector} tbody tr`);
+
+            buttons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const selected = btn.getAttribute(dataAttr);
+                    buttons.forEach((item) => item.classList.remove('active'));
+                    btn.classList.add('active');
+
+                    rows.forEach((row) => {
+                        const rowValue = row.getAttribute(dataAttr);
+                        row.style.display = (selected === 'all' || rowValue === selected) ? '' : 'none';
+                    });
+                });
+            });
+        }
+
+        /**
+         * Configura grupos de pestañas interactivas independientes.
+         */
+        function setupTabs(tabBarSelector, panelIds) {
+            const buttons = document.querySelectorAll(`${tabBarSelector} .tab-btn`);
+            buttons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const targetId = btn.getAttribute('data-tab');
+                    buttons.forEach((item) => item.classList.remove('active'));
+                    btn.classList.add('active');
+
+                    panelIds.forEach((panelId) => {
+                        const panel = document.getElementById(panelId);
+                        if (panel) {
+                            panel.classList.toggle('hidden', panelId !== targetId);
+                        }
+                    });
+                });
+            });
+        }
+
+        function setupLanguageToggle() {
+            let showEnglish = false;
+            const btn = document.getElementById('btnToggleLang');
+            const esPanel = document.getElementById('summaryEs');
+            const enPanel = document.getElementById('summaryEn');
+
+            btn.addEventListener('click', () => {
+                showEnglish = !showEnglish;
+                esPanel.classList.toggle('hidden', showEnglish);
+                enPanel.classList.toggle('hidden', !showEnglish);
+                btn.textContent = showEnglish ? 'Ver Resumen en Español' : 'Ver Resumen en English';
+            });
+        }
+
+        function setupReadingProgressAndToc() {
+            const progressEl = document.getElementById('readingProgress');
+            const sections = Array.from(document.querySelectorAll('main section[id]'));
+            const tocLinks = Array.from(document.querySelectorAll('.toc-link'));
+
+            function updateScrollIndicators() {
+                const docEl = document.documentElement;
+                const scrollable = docEl.scrollHeight - docEl.clientHeight;
+                const ratio = scrollable > 0 ? (docEl.scrollTop / scrollable) * 100 : 0;
+                progressEl.style.width = `${Math.min(100, Math.max(0, ratio)).toFixed(1)}%`;
+
+                let currentId = sections[0] ? sections[0].id : '';
+                sections.forEach((sec) => {
+                    const rect = sec.getBoundingClientRect();
+                    if (rect.top <= 140) {
+                        currentId = sec.id;
+                    }
+                });
+
+                tocLinks.forEach((link) => {
+                    const href = link.getAttribute('href');
+                    link.classList.toggle('active', href === `#${currentId}`);
+                });
+            }
+
+            window.addEventListener('scroll', updateScrollIndicators, { passive: true });
+            updateScrollIndicators();
+        }
+
+        window.addEventListener('load', () => {
+            setupChecklist();
+            setupTableFilter('#libFilters', '#libsTable', 'data-cat');
+            setupTableFilter('#layerFilters', '#mappingTable', 'data-layer');
+            setupTabs('#uiOptionTabs', ['opt-nicegui', 'opt-pyside', 'opt-htmx']);
+            setupTabs('#codeTabs', ['code-models', 'code-pyproject', 'code-hypothesis']);
+            setupLanguageToggle();
+            setupReadingProgressAndToc();
+            document.getElementById('btnPrintPlan').addEventListener('click', () => window.print());
+        });
+    </script>
+</body>
+</html>

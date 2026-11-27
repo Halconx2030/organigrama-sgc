@@ -524,15 +524,16 @@
                 <li><a class="toc-link" href="#sec-comparativa">3. Antes vs. Después</a></li>
                 <li><a class="toc-link" href="#sec-arquitectura">4. Arquitectura Objetivo</a></li>
                 <li><a class="toc-link" href="#sec-mapeo">5. Mapeo de 55 Funciones</a></li>
-                <li><a class="toc-link" href="#sec-contratos">6. Contratos TypeScript</a></li>
-                <li><a class="toc-link" href="#sec-hitos">7. Hoja de Ruta (6 Hitos)</a></li>
-                <li><a class="toc-link" href="#sec-riesgos">8. Riesgos y DoD</a></li>
+                <li><a class="toc-link" href="#sec-multiempresa">6. Multi-Empresa y Autoejecutable</a></li>
+                <li><a class="toc-link" href="#sec-contratos">7. Contratos TypeScript</a></li>
+                <li><a class="toc-link" href="#sec-hitos">8. Hoja de Ruta (7 Hitos)</a></li>
+                <li><a class="toc-link" href="#sec-riesgos">9. Riesgos y DoD</a></li>
             </ul>
 
             <div class="toc-checklist-box">
                 <div style="display:flex; justify-content:space-between; font-weight:700; color:#0f172a;">
                     <span>Avance Fase 2</span>
-                    <span id="checklistCounter">0 / 6</span>
+                    <span id="checklistCounter">0 / 7</span>
                 </div>
                 <div class="mini-bar">
                     <div id="checklistBar" class="mini-bar-fill"></div>
@@ -550,6 +551,8 @@
                     <div class="badges">
                         <span class="badge">MEJORA PLANIFICADA · FASE 2</span>
                         <span class="badge">VITE + TYPESCRIPT + TAILWIND OFFLINE</span>
+                        <span class="badge">MULTI-EMPRESA (INDEXEDDB)</span>
+                        <span class="badge">AUTOEJECUTABLE (SINGLEFILE / TAURI V2)</span>
                         <span class="badge">VITEST &gt;= 85%</span>
                     </div>
                     <div class="hero-actions">
@@ -565,12 +568,12 @@
             <section id="sec-resumen" class="card">
                 <h2>1. Resumen Ejecutivo</h2>
                 <div id="summaryEs" class="lang-panel">
-                    <p>El editor actual concentra toda la aplicación en un único archivo HTML de <strong>1.884 líneas</strong> (~94,5 KB) y <strong>55 funciones</strong>. Esta estructura facilita la apertura inmediata vía <code>file://</code>, pero depende de CDNs externos para Tailwind CSS y Google Fonts, carece de verificación estática de tipos y no permite ejecutar pruebas unitarias aisladas sobre el motor geométrico SVG.</p>
-                    <p>La <strong>Fase 2</strong> propone migrar el código a <strong>Vite + TypeScript estricto + Tailwind CSS compilado localmente + Vitest</strong>, conservando la opción de generar un único HTML portable mediante <code>vite-plugin-singlefile</code>.</p>
+                    <p>El editor actual concentra toda la aplicación en un único archivo HTML de <strong>1.884 líneas</strong> (~94,5 KB) y <strong>55 funciones</strong>. Esta estructura facilita la apertura inmediata vía <code>file://</code>, pero depende de CDNs externos para Tailwind CSS y Google Fonts, carece de verificación estática de tipos, solo almacena una empresa a la vez en <code>localStorage</code> y no permite ejecutar pruebas unitarias aisladas sobre el motor geométrico SVG.</p>
+                    <p>La <strong>Fase 2</strong> propone migrar el código a <strong>Vite + TypeScript estricto + Tailwind CSS compilado localmente + Vitest</strong>, incorporando <strong>gestión Multi-Empresa sobre IndexedDB (<code>idb</code>)</strong> y dos modalidades <strong>Autoejecutables sin instalación</strong>: un HTML único portable (<code>vite-plugin-singlefile</code>) y un binario nativo ligero con <strong>Tauri v2</strong>.</p>
                 </div>
                 <div id="summaryEn" class="lang-panel hidden">
-                    <p>The current editor concentrates the entire application into a single HTML file of <strong>1,884 lines</strong> (~94.5 KB) and <strong>55 functions</strong>. While convenient for double-click execution via <code>file://</code>, it relies on external CDNs for Tailwind CSS and Google Fonts, lacks static type checking, and prevents isolated unit testing of the SVG layout engine.</p>
-                    <p><strong>Phase 2</strong> proposes migrating to <strong>Vite + strict TypeScript + locally compiled Tailwind CSS + Vitest</strong>, while keeping an optional single-file portable HTML build via <code>vite-plugin-singlefile</code>.</p>
+                    <p>The current editor concentrates the entire application into a single HTML file of <strong>1,884 lines</strong> (~94.5 KB) and <strong>55 functions</strong>. While convenient for double-click execution via <code>file://</code>, it relies on external CDNs for Tailwind CSS and Google Fonts, lacks static type checking, stores only a single company in <code>localStorage</code>, and prevents isolated unit testing of the SVG layout engine.</p>
+                    <p><strong>Phase 2</strong> proposes migrating to <strong>Vite + strict TypeScript + locally compiled Tailwind CSS + Vitest</strong>, adding <strong>Multi-Company management on IndexedDB (<code>idb</code>)</strong> and two <strong>zero-install Self-Executable</strong> distribution modes: a portable single-file HTML (<code>vite-plugin-singlefile</code>) and a lightweight native desktop binary via <strong>Tauri v2</strong>.</p>
                 </div>
 
                 <div class="kpi-grid">
@@ -806,9 +809,37 @@
                 </div>
             </section>
 
-            <!-- 6. CONTRATOS TYPESCRIPT -->
+            <!-- 6. MULTI-EMPRESA Y AUTOEJECUTABLE -->
+            <section id="sec-multiempresa" class="card">
+                <h2>6. Soporte Multi-Empresa y Empaquetado Autoejecutable</h2>
+                <p>Para escalar el editor a consultoras SGC, grupos empresariales o áreas de Calidad con múltiples razones sociales sin perder la portabilidad de doble clic:</p>
+                <div class="reasons-grid">
+                    <article class="reason-card">
+                        <span class="reason-tag">Multi-Empresa</span>
+                        <h4>Aislamiento de Empresas y Branding</h4>
+                        <p>Selector rápido en barra superior (<code>src/ui/company-switcher.ts</code>) y CRUD de empresas (<code>src/domain/company-ops.ts</code>). Cada empresa conserva su razón social, ID fiscal/RUT, logo propio, paleta SGC (<code>primary</code>, <code>highlight</code>, <code>soft</code>) y múltiples organigramas/versiones aislados.</p>
+                    </article>
+                    <article class="reason-card">
+                        <span class="reason-tag">Almacenamiento Offline</span>
+                        <h4>IndexedDB (<code>idb</code>) + Migración v1 &rarr; v2</h4>
+                        <p>Reemplaza el límite de ~5 MB de <code>localStorage</code> por <strong>IndexedDB</strong> mediante <code>idb</code> para almacenar logos en alta resolución y decenas de organigramas multi-empresa, con exportación portable <code>.sgc-workspace.json</code> (por empresa o completo).</p>
+                    </article>
+                    <article class="reason-card">
+                        <span class="reason-tag">Autoejecutable Web</span>
+                        <h4>HTML Único (<code>vite-plugin-singlefile</code>)</h4>
+                        <p>Genera un único <code>dist/organigrama-sgc.html</code> con todo el CSS, JS y fuentes embebidas. Se ejecuta con doble clic (<code>file://</code>) en cualquier PC sin servidor ni Node.js.</p>
+                    </article>
+                    <article class="reason-card">
+                        <span class="reason-tag">Autoejecutable Nativo</span>
+                        <h4>Binario Ligero con Tauri v2 (~6–12 MB)</h4>
+                        <p>Empaqueta el mismo bundle Vite/TS en un ejecutable nativo (<code>.exe</code> / <code>.app</code> / <code>.AppImage</code>) usando WebView2 del sistema, con <code>plugin-fs</code> para respaldos automáticos en carpeta local o USB y política CSP compatible con <code>singlefile</code>.</p>
+                    </article>
+                </div>
+            </section>
+
+            <!-- 7. CONTRATOS TYPESCRIPT -->
             <section id="sec-contratos" class="card">
-                <h2>6. Contratos de Datos (TypeScript)</h2>
+                <h2>7. Contratos de Datos (TypeScript)</h2>
                 <pre><code>export type NodeStyle = 'primary' | 'highlight' | 'soft';
 export type RelationType = 'line' | 'staff';
 
@@ -832,12 +863,43 @@ export interface DocumentMeta {
   approvedBy: string;
   approvedRole: string;
   versions: Array&lt;{ ver: string; desc: string; resp: string; date: string }&gt;;
+}
+
+export interface CompanyTheme {
+  primaryColor: string;
+  highlightColor: string;
+  softColor: string;
+}
+
+export interface OrgChartEntry {
+  chartId: string;
+  name: string;
+  updatedAt: string;
+  orgTree: OrgNode;
+  docMeta: DocumentMeta;
+}
+
+export interface CompanyProfile {
+  companyId: string;
+  name: string;
+  taxId?: string;
+  defaultLogoText: string;
+  defaultLogoImage?: string;
+  theme: CompanyTheme;
+  charts: OrgChartEntry[];
+}
+
+export interface MultiCompanyWorkspace {
+  schemaVersion: 2;
+  activeCompanyId: string;
+  activeChartId: string;
+  companies: CompanyProfile[];
 }</code></pre>
             </section>
 
-            <!-- 7. HITOS INTERACTIVOS -->
+            <!-- 8. HITOS INTERACTIVOS -->
             <section id="sec-hitos" class="card">
-                <h2>7. Hoja de Ruta en 6 Hitos (Checklist Interactiva)</h2>
+                <h2>8. Hoja de Ruta en 7 Hitos (Checklist Interactiva)</h2>
                 <p>Puedes marcar cada hito conforme avance la implementación; el progreso se guarda en tu navegador.</p>
 
                 <div class="milestones-list">
@@ -906,12 +968,23 @@ export interface DocumentMeta {
                         </div>
                         <p class="milestone-body">Configurar <code>.github/workflows/ci.yml</code> (lint, typecheck, cobertura &gt;= 85%, build) y perfil opcional <code>vite-plugin-singlefile</code>.</p>
                     </div>
+
+                    <div class="milestone-item" data-milestone-id="m7">
+                        <div class="milestone-header">
+                            <label class="milestone-check">
+                                <input type="checkbox" data-milestone="m7">
+                                <span>Hito 7: Soporte Multi-Empresa (IndexedDB) y Binario Autoejecutable (Tauri v2)</span>
+                            </label>
+                            <span class="milestone-meta">Multi-Empresa + Desktop</span>
+                        </div>
+                        <p class="milestone-body">Implementar <code>CompanyProfile</code>, selector de empresas, persistencia en <code>IndexedDB (idb)</code> con migración v1 &rarr; v2 y empaquetado autoejecutable <code>Tauri v2</code> con <code>plugin-fs</code>.</p>
+                    </div>
                 </div>
             </section>
 
-            <!-- 8. RIESGOS Y DOD -->
+            <!-- 9. RIESGOS Y DOD -->
             <section id="sec-riesgos" class="card">
-                <h2>8. Riesgos, Mitigaciones y Criterios de Aceptación (DoD)</h2>
+                <h2>9. Riesgos, Mitigaciones y Criterios de Aceptación (DoD)</h2>
                 <div class="table-wrap">
                     <table>
                         <thead>
@@ -933,6 +1006,14 @@ export interface DocumentMeta {
                                 <td>Regresiones al refactorizar Drag &amp; Drop</td>
                                 <td>Mantener <code>reparentNode</code> puro y probado en <code>src/domain/tree-ops.ts</code> antes de enlazar eventos de puntero.</td>
                             </tr>
+                            <tr>
+                                <td>Cuota de almacenamiento con logos de múltiples empresas</td>
+                                <td>Migrar persistencia a <code>IndexedDB (idb)</code> con respaldo automático en disco vía <code>Tauri plugin-fs</code> y exportación <code>.sgc-workspace.json</code>.</td>
+                            </tr>
+                            <tr>
+                                <td>Bloqueo CSP en Tauri v2 al usar <code>vite-plugin-singlefile</code></td>
+                                <td>Configurar <code>tauri.conf.json</code> permitiendo scripts/estilos inline embebidos del bundle compilado sin acceso a orígenes externos.</td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
@@ -943,6 +1024,7 @@ export interface DocumentMeta {
                     <li><code>tsc --noEmit</code> y <code>eslint</code> con 0 errores.</li>
                     <li>Cobertura de pruebas unitarias <strong>&gt;= 85%</strong> en <code>npm run test:coverage</code>.</li>
                     <li>Complejidad cognitiva <strong>&lt;= 12</strong> por función y duplicación <strong>&lt; 3%</strong>.</li>
+                    <li>Aislamiento Multi-Empresa verificado y distribución autoejecutable operativa (<code>singlefile</code> + binario <code>Tauri v2</code> sin instalación).</li>
                 </ul>
             </section>
         </main>
@@ -950,7 +1032,7 @@ export interface DocumentMeta {
 
     <script>
         const CHECKLIST_STORAGE_KEY = 'sgc_phase2_plan_checklist_v1';
-        const MILESTONE_IDS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'];
+        const MILESTONE_IDS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7'];
 
         /**
          * Carga el estado guardado de la checklist desde localStorage con validación.

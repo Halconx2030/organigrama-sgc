@@ -1,0 +1,223 @@
+import type { StoreSnapshot, WorkspaceStore } from '../state/index.ts';
+import type { ConfirmModalController } from './confirm-modal.ts';
+import { showToast } from './toast.ts';
+
+/**
+ * Controlador del selector Multi-Empresa y modal de gestión de empresas.
+ */
+export class CompanySwitcherController {
+  public constructor(
+    private readonly store: WorkspaceStore,
+    private readonly confirmModal: ConfirmModalController,
+  ) {}
+
+  public bindEvents(): void {
+    const selectCompany = document.getElementById('selectCompany') as HTMLSelectElement | null;
+    selectCompany?.addEventListener('change', (e) => {
+      this.store.selectCompany((e.target as HTMLSelectElement).value);
+      showToast('Empresa activada');
+    });
+
+    const selectChart = document.getElementById('selectChart') as HTMLSelectElement | null;
+    selectChart?.addEventListener('change', (e) => {
+      this.store.selectChart((e.target as HTMLSelectElement).value);
+    });
+
+    document.getElementById('btnNewChart')?.addEventListener('click', () => {
+      const count = this.store.getSnapshot().activeCompany.charts.length + 1;
+      this.store.createChartEntry(`Organigrama SGC ${count}`);
+      showToast('Nuevo organigrama creado');
+    });
+
+    this.bindRenameAndDeleteChartEvents();
+
+    document.getElementById('btnManageCompanies')?.addEventListener('click', () => this.openModal());
+    document.getElementById('btnCloseCompanyX')?.addEventListener('click', () => this.closeModal());
+    document.getElementById('btnCloseCompany')?.addEventListener('click', () => this.closeModal());
+
+    document.getElementById('btnCreateCompany')?.addEventListener('click', () => this.handleCreateCompany());
+
+    const modalEl = document.getElementById('modal-company');
+    modalEl?.addEventListener('click', (e) => {
+      if (e.target === modalEl) this.closeModal();
+    });
+  }
+
+  private bindRenameAndDeleteChartEvents(): void {
+    document.getElementById('btnRenameChart')?.addEventListener('click', () => this.openRenameModal());
+    document.getElementById('btnCloseRenameChartX')?.addEventListener('click', () => this.closeRenameModal());
+    document.getElementById('btnCancelRenameChart')?.addEventListener('click', () => this.closeRenameModal());
+    document.getElementById('btnSaveRenameChart')?.addEventListener('click', () => this.saveRenameChart());
+    document.getElementById('renameChartInput')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') this.saveRenameChart();
+    });
+    const renameModalEl = document.getElementById('modal-rename-chart');
+    renameModalEl?.addEventListener('click', (e) => {
+      if (e.target === renameModalEl) this.closeRenameModal();
+    });
+
+    document.getElementById('btnDeleteChart')?.addEventListener('click', () => {
+      const activeChart = this.store.getSnapshot().activeChart;
+      this.confirmModal.open(
+        'Eliminar organigrama',
+        `¿Seguro que deseas eliminar "${activeChart.name}"?`,
+        () => {
+          const res = this.store.deleteChartEntry(activeChart.chartId);
+          if (res.message) showToast(res.message);
+        },
+      );
+    });
+  }
+
+  public render(state: StoreSnapshot): void {
+    const selectCompany = document.getElementById('selectCompany') as HTMLSelectElement | null;
+    if (selectCompany) {
+      selectCompany.innerHTML = '';
+      for (const comp of state.workspace.companies) {
+        const opt = document.createElement('option');
+        opt.value = comp.companyId;
+        opt.textContent = comp.name;
+        selectCompany.appendChild(opt);
+      }
+      selectCompany.value = state.activeCompany.companyId;
+    }
+
+    const selectChart = document.getElementById('selectChart') as HTMLSelectElement | null;
+    if (selectChart) {
+      selectChart.innerHTML = '';
+      for (const ch of state.activeCompany.charts) {
+        const opt = document.createElement('option');
+        opt.value = ch.chartId;
+        opt.textContent = ch.name;
+        selectChart.appendChild(opt);
+      }
+      selectChart.value = state.activeChart.chartId;
+    }
+
+    const btnDeleteChart = document.getElementById('btnDeleteChart') as HTMLButtonElement | null;
+    if (btnDeleteChart) {
+      btnDeleteChart.disabled = state.activeCompany.charts.length <= 1;
+    }
+
+    this.renderCompanyList(state);
+  }
+
+  public openRenameModal(): void {
+    const modal = document.getElementById('modal-rename-chart');
+    const input = document.getElementById('renameChartInput') as HTMLInputElement | null;
+    if (input) {
+      input.value = this.store.getSnapshot().activeChart.name;
+      setTimeout(() => input.focus(), 0);
+    }
+    modal?.classList.remove('hidden');
+    modal?.classList.add('flex');
+  }
+
+  public closeRenameModal(): void {
+    const modal = document.getElementById('modal-rename-chart');
+    modal?.classList.add('hidden');
+    modal?.classList.remove('flex');
+  }
+
+  private saveRenameChart(): void {
+    const input = document.getElementById('renameChartInput') as HTMLInputElement | null;
+    const nextName = input?.value.trim() ?? '';
+    if (!nextName) {
+      showToast('Ingresa un nombre válido para el organigrama.');
+      return;
+    }
+    const chartId = this.store.getSnapshot().activeChart.chartId;
+    this.store.renameChartEntry(chartId, nextName);
+    this.closeRenameModal();
+    showToast('Organigrama renombrado');
+  }
+
+  public openModal(): void {
+    const modal = document.getElementById('modal-company');
+    modal?.classList.remove('hidden');
+    modal?.classList.add('flex');
+    this.renderCompanyList(this.store.getSnapshot());
+  }
+
+  public closeModal(): void {
+    const modal = document.getElementById('modal-company');
+    modal?.classList.add('hidden');
+    modal?.classList.remove('flex');
+  }
+
+  private handleCreateCompany(): void {
+    const readVal = (id: string, fallback: string): string =>
+      (document.getElementById(id) as HTMLInputElement | null)?.value.trim() || fallback;
+
+    const name = readVal('newCompanyName', 'Nueva Empresa');
+    this.store.createCompanyProfile({
+      name,
+      taxId: readVal('newCompanyTaxId', ''),
+      theme: {
+        primaryColor: readVal('newThemePrimary', '#bce3fa'),
+        highlightColor: readVal('newThemeHighlight', '#60a5fa'),
+        softColor: readVal('newThemeSoft', '#d9e6fc'),
+      },
+    });
+    const nameInput = document.getElementById('newCompanyName') as HTMLInputElement | null;
+    const taxInput = document.getElementById('newCompanyTaxId') as HTMLInputElement | null;
+    if (nameInput) nameInput.value = '';
+    if (taxInput) taxInput.value = '';
+    showToast(`Empresa "${name}" creada y activada`);
+  }
+
+  private renderCompanyList(state: StoreSnapshot): void {
+    const container = document.getElementById('companyListContainer');
+    if (!container) return;
+    container.innerHTML = '';
+
+    for (const company of state.workspace.companies) {
+      const card = document.createElement('div');
+      card.className = 'flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-200 bg-white';
+
+      const info = document.createElement('div');
+      const title = document.createElement('div');
+      title.className = 'font-bold text-slate-800';
+      title.textContent = company.name + (company.companyId === state.activeCompany.companyId ? ' (Activa)' : '');
+      const sub = document.createElement('div');
+      sub.className = 'text-[11px] text-slate-500';
+      sub.textContent = `${company.charts.length} organigrama(s)${company.taxId ? ` • ${company.taxId}` : ''}`;
+      info.appendChild(title);
+      info.appendChild(sub);
+
+      const actions = document.createElement('div');
+      actions.className = 'flex items-center gap-1.5';
+
+      if (company.companyId !== state.activeCompany.companyId) {
+        const useBtn = document.createElement('button');
+        useBtn.type = 'button';
+        useBtn.className = 'px-2 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded font-semibold';
+        useBtn.textContent = 'Activar';
+        useBtn.addEventListener('click', () => this.store.selectCompany(company.companyId));
+        actions.appendChild(useBtn);
+      }
+
+      if (state.workspace.companies.length > 1) {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded font-semibold';
+        delBtn.textContent = 'Eliminar';
+        delBtn.addEventListener('click', () => {
+          this.confirmModal.open(
+            'Eliminar empresa',
+            `¿Deseas eliminar "${company.name}" y todos sus organigramas?`,
+            () => {
+              const res = this.store.deleteCompanyProfile(company.companyId);
+              if (res.message) showToast(res.message);
+            },
+          );
+        });
+        actions.appendChild(delBtn);
+      }
+
+      card.appendChild(info);
+      card.appendChild(actions);
+      container.appendChild(card);
+    }
+  }
+}

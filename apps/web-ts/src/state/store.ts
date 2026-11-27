@@ -1,0 +1,357 @@
+import {
+  DEFAULT_META,
+  DEFAULT_ORG_DATA,
+  addChildNode,
+  cloneDeep,
+  createChart,
+  createCompany,
+  createDefaultWorkspace,
+  deleteChart,
+  deleteCompany,
+  deleteNode,
+  duplicateChart,
+  findNodeAndParent,
+  getActiveChart,
+  getActiveCompany,
+  moveSibling,
+  renameChart,
+  reparentNode,
+  switchChart,
+  switchCompany,
+  updateActiveChartContent,
+  updateCompany,
+  updateNode,
+  type CompanyProfile,
+  type CreateCompanyInput,
+  type DocumentMeta,
+  type MultiCompanyWorkspace,
+  type NodePatch,
+  type OrgChartEntry,
+  type OrgNode,
+  type RelationType,
+  type UpdateCompanyInput,
+} from '../domain/index.ts';
+import type { WorkspaceStorage } from '../persistence/indexeddb-storage.ts';
+import { HistoryManager } from './history.ts';
+
+export type StoreListener = (state: StoreSnapshot) => void;
+
+export interface StoreSnapshot {
+  readonly workspace: MultiCompanyWorkspace;
+  readonly activeCompany: CompanyProfile;
+  readonly activeChart: OrgChartEntry;
+  readonly selectedNodeId: string;
+  readonly canUndo: boolean;
+  readonly canRedo: boolean;
+}
+
+export interface ActionFeedback {
+  readonly ok: boolean;
+  readonly message?: string;
+}
+
+/**
+ * Almacén reactivo central que coordina dominio, historial Undo/Redo y persistencia.
+ */
+export class WorkspaceStore {
+  private workspace: MultiCompanyWorkspace;
+  private selectedNodeId = 'sub-operaciones';
+  private readonly history = new HistoryManager();
+  private readonly listeners = new Set<StoreListener>();
+  private readonly storage: WorkspaceStorage | null;
+
+  public constructor(initialWorkspace?: MultiCompanyWorkspace, storage: WorkspaceStorage | null = null) {
+    this.workspace = initialWorkspace ?? createDefaultWorkspace();
+    this.storage = storage;
+    this.ensureValidSelection();
+  }
+
+  public async initialize(): Promise<string | null> {
+    if (!this.storage) return null;
+    const loaded = await this.storage.loadWorkspace();
+    if (loaded.workspace) {
+      this.workspace = loaded.workspace;
+      this.ensureValidSelection();
+      this.notify();
+    }
+    return loaded.warning;
+  }
+
+  public subscribe(listener: StoreListener): () => void {
+    this.listeners.add(listener);
+    listener(this.getSnapshot());
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  public getSnapshot(): StoreSnapshot {
+    const activeCompany = getActiveCompany(this.workspace);
+    const activeChart = getActiveChart(this.workspace);
+    return {
+      workspace: this.workspace,
+      activeCompany,
+      activeChart,
+      selectedNodeId: this.selectedNodeId,
+      canUndo: this.history.canUndo(activeChart.chartId),
+      canRedo: this.history.canRedo(activeChart.chartId),
+    };
+  }
+
+  public selectNode(nodeId: string): void {
+    const chart = getActiveChart(this.workspace);
+    if (!findNodeAndParent(nodeId, chart.orgTree)) return;
+    this.selectedNodeId = nodeId;
+    this.notify();
+  }
+
+  public updateSelectedNode(patch: NodePatch, recordUndo = true): ActionFeedback {
+    const chart = getActiveChart(this.workspace);
+    const result = updateNode(chart.orgTree, this.selectedNodeId, patch);
+    if (!result.ok) {
+      return { ok: false, message: result.reason };
+    }
+    if (recordUndo) {
+      this.pushCurrentSnapshot();
+    }
+    this.workspace = updateActiveChartContent(this.workspace, result.tree, chart.docMeta);
+    this.commitAndNotify();
+    return { ok: true };
+  }
+
+  public moveSelectedSibling(direction: -1 | 1): ActionFeedback {
+    const chart = getActiveChart(this.workspace);
+    const result = moveSibling(chart.orgTree, this.selectedNodeId, direction);
+    if (!result.ok) {
+      return { ok: false, message: result.reason };
+    }
+    this.pushCurrentSnapshot();
+    this.workspace = updateActiveChartContent(this.workspace, result.tree, chart.docMeta);
+    this.commitAndNotify();
+    return { ok: true, message: 'Orden actualizado' };
+  }
+
+  public reparent(nodeId: string, newParentId: string): ActionFeedback {
+    const chart = getActiveChart(this.workspace);
+    const source = findNodeAndParent(nodeId, chart.orgTree);
+    const target = findNodeAndParent(newParentId, chart.orgTree);
+    const result = reparentNode(chart.orgTree, nodeId, newParentId);
+    if (!result.ok) {
+      return { ok: false, message: result.reason };
+    }
+    this.pushCurrentSnapshot();
+    this.workspace = updateActiveChartContent(this.workspace, result.tree, chart.docMeta);
+    this.selectedNodeId = nodeId;
+    this.commitAndNotify();
+    return {
+      ok: true,
+      message: `"${source?.node.title ?? ''}" reasignado a "${target?.node.title ?? ''}"`,
+    };
+  }
+
+  public addChild(relationType: RelationType): ActionFeedback {
+    const chart = getActiveChart(this.workspace);
+    const result = addChildNode(chart.orgTree, this.selectedNodeId, relationType);
+    if (!result.ok) {
+      return { ok: false, message: result.reason };
+    }
+    this.pushCurrentSnapshot();
+    this.workspace = updateActiveChartContent(this.workspace, result.tree, chart.docMeta);
+    this.selectedNodeId = result.affectedNodeId;
+    this.commitAndNotify();
+    return {
+      ok: true,
+      message:
+        relationType === 'staff'
+          ? 'Cargo Staff agregado y reorganizado'
+          : 'Nueva área agregada y reorganizada',
+    };
+  }
+
+  public deleteSelectedNode(): ActionFeedback {
+    const chart = getActiveChart(this.workspace);
+    const result = deleteNode(chart.orgTree, this.selectedNodeId);
+    if (!result.ok) {
+      return { ok: false, message: result.reason };
+    }
+    this.pushCurrentSnapshot();
+    this.workspace = updateActiveChartContent(this.workspace, result.tree, chart.docMeta);
+    this.selectedNodeId = result.affectedNodeId;
+    this.commitAndNotify();
+    return { ok: true, message: 'Cargo eliminado y organigrama reajustado' };
+  }
+
+  public updateMeta(nextMeta: DocumentMeta): void {
+    const chart = getActiveChart(this.workspace);
+    this.pushCurrentSnapshot();
+    this.workspace = updateActiveChartContent(this.workspace, chart.orgTree, nextMeta);
+    this.commitAndNotify();
+  }
+
+  public resetActiveChartToDefault(): void {
+    const company = getActiveCompany(this.workspace);
+    this.pushCurrentSnapshot();
+    const resetMeta: DocumentMeta = {
+      ...cloneDeep(DEFAULT_META),
+      logo: company.defaultLogoText || DEFAULT_META.logo,
+      logoImage: company.defaultLogoImage ?? '',
+    };
+    this.workspace = updateActiveChartContent(
+      this.workspace,
+      cloneDeep(DEFAULT_ORG_DATA),
+      resetMeta,
+    );
+    this.selectedNodeId = 'sub-operaciones';
+    this.ensureValidSelection();
+    this.commitAndNotify();
+  }
+
+  public replaceActiveChart(orgTree: OrgNode, docMeta?: DocumentMeta): void {
+    const current = getActiveChart(this.workspace);
+    this.pushCurrentSnapshot();
+    this.workspace = updateActiveChartContent(
+      this.workspace,
+      orgTree,
+      docMeta ?? current.docMeta,
+    );
+    this.selectedNodeId = orgTree.id;
+    this.commitAndNotify();
+  }
+
+  public replaceWorkspace(nextWorkspace: MultiCompanyWorkspace): void {
+    this.workspace = nextWorkspace;
+    this.ensureValidSelection();
+    this.commitAndNotify();
+  }
+
+  public undo(): ActionFeedback {
+    const chart = getActiveChart(this.workspace);
+    const previous = this.history.undo(chart.chartId, {
+      orgTree: chart.orgTree,
+      docMeta: chart.docMeta,
+      selectedNodeId: this.selectedNodeId,
+    });
+    if (!previous) return { ok: false };
+    this.workspace = updateActiveChartContent(this.workspace, previous.orgTree, previous.docMeta);
+    this.selectedNodeId = findNodeAndParent(previous.selectedNodeId, previous.orgTree)
+      ? previous.selectedNodeId
+      : previous.orgTree.id;
+    this.commitAndNotify();
+    return { ok: true, message: 'Cambio deshecho' };
+  }
+
+  public redo(): ActionFeedback {
+    const chart = getActiveChart(this.workspace);
+    const next = this.history.redo(chart.chartId, {
+      orgTree: chart.orgTree,
+      docMeta: chart.docMeta,
+      selectedNodeId: this.selectedNodeId,
+    });
+    if (!next) return { ok: false };
+    this.workspace = updateActiveChartContent(this.workspace, next.orgTree, next.docMeta);
+    this.selectedNodeId = findNodeAndParent(next.selectedNodeId, next.orgTree)
+      ? next.selectedNodeId
+      : next.orgTree.id;
+    this.commitAndNotify();
+    return { ok: true, message: 'Cambio rehecho' };
+  }
+
+  public createCompanyProfile(input: CreateCompanyInput): void {
+    this.workspace = createCompany(this.workspace, input);
+    this.ensureValidSelection();
+    this.commitAndNotify();
+  }
+
+  public updateCompanyProfile(companyId: string, patch: UpdateCompanyInput): void {
+    this.workspace = updateCompany(this.workspace, companyId, patch);
+    this.commitAndNotify();
+  }
+
+  public deleteCompanyProfile(companyId: string): ActionFeedback {
+    const result = deleteCompany(this.workspace, companyId);
+    if (!result.ok) {
+      return { ok: false, message: result.reason };
+    }
+    this.workspace = result.workspace;
+    this.ensureValidSelection();
+    this.commitAndNotify();
+    return { ok: true, message: 'Empresa eliminada' };
+  }
+
+  public selectCompany(companyId: string): void {
+    this.workspace = switchCompany(this.workspace, companyId);
+    this.ensureValidSelection();
+    this.commitAndNotify();
+  }
+
+  public selectChart(chartId: string): void {
+    this.workspace = switchChart(this.workspace, chartId);
+    this.ensureValidSelection();
+    this.commitAndNotify();
+  }
+
+  public createChartEntry(name: string): void {
+    this.workspace = createChart(this.workspace, name);
+    this.ensureValidSelection();
+    this.commitAndNotify();
+  }
+
+  public duplicateChartEntry(chartId: string): void {
+    this.workspace = duplicateChart(this.workspace, chartId);
+    this.ensureValidSelection();
+    this.commitAndNotify();
+  }
+
+  public renameChartEntry(chartId: string, name: string): void {
+    this.workspace = renameChart(this.workspace, chartId, name);
+    this.commitAndNotify();
+  }
+
+  public deleteChartEntry(chartId: string): ActionFeedback {
+    const result = deleteChart(this.workspace, chartId);
+    if (!result.ok) {
+      return { ok: false, message: result.reason };
+    }
+    this.history.clearChart(chartId);
+    this.workspace = result.workspace;
+    this.ensureValidSelection();
+    this.commitAndNotify();
+    return { ok: true, message: 'Organigrama eliminado' };
+  }
+
+  public pushSnapshotForPendingEdit(): void {
+    this.pushCurrentSnapshot();
+  }
+
+  private pushCurrentSnapshot(): void {
+    const chart = getActiveChart(this.workspace);
+    this.history.pushSnapshot(chart.chartId, {
+      orgTree: chart.orgTree,
+      docMeta: chart.docMeta,
+      selectedNodeId: this.selectedNodeId,
+    });
+  }
+
+  private ensureValidSelection(): void {
+    const chart = getActiveChart(this.workspace);
+    if (!findNodeAndParent(this.selectedNodeId, chart.orgTree)) {
+      this.selectedNodeId = findNodeAndParent('sub-operaciones', chart.orgTree)
+        ? 'sub-operaciones'
+        : chart.orgTree.id;
+    }
+  }
+
+  private commitAndNotify(): void {
+    if (this.storage) {
+      void this.storage.saveWorkspace(this.workspace);
+    }
+    this.notify();
+  }
+
+  private notify(): void {
+    const snapshot = this.getSnapshot();
+    for (const listener of this.listeners) {
+      listener(snapshot);
+    }
+  }
+}

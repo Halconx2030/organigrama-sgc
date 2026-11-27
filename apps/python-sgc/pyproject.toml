@@ -1,0 +1,67 @@
+[build-system]
+requires = ["setuptools>=75.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sgc-orgchart"
+version = "2.0.0"
+description = "Editor de Organigrama SGC multi-empresa con arquitectura limpia, FastAPI, NiceGUI y exportacion vectorial A4"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.6.0",
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "sqlalchemy>=2.0.36",
+    "alembic>=1.14.0",
+    "jinja2>=3.1.4",
+    "openpyxl>=3.1.5",
+    "pillow>=11.0.0",
+    "reportlab>=4.2.5",
+    "nicegui>=2.9.0",
+    "python-multipart>=0.0.17",
+]
+
+[project.optional-dependencies]
+dev = [
+    "httpx>=0.28.0",
+    "pytest>=8.3.0",
+    "pytest-cov>=6.0.0",
+    "pytest-asyncio>=0.24.0",
+    "hypothesis>=6.120.0",
+    "ruff>=0.8.0",
+    "mypy>=1.13.0",
+    "types-openpyxl>=3.1.5",
+    "types-reportlab>=4.2.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "B", "C90", "UP"]
+ignore = ["N815", "B008"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=sgc_orgchart --cov-report=term-missing"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.coverage.run]
+source = ["src/sgc_orgchart"]
+omit = ["src/sgc_orgchart/ui/main.py", "src/sgc_orgchart/ui/pages.py"]

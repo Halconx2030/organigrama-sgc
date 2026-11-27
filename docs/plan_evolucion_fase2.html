@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plan de Evolución Fase 2 — Arquitectura Modular (Organigrama SGC)</title>
+    <style>
+        :root {
+            --bg-page: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-subtle: #f1f5f9;
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --border-color: #e2e8f0;
+            --accent: #0284c7;
+            --accent-dark: #0369a1;
+            --accent-soft: #e0f2fe;
+            --success: #059669;
+            --success-soft: #d1fae5;
+            --warning: #d97706;
+            --warning-soft: #fef3c7;
+            --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
+            --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.08);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-main);
+            line-height: 1.6;
+        }
+
+        /* Barra de progreso superior */
+        .progress-track {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: rgba(226, 232, 240, 0.7);
+            z-index: 100;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #0ea5e9, #10b981);
+            transition: width 0.1s linear;
+        }
+
+        /* Layout principal con TOC lateral */
+        .page-shell {
+            max-width: 1320px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 260px minmax(0, 1fr);
+            gap: 28px;
+            padding: 28px 24px 64px;
+        }
+
+        .toc-sidebar {
+            position: sticky;
+            top: 24px;
+            align-self: start;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 18px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .toc-title {
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-muted);
+            margin: 0 0 12px;
+        }
+
+        .toc-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .toc-link {
+            display: block;
+            padding: 6px 10px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-muted);
+            text-decoration: none;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .toc-link:hover {
+            background: var(--bg-subtle);
+            color: var(--text-main);
+        }
+
+        .toc-link.active {
+            background: var(--accent-soft);
+            color: var(--accent-dark);
+            font-weight: 700;
+        }
+
+        .toc-checklist-box {
+            margin-top: 18px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border-color);
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .mini-bar {
+            width: 100%;
+            height: 8px;
+            background: var(--bg-subtle);
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 6px;
+        }
+
+        .mini-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--success);
+            transition: width 0.25s ease;
+        }
+
+        /* Contenido principal */
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .hero {
+            background: linear-gradient(135deg, #0f172a 0%, #0369a1 65%, #0ea5e9 100%);
+            color: #ffffff;
+            border-radius: 18px;
+            padding: 32px;
+            box-shadow: var(--shadow-md);
+        }
+
+        .hero-top {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.18);
+            color: #ffffff;
+            letter-spacing: 0.03em;
+        }
+
+        .hero-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            border: 1px solid transparent;
+            border-radius: 9px;
+            padding: 7px 13px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.1s ease, background-color 0.15s ease;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .btn-light {
+            background: #ffffff;
+            color: #0f172a;
+        }
+
+        .btn-light:hover {
+            background: #e2e8f0;
+        }
+
+        .btn-ghost {
+            background: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            border-color: rgba(255, 255, 255, 0.28);
+        }
+
+        .btn-ghost:hover {
+            background: rgba(255, 255, 255, 0.24);
+        }
+
+        .hero h1 {
+            margin: 0 0 10px;
+            font-size: 28px;
+            line-height: 1.2;
+        }
+
+        .hero p {
+            margin: 0;
+            max-width: 780px;
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 15px;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 24px 28px;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .card h2 {
+            margin: 0 0 14px;
+            font-size: 20px;
+            color: var(--text-main);
+            border-bottom: 2px solid var(--bg-subtle);
+            padding-bottom: 10px;
+        }
+
+        .card h3 {
+            margin: 18px 0 8px;
+            font-size: 15px;
+            color: var(--accent-dark);
+        }
+
+        /* KPIs */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 14px;
+            margin-top: 14px;
+        }
+
+        .kpi-box {
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 14px 16px;
+        }
+
+        .kpi-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+        }
+
+        .kpi-now {
+            font-size: 20px;
+            font-weight: 800;
+            color: var(--text-main);
+            margin: 4px 0;
+        }
+
+        .kpi-target {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--success);
+        }
+
+        /* Tarjetas de justificación */
+        .reasons-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 14px;
+            margin-top: 12px;
+        }
+
+        .reason-card {
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px;
+            background: #ffffff;
+        }
+
+        .reason-tag {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: var(--accent-soft);
+            color: var(--accent-dark);
+            margin-bottom: 8px;
+        }
+
+        .reason-card h4 {
+            margin: 0 0 6px;
+            font-size: 15px;
+        }
+
+        .reason-card p {
+            margin: 0;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        /* Tablas */
+        .table-wrap {
+            overflow-x: auto;
+            margin-top: 12px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        th, td {
+            border: 1px solid var(--border-color);
+            padding: 9px 12px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        th {
+            background: var(--bg-subtle);
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            background: var(--bg-subtle);
+            padding: 2px 5px;
+            border-radius: 5px;
+            color: #0f172a;
+        }
+
+        pre {
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 16px;
+            border-radius: 12px;
+            overflow-x: auto;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        pre code {
+            background: transparent;
+            color: inherit;
+            padding: 0;
+        }
+
+        /* Filtros de capa */
+        .filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 12px 0;
+        }
+
+        .filter-btn {
+            background: var(--bg-subtle);
+            color: var(--text-muted);
+            border: 1px solid var(--border-color);
+            border-radius: 999px;
+            padding: 5px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .filter-btn.active {
+            background: var(--accent);
+            color: #ffffff;
+            border-color: var(--accent);
+        }
+
+        /* Hitos interactivos */
+        .milestones-list {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            margin-top: 12px;
+        }
+
+        .milestone-item {
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px;
+            background: #ffffff;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .milestone-item.completed {
+            border-color: #86efac;
+            background: #f0fdf4;
+        }
+
+        .milestone-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .milestone-check {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 15px;
+        }
+
+        .milestone-check input {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--success);
+            cursor: pointer;
+        }
+
+        .milestone-meta {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: var(--bg-subtle);
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+
+        .milestone-body {
+            margin: 8px 0 0 28px;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .svg-diagram-box {
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 16px;
+            overflow-x: auto;
+            text-align: center;
+        }
+
+        .lang-panel.hidden {
+            display: none;
+        }
+
+        @media (max-width: 960px) {
+            .page-shell {
+                grid-template-columns: 1fr;
+            }
+            .toc-sidebar {
+                position: static;
+            }
+        }
+
+        @media print {
+            .progress-track,
+            .toc-sidebar,
+            .hero-actions,
+            .filter-bar {
+                display: none !important;
+            }
+            .page-shell {
+                display: block;
+                padding: 0;
+                max-width: 100%;
+            }
+            .card, .hero {
+                box-shadow: none;
+                break-inside: avoid;
+                margin-bottom: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="progress-track">
+        <div id="readingProgress" class="progress-fill"></div>
+    </div>
+
+    <div class="page-shell">
+        <!-- NAVEGACIÓN LATERAL -->
+        <aside class="toc-sidebar">
+            <p class="toc-title">Contenido del Plan</p>
+            <ul class="toc-list">
+                <li><a class="toc-link" href="#sec-resumen">1. Resumen Ejecutivo</a></li>
+                <li><a class="toc-link" href="#sec-por-que">2. ¿Por qué este cambio?</a></li>
+                <li><a class="toc-link" href="#sec-comparativa">3. Antes vs. Después</a></li>
+                <li><a class="toc-link" href="#sec-arquitectura">4. Arquitectura Objetivo</a></li>
+                <li><a class="toc-link" href="#sec-mapeo">5. Mapeo de 55 Funciones</a></li>
+                <li><a class="toc-link" href="#sec-contratos">6. Contratos TypeScript</a></li>
+                <li><a class="toc-link" href="#sec-hitos">7. Hoja de Ruta (6 Hitos)</a></li>
+                <li><a class="toc-link" href="#sec-riesgos">8. Riesgos y DoD</a></li>
+            </ul>
+
+            <div class="toc-checklist-box">
+                <div style="display:flex; justify-content:space-between; font-weight:700; color:#0f172a;">
+                    <span>Avance Fase 2</span>
+                    <span id="checklistCounter">0 / 6</span>
+                </div>
+                <div class="mini-bar">
+                    <div id="checklistBar" class="mini-bar-fill"></div>
+                </div>
+                <button id="btnResetChecklist" type="button" style="margin-top:10px; width:100%; padding:5px; font-size:11px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; cursor:pointer;">
+                    Reiniciar checklist
+                </button>
+            </div>
+        </aside>
+
+        <!-- CONTENIDO PRINCIPAL -->
+        <main class="main-content">
+            <header class="hero">
+                <div class="hero-top">
+                    <div class="badges">
+                        <span class="badge">MEJORA PLANIFICADA · FASE 2</span>
+                        <span class="badge">VITE + TYPESCRIPT + TAILWIND OFFLINE</span>
+                        <span class="badge">VITEST &gt;= 85%</span>
+                    </div>
+                    <div class="hero-actions">
+                        <button id="btnToggleLang" type="button" class="btn btn-ghost">Ver Resumen en English</button>
+                        <button id="btnPrintPlan" type="button" class="btn btn-light">Imprimir / PDF</button>
+                    </div>
+                </div>
+                <h1>Plan de Evolución a Proyecto Modular</h1>
+                <p>Propuesta técnica para transformar el prototipo autocontenido (<code>editor_de_organigrama_sgc.html</code>) en una aplicación modular tipada, 100% offline y verificable mediante pruebas unitarias automáticas.</p>
+            </header>
+
+            <!-- 1. RESUMEN EJECUTIVO -->
+            <section id="sec-resumen" class="card">
+                <h2>1. Resumen Ejecutivo</h2>
+                <div id="summaryEs" class="lang-panel">
+                    <p>El editor actual concentra toda la aplicación en un único archivo HTML de <strong>1.884 líneas</strong> (~94,5 KB) y <strong>55 funciones</strong>. Esta estructura facilita la apertura inmediata vía <code>file://</code>, pero depende de CDNs externos para Tailwind CSS y Google Fonts, carece de verificación estática de tipos y no permite ejecutar pruebas unitarias aisladas sobre el motor geométrico SVG.</p>
+                    <p>La <strong>Fase 2</strong> propone migrar el código a <strong>Vite + TypeScript estricto + Tailwind CSS compilado localmente + Vitest</strong>, conservando la opción de generar un único HTML portable mediante <code>vite-plugin-singlefile</code>.</p>
+                </div>
+                <div id="summaryEn" class="lang-panel hidden">
+                    <p>The current editor concentrates the entire application into a single HTML file of <strong>1,884 lines</strong> (~94.5 KB) and <strong>55 functions</strong>. While convenient for double-click execution via <code>file://</code>, it relies on external CDNs for Tailwind CSS and Google Fonts, lacks static type checking, and prevents isolated unit testing of the SVG layout engine.</p>
+                    <p><strong>Phase 2</strong> proposes migrating to <strong>Vite + strict TypeScript + locally compiled Tailwind CSS + Vitest</strong>, while keeping an optional single-file portable HTML build via <code>vite-plugin-singlefile</code>.</p>
+                </div>
+
+                <div class="kpi-grid">
+                    <div class="kpi-box">
+                        <div class="kpi-label">Archivo Principal</div>
+                        <div class="kpi-now">1.884 líneas</div>
+                        <div class="kpi-target">Objetivo: módulos &lt; 250 líneas</div>
+                    </div>
+                    <div class="kpi-box">
+                        <div class="kpi-label">Funciones en Ámbito Global</div>
+                        <div class="kpi-now">55 funciones</div>
+                        <div class="kpi-target">Objetivo: 6 capas desacopladas</div>
+                    </div>
+                    <div class="kpi-box">
+                        <div class="kpi-label">Dependencias Externas</div>
+                        <div class="kpi-now">2 CDNs Online</div>
+                        <div class="kpi-target">Objetivo: 100% Offline</div>
+                    </div>
+                    <div class="kpi-box">
+                        <div class="kpi-label">Cobertura de Pruebas</div>
+                        <div class="kpi-now">0% Integrada</div>
+                        <div class="kpi-target">Objetivo: &gt;= 85% (Vitest)</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. JUSTIFICACIÓN -->
+            <section id="sec-por-que" class="card">
+                <h2>2. ¿Por qué realizar este cambio en el proyecto?</h2>
+                <div class="reasons-grid">
+                    <article class="reason-card">
+                        <span class="reason-tag">Independencia de Red</span>
+                        <h4>Operación 100% Offline Real</h4>
+                        <p>Elimina la carga de Tailwind y Google Fonts desde internet. La app funcionará igual en redes corporativas cerradas o sin conexión.</p>
+                    </article>
+                    <article class="reason-card">
+                        <span class="reason-tag">Mantenibilidad (SRP)</span>
+                        <h4>Fin del Monolito de 1.884 Líneas</h4>
+                        <p>Separar dominio, layout, estado, exportación y UI reduce el acoplamiento y evita que un ajuste visual rompa la lógica del árbol.</p>
+                    </article>
+                    <article class="reason-card">
+                        <span class="reason-tag">Calidad de Datos</span>
+                        <h4>Tipado Estricto con TypeScript</h4>
+                        <p><code>strict: true</code> detecta errores de contratos en tiempo de compilación antes de tocar el navegador, especialmente al importar JSON.</p>
+                    </article>
+                    <article class="reason-card">
+                        <span class="reason-tag">Confiabilidad Geométrica</span>
+                        <h4>Pruebas Unitarias del Motor SVG</h4>
+                        <p>Permite verificar automáticamente en Vitest que ningún árbol de prueba genere solapamientos ni cruces de barras sobre cargos <em>Staff</em>.</p>
+                    </article>
+                    <article class="reason-card">
+                        <span class="reason-tag">Estándar SonarQube MQR</span>
+                        <h4>Complejidad Cognitiva &lt;= 12</h4>
+                        <p>Modularizar facilita aplicar reglas de ESLint, mantener funciones pequeñas y sostener cobertura &gt;= 85% de forma continua.</p>
+                    </article>
+                    <article class="reason-card">
+                        <span class="reason-tag">Portabilidad Preservada</span>
+                        <h4>Build Multi-archivo o Single-File</h4>
+                        <p>Con <code>vite-plugin-singlefile</code> se puede seguir generando un único HTML portable para distribuir por correo o carpeta compartida.</p>
+                    </article>
+                </div>
+            </section>
+
+            <!-- 3. COMPARATIVA -->
+            <section id="sec-comparativa" class="card">
+                <h2>3. Comparativa Técnica: Antes vs. Después</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Aspecto</th>
+                                <th>Prototipo Actual (Fase 1 + 3)</th>
+                                <th>Arquitectura Modular (Fase 2)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Organización</strong></td>
+                                <td>1 archivo HTML (<code>editor_de_organigrama_sgc.html</code>)</td>
+                                <td>Capas limpias (<code>domain</code>, <code>layout</code>, <code>state</code>, <code>persistence</code>, <code>exporters</code>, <code>ui</code>)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Estilos y Tipografía</strong></td>
+                                <td>Tailwind CDN + Google Fonts (online)</td>
+                                <td>Tailwind compilado + <code>@fontsource/inter</code> (offline)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Seguridad de Tipos</strong></td>
+                                <td>JavaScript sin compilador</td>
+                                <td>TypeScript estricto (sin <code>any</code>)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Testing</strong></td>
+                                <td>Script temporal manual</td>
+                                <td>Vitest + cobertura <code>v8</code> automatizada en CI</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Distribución</strong></td>
+                                <td>Edición directa sobre archivo final</td>
+                                <td><code>vite build</code> optimizado (web o <code>singlefile</code>)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 4. ARQUITECTURA OBJETIVO -->
+            <section id="sec-arquitectura" class="card">
+                <h2>4. Arquitectura Objetivo por Capas</h2>
+                <p>Las reglas de negocio (<code>domain</code>) y los cálculos geométricos (<code>layout</code>) no dependen del navegador ni del DOM. La capa <code>ui</code> orquesta eventos y delega en <code>state</code> y <code>exporters</code>.</p>
+                <div class="svg-diagram-box">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 280" width="760" height="280" style="max-width:100%; height:auto;">
+                        <defs>
+                            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                                <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+                            </marker>
+                        </defs>
+                        <rect x="0" y="0" width="760" height="280" fill="#f1f5f9" rx="10" />
+
+                        <!-- UI -->
+                        <rect x="270" y="18" width="220" height="46" rx="8" fill="#0284c7" />
+                        <text x="380" y="38" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">src/ui/*</text>
+                        <text x="380" y="54" fill="#e0f2fe" font-size="10" text-anchor="middle">DOM, Modales, Drag &amp; Drop, Zoom</text>
+
+                        <!-- State & Exporters -->
+                        <rect x="70" y="112" width="210" height="46" rx="8" fill="#0f766e" />
+                        <text x="175" y="132" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">src/state/*</text>
+                        <text x="175" y="148" fill="#ccfbf1" font-size="10" text-anchor="middle">Store, Undo / Redo (40 pasos)</text>
+
+                        <rect x="480" y="112" width="210" height="46" rx="8" fill="#0f766e" />
+                        <text x="585" y="132" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">src/exporters/*</text>
+                        <text x="585" y="148" fill="#ccfbf1" font-size="10" text-anchor="middle">SVG, PNG (Canvas 2x), PDF</text>
+
+                        <!-- Persistence & Layout -->
+                        <rect x="70" y="206" width="210" height="46" rx="8" fill="#334155" />
+                        <text x="175" y="226" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">src/persistence/*</text>
+                        <text x="175" y="242" fill="#cbd5e1" font-size="10" text-anchor="middle">localStorage, Import/Export JSON</text>
+
+                        <rect x="480" y="206" width="210" height="46" rx="8" fill="#334155" />
+                        <text x="585" y="226" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">src/layout/*</text>
+                        <text x="585" y="242" fill="#cbd5e1" font-size="10" text-anchor="middle">Métricas SVG, Text-Fit, SVG Builder</text>
+
+                        <!-- Domain -->
+                        <rect x="295" y="206" width="170" height="46" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2" />
+                        <text x="380" y="226" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">src/domain/*</text>
+                        <text x="380" y="242" fill="#bae6fd" font-size="10" text-anchor="middle">Tipos, Árbol, Validadores</text>
+
+                        <!-- Flechas -->
+                        <line x1="330" y1="64" x2="200" y2="108" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+                        <line x1="430" y1="64" x2="560" y2="108" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+                        <line x1="380" y1="64" x2="380" y2="202" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+                        <line x1="175" y1="158" x2="175" y2="202" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+                        <line x1="250" y1="158" x2="340" y2="202" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+                        <line x1="585" y1="158" x2="585" y2="202" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+                        <line x1="480" y1="229" x2="469" y2="229" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+                        <line x1="280" y1="229" x2="291" y2="229" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+                    </svg>
+                </div>
+            </section>
+
+            <!-- 5. MAPEO INTERACTIVO -->
+            <section id="sec-mapeo" class="card">
+                <h2>5. Mapeo de Migración de las 55 Funciones Actuales</h2>
+                <p>Filtra por capa destino para revisar cómo se distribuye cada función del archivo actual:</p>
+
+                <div id="layerFilters" class="filter-bar">
+                    <button type="button" class="filter-btn active" data-layer="all">Todas</button>
+                    <button type="button" class="filter-btn" data-layer="domain">Domain</button>
+                    <button type="button" class="filter-btn" data-layer="layout">Layout</button>
+                    <button type="button" class="filter-btn" data-layer="state">State</button>
+                    <button type="button" class="filter-btn" data-layer="persistence">Persistence</button>
+                    <button type="button" class="filter-btn" data-layer="exporters">Exporters</button>
+                    <button type="button" class="filter-btn" data-layer="ui">UI</button>
+                </div>
+
+                <div class="table-wrap">
+                    <table id="mappingTable">
+                        <thead>
+                            <tr>
+                                <th>Capa</th>
+                                <th>Módulo Destino</th>
+                                <th>Funciones Actuales</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr data-layer="domain">
+                                <td><strong>Domain</strong></td>
+                                <td><code>src/domain/validators.ts</code></td>
+                                <td><code>cloneDeep</code>, <code>normalizeMeta</code>, <code>normalizeTree</code>, <code>sanitizeNode</code></td>
+                            </tr>
+                            <tr data-layer="domain">
+                                <td><strong>Domain</strong></td>
+                                <td><code>src/domain/tree-ops.ts</code></td>
+                                <td><code>findNodeAndParent</code>, <code>isDescendant</code>, <code>moveSelectedNodeSibling</code>, <code>reparentNode</code>, <code>addChildNode</code></td>
+                            </tr>
+                            <tr data-layer="layout">
+                                <td><strong>Layout</strong></td>
+                                <td><code>src/layout/metrics.ts</code></td>
+                                <td><code>computeSubtreeMetrics</code>, <code>assignCoordinates</code>, <code>scanBounds</code></td>
+                            </tr>
+                            <tr data-layer="layout">
+                                <td><strong>Layout</strong></td>
+                                <td><code>src/layout/text-fit.ts</code></td>
+                                <td><code>wrapTextLines</code>, <code>computeAdaptiveFontSize</code></td>
+                            </tr>
+                            <tr data-layer="layout">
+                                <td><strong>Layout</strong></td>
+                                <td><code>src/layout/svg-builder.ts</code></td>
+                                <td><code>escapeHtml</code>, <code>createNodeBoxSVG</code>, <code>drawNodeRecursive</code>, <code>renderOrgChart</code>, <code>buildStandaloneSvgString</code></td>
+                            </tr>
+                            <tr data-layer="state">
+                                <td><strong>State</strong></td>
+                                <td><code>src/state/history.ts</code></td>
+                                <td><code>pushUndoSnapshot</code>, <code>applySnapshot</code>, <code>undo</code>, <code>redo</code>, <code>updateHistoryButtons</code></td>
+                            </tr>
+                            <tr data-layer="persistence">
+                                <td><strong>Persistence</strong></td>
+                                <td><code>src/persistence/storage.ts</code> &amp; <code>json-io.ts</code></td>
+                                <td><code>saveStateToStorage</code>, <code>loadStateFromStorage</code>, <code>exportToJSON</code>, <code>importFromJSON</code></td>
+                            </tr>
+                            <tr data-layer="exporters">
+                                <td><strong>Exporters</strong></td>
+                                <td><code>src/exporters/*.ts</code></td>
+                                <td><code>triggerBlobDownload</code>, <code>getSafeVersionTag</code>, <code>exportToSVG</code>, <code>exportToPNG</code>, <code>exportToPDF</code></td>
+                            </tr>
+                            <tr data-layer="ui">
+                                <td><strong>UI</strong></td>
+                                <td><code>src/ui/*</code> &amp; <code>main.ts</code></td>
+                                <td><code>populateParentSelect</code>, <code>collectEligible</code>, <code>updateReorderControls</code>, <code>selectNode</code>, <code>requestDeleteSelectedNode</code>, <code>requestResetDefaultData</code>, <code>setupSvgInteractions</code>, <code>finishDrag</code>, <code>renderMetaInfo</code>, <code>updateModalLogoPreview</code>, <code>renderModalVersions</code>, <code>openMetaModal</code>, <code>closeModal</code>, <code>addVersionRow</code>, <code>saveMetaModal</code>, <code>handleLogoFileChange</code>, <code>showConfirmModal</code>, <code>changeZoom</code>, <code>fitZoom</code>, <code>applyZoom</code>, <code>showToast</code>, <code>bindEvents</code></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 6. CONTRATOS TYPESCRIPT -->
+            <section id="sec-contratos" class="card">
+                <h2>6. Contratos de Datos (TypeScript)</h2>
+                <pre><code>export type NodeStyle = 'primary' | 'highlight' | 'soft';
+export type RelationType = 'line' | 'staff';
+
+export interface OrgNode {
+  id: string;
+  title: string;
+  style: NodeStyle;
+  type: RelationType;
+  children: OrgNode[];
+}
+
+export interface DocumentMeta {
+  logo: string;
+  logoImage: string;
+  version: string;
+  date: string;
+  preparedBy: string;
+  preparedRole: string;
+  reviewedBy: string;
+  reviewedRole: string;
+  approvedBy: string;
+  approvedRole: string;
+  versions: Array&lt;{ ver: string; desc: string; resp: string; date: string }&gt;;
+}</code></pre>
+            </section>
+
+            <!-- 7. HITOS INTERACTIVOS -->
+            <section id="sec-hitos" class="card">
+                <h2>7. Hoja de Ruta en 6 Hitos (Checklist Interactiva)</h2>
+                <p>Puedes marcar cada hito conforme avance la implementación; el progreso se guarda en tu navegador.</p>
+
+                <div class="milestones-list">
+                    <div class="milestone-item" data-milestone-id="m1">
+                        <div class="milestone-header">
+                            <label class="milestone-check">
+                                <input type="checkbox" data-milestone="m1">
+                                <span>Hito 1: Scaffolding Vite + TypeScript estricto + Tailwind Offline</span>
+                            </label>
+                            <span class="milestone-meta">Infraestructura</span>
+                        </div>
+                        <p class="milestone-body">Configurar <code>vite.config.ts</code>, <code>tsconfig.json</code> (<code>strict: true</code>), Tailwind CSS local, <code>@fontsource/inter</code>, ESLint y Vitest. Criterio: build 100% sin CDNs.</p>
+                    </div>
+
+                    <div class="milestone-item" data-milestone-id="m2">
+                        <div class="milestone-header">
+                            <label class="milestone-check">
+                                <input type="checkbox" data-milestone="m2">
+                                <span>Hito 2: Dominio y Validadores en Fronteras (src/domain/)</span>
+                            </label>
+                            <span class="milestone-meta">Dominio + Tests</span>
+                        </div>
+                        <p class="milestone-body">Migrar contratos, árbol por defecto, prevención de ciclos y saneamiento de JSON. Criterio: tests unitarios verificando reglas <em>staff</em> y compatibilidad.</p>
+                    </div>
+
+                    <div class="milestone-item" data-milestone-id="m3">
+                        <div class="milestone-header">
+                            <label class="milestone-check">
+                                <input type="checkbox" data-milestone="m3">
+                                <span>Hito 3: Motor de Layout SVG Puro (src/layout/)</span>
+                            </label>
+                            <span class="milestone-meta">Geometría + Tests</span>
+                        </div>
+                        <p class="milestone-body">Extraer métricas asimétricas, ajuste de texto y generador SVG sin dependencias del DOM. Criterio: 0 solapamientos verificados en Vitest.</p>
+                    </div>
+
+                    <div class="milestone-item" data-milestone-id="m4">
+                        <div class="milestone-header">
+                            <label class="milestone-check">
+                                <input type="checkbox" data-milestone="m4">
+                                <span>Hito 4: Estado, Undo/Redo y Persistencia (src/state/, src/persistence/)</span>
+                            </label>
+                            <span class="milestone-meta">Estado + Tests</span>
+                        </div>
+                        <p class="milestone-body">Encapsular historial de 40 pasos, adaptador <code>localStorage</code> y serialización JSON. Criterio: tests deterministas de historial y errores de cuota.</p>
+                    </div>
+
+                    <div class="milestone-item" data-milestone-id="m5">
+                        <div class="milestone-header">
+                            <label class="milestone-check">
+                                <input type="checkbox" data-milestone="m5">
+                                <span>Hito 5: Exportadores y Capa UI / Drag &amp; Drop (src/exporters/, src/ui/)</span>
+                            </label>
+                            <span class="milestone-meta">UI + Exportación</span>
+                        </div>
+                        <p class="milestone-body">Conectar inspector lateral, modal SGC, drag-and-drop en SVG y exportadores PDF, SVG y PNG (<code>2x</code>). Criterio: paridad visual completa A4.</p>
+                    </div>
+
+                    <div class="milestone-item" data-milestone-id="m6">
+                        <div class="milestone-header">
+                            <label class="milestone-check">
+                                <input type="checkbox" data-milestone="m6">
+                                <span>Hito 6: CI/CD en GitHub Actions y Build Portable Single-File</span>
+                            </label>
+                            <span class="milestone-meta">CI/CD + Quality Gate</span>
+                        </div>
+                        <p class="milestone-body">Configurar <code>.github/workflows/ci.yml</code> (lint, typecheck, cobertura &gt;= 85%, build) y perfil opcional <code>vite-plugin-singlefile</code>.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 8. RIESGOS Y DOD -->
+            <section id="sec-riesgos" class="card">
+                <h2>8. Riesgos, Mitigaciones y Criterios de Aceptación (DoD)</h2>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Riesgo</th>
+                                <th>Mitigación</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Pérdida de apertura directa con doble clic (<code>file://</code>)</td>
+                                <td>Agregar script <code>npm run build:singlefile</code> con <code>vite-plugin-singlefile</code> para generar un HTML único portable offline.</td>
+                            </tr>
+                            <tr>
+                                <td>Diferencias visuales al salir de Tailwind CDN</td>
+                                <td>Definir tokens explícitos en <code>tailwind.config.ts</code> y comparar la impresión A4 antes y después de migrar.</td>
+                            </tr>
+                            <tr>
+                                <td>Regresiones al refactorizar Drag &amp; Drop</td>
+                                <td>Mantener <code>reparentNode</code> puro y probado en <code>src/domain/tree-ops.ts</code> antes de enlazar eventos de puntero.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <h3>Definition of Done (DoD)</h3>
+                <ul>
+                    <li>Cero dependencias de red externas en tiempo de ejecución (Tailwind y fuentes compiladas localmente).</li>
+                    <li><code>tsc --noEmit</code> y <code>eslint</code> con 0 errores.</li>
+                    <li>Cobertura de pruebas unitarias <strong>&gt;= 85%</strong> en <code>npm run test:coverage</code>.</li>
+                    <li>Complejidad cognitiva <strong>&lt;= 12</strong> por función y duplicación <strong>&lt; 3%</strong>.</li>
+                </ul>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const CHECKLIST_STORAGE_KEY = 'sgc_phase2_plan_checklist_v1';
+        const MILESTONE_IDS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'];
+
+        /**
+         * Carga el estado guardado de la checklist desde localStorage con validación.
+         */
+        function loadChecklistState() {
+            try {
+                const raw = localStorage.getItem(CHECKLIST_STORAGE_KEY);
+                if (!raw) return {};
+                const parsed = JSON.parse(raw);
+                if (!parsed || typeof parsed !== 'object') return {};
+                const safe = {};
+                MILESTONE_IDS.forEach((id) => {
+                    safe[id] = Boolean(parsed[id]);
+                });
+                return safe;
+            } catch (err) {
+                return {};
+            }
+        }
+
+        function saveChecklistState(state) {
+            try {
+                localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(state));
+            } catch (err) {
+                // Silencioso en documento de lectura si el navegador restringe almacenamiento en file://
+                console.warn('No se pudo persistir el progreso del checklist:', err);
+            }
+        }
+
+        function renderChecklist(state) {
+            let doneCount = 0;
+            MILESTONE_IDS.forEach((id) => {
+                const checked = Boolean(state[id]);
+                if (checked) doneCount += 1;
+                const input = document.querySelector(`input[data-milestone="${id}"]`);
+                const card = document.querySelector(`.milestone-item[data-milestone-id="${id}"]`);
+                if (input) input.checked = checked;
+                if (card) card.classList.toggle('completed', checked);
+            });
+
+            const total = MILESTONE_IDS.length;
+            const pct = Math.round((doneCount / total) * 100);
+            document.getElementById('checklistCounter').textContent = `${doneCount} / ${total}`;
+            document.getElementById('checklistBar').style.width = `${pct}%`;
+        }
+
+        function setupChecklist() {
+            let state = loadChecklistState();
+            renderChecklist(state);
+
+            document.querySelectorAll('input[data-milestone]').forEach((input) => {
+                input.addEventListener('change', (e) => {
+                    const id = e.target.getAttribute('data-milestone');
+                    if (!id) return;
+                    state[id] = e.target.checked;
+                    saveChecklistState(state);
+                    renderChecklist(state);
+                });
+            });
+
+            document.getElementById('btnResetChecklist').addEventListener('click', () => {
+                state = {};
+                saveChecklistState(state);
+                renderChecklist(state);
+            });
+        }
+
+        function setupLayerFilters() {
+            const buttons = document.querySelectorAll('#layerFilters .filter-btn');
+            const rows = document.querySelectorAll('#mappingTable tbody tr');
+
+            buttons.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const layer = btn.getAttribute('data-layer');
+                    buttons.forEach((b) => b.classList.remove('active'));
+                    btn.classList.add('active');
+
+                    rows.forEach((row) => {
+                        const rowLayer = row.getAttribute('data-layer');
+                        row.style.display = (layer === 'all' || rowLayer === layer) ? '' : 'none';
+                    });
+                });
+            });
+        }
+
+        function setupLanguageToggle() {
+            let showEnglish = false;
+            const btn = document.getElementById('btnToggleLang');
+            const esPanel = document.getElementById('summaryEs');
+            const enPanel = document.getElementById('summaryEn');
+
+            btn.addEventListener('click', () => {
+                showEnglish = !showEnglish;
+                esPanel.classList.toggle('hidden', showEnglish);
+                enPanel.classList.toggle('hidden', !showEnglish);
+                btn.textContent = showEnglish ? 'Ver Resumen en Español' : 'Ver Resumen en English';
+            });
+        }
+
+        function setupReadingProgressAndToc() {
+            const progressEl = document.getElementById('readingProgress');
+            const sections = Array.from(document.querySelectorAll('main section[id]'));
+            const tocLinks = Array.from(document.querySelectorAll('.toc-link'));
+
+            function updateScrollIndicators() {
+                const docEl = document.documentElement;
+                const scrollable = docEl.scrollHeight - docEl.clientHeight;
+                const ratio = scrollable > 0 ? (docEl.scrollTop / scrollable) * 100 : 0;
+                progressEl.style.width = `${Math.min(100, Math.max(0, ratio)).toFixed(1)}%`;
+
+                let currentId = sections[0] ? sections[0].id : '';
+                sections.forEach((sec) => {
+                    const rect = sec.getBoundingClientRect();
+                    if (rect.top <= 140) {
+                        currentId = sec.id;
+                    }
+                });
+
+                tocLinks.forEach((link) => {
+                    const href = link.getAttribute('href');
+                    link.classList.toggle('active', href === `#${currentId}`);
+                });
+            }
+
+            window.addEventListener('scroll', updateScrollIndicators, { passive: true });
+            updateScrollIndicators();
+        }
+
+        window.addEventListener('load', () => {
+            setupChecklist();
+            setupLayerFilters();
+            setupLanguageToggle();
+            setupReadingProgressAndToc();
+            document.getElementById('btnPrintPlan').addEventListener('click', () => window.print());
+        });
+    </script>
+</body>
+</html>

@@ -25,7 +25,9 @@ Editor visual interactivo de organigramas corporativos diseñado para documentos
 2. Abre [editor_de_organigrama_sgc.html](editor_de_organigrama_sgc.html) directamente en cualquier navegador moderno (no requiere servidor).
 
 ### Hoja de ruta
-- **Fase 2:** Evolución a proyecto modular con Vite, TypeScript, Tailwind CSS compilado offline y pruebas unitarias automatizadas.
+- **Fase 2 (Mejora planificada):** Evolución a proyecto modular con Vite, TypeScript, Tailwind CSS compilado offline y pruebas unitarias automatizadas.
+  - Ver plan técnico detallado: [docs/PHASE2_MODULAR_ARCHITECTURE_PLAN.md](docs/PHASE2_MODULAR_ARCHITECTURE_PLAN.md)
+  - Ver plan visual interactivo (offline): [docs/plan_evolucion_fase2.html](docs/plan_evolucion_fase2.html)
 
 ---
 
@@ -54,4 +56,6 @@ Interactive visual organizational chart editor tailored for **Quality Management
 2. Open [editor_de_organigrama_sgc.html](editor_de_organigrama_sgc.html) directly in any modern browser (no server required).
 
 ### Roadmap
-- **Phase 2:** Modular architecture with Vite, TypeScript, offline-compiled Tailwind CSS, and automated unit tests.
+- **Phase 2 (Planned enhancement):** Modular architecture with Vite, TypeScript, offline-compiled Tailwind CSS, and automated unit tests.
+  - Technical plan (Markdown): [docs/PHASE2_MODULAR_ARCHITECTURE_PLAN.md](docs/PHASE2_MODULAR_ARCHITECTURE_PLAN.md)
+  - Interactive visual plan (offline HTML): [docs/plan_evolucion_fase2.html](docs/plan_evolucion_fase2.html)

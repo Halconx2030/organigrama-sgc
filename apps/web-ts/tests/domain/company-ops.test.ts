@@ -55,7 +55,8 @@ describe('domain/company-ops', () => {
 
     const wsDup = duplicateChart(ws1, ws1.activeChartId);
     expect(getActiveCompany(wsDup).charts).toHaveLength(3);
-    expect(getActiveChart(wsDup).name).toContain('(Copia)');
+    expect(getActiveChart(wsDup).name).toBe(`Copia de ${getActiveChart(ws1).name}`);
+    expect(getActiveChart(wsDup).orgTree.id).not.toBe(getActiveChart(ws1).orgTree.id);
 
     const wsRenamed = renameChart(wsDup, wsDup.activeChartId, 'Planta Sur');
     expect(getActiveChart(wsRenamed).name).toBe('Planta Sur');

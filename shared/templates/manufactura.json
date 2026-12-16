@@ -1,0 +1,144 @@
+{
+  "templateId": "manufactura",
+  "name": "Manufactura",
+  "description": "Organigrama base para empresas de producción y manufactura.",
+  "orgTree": {
+    "id": "man-root",
+    "title": "GERENTE GENERAL",
+    "style": "primary",
+    "type": "line",
+    "children": [
+      {
+        "id": "man-produccion",
+        "title": "JEFE DE PRODUCCIÓN",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "man-sup-a",
+            "title": "SUPERVISOR DE TURNO A",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "holder": "Camila Rojas",
+            "positions": 2,
+            "vacancies": 1
+          },
+          {
+            "id": "man-sup-b",
+            "title": "SUPERVISOR DE TURNO B",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "holder": "Diego Soto",
+            "positions": 2,
+            "vacancies": 0
+          },
+          {
+            "id": "man-operarios",
+            "title": "OPERARIOS DE LÍNEA",
+            "style": "soft",
+            "type": "staff",
+            "children": [],
+            "holder": "Equipo de Planta",
+            "positions": 8,
+            "vacancies": 2
+          }
+        ],
+        "holder": "Andrés Peña",
+        "positions": 1
+      },
+      {
+        "id": "man-calidad",
+        "title": "JEFE DE CALIDAD",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "man-analista-cal",
+            "title": "ANALISTA DE CALIDAD",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "holder": "Valentina Díaz",
+            "positions": 1
+          }
+        ]
+      },
+      {
+        "id": "man-mantencion",
+        "title": "JEFE DE MANTENIMIENTO",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "man-tecnico",
+            "title": "TÉCNICO DE MANTENIMIENTO",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "holder": "Sebastián Vera",
+            "positions": 2
+          }
+        ]
+      },
+      {
+        "id": "man-logistica",
+        "title": "JEFE DE LOGÍSTICA",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "man-bodega",
+            "title": "ENCARGADO DE BODEGA",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "holder": "Paula Flores",
+            "positions": 1
+          }
+        ]
+      },
+      {
+        "id": "man-admin",
+        "title": "JEFE DE ADMINISTRACIÓN Y FINANZAS",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "man-contador",
+            "title": "CONTADOR",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "holder": "Tomás Lagos",
+            "positions": 1
+          }
+        ]
+      }
+    ],
+    "holder": "María José Muñoz",
+    "positions": 1,
+    "vacancies": 0
+  },
+  "docMeta": {
+    "logo": "Manufactura SGC",
+    "logoImage": "",
+    "version": "01",
+    "date": "01-03-2026",
+    "preparedBy": "Ana Navarrete",
+    "preparedRole": "Gestión de Personas",
+    "reviewedBy": "Catalina Esquivel",
+    "reviewedRole": "Gte RRHH",
+    "approvedBy": "Ariel Maturana",
+    "approvedRole": "Gerente General",
+    "versions": [
+      {
+        "ver": "01",
+        "desc": "Creación de plantilla de Manufactura",
+        "resp": "Gestión de Personas",
+        "date": "01-03-2026"
+      }
+    ]
+  }
+}

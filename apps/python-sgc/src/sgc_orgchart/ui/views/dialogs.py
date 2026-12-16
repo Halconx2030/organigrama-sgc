@@ -8,7 +8,13 @@ from datetime import date
 from nicegui import ui
 
 from sgc_orgchart.application.services import OrgChartWorkspaceService
-from sgc_orgchart.domain import CompanyTheme, DocumentMeta, DomainError, VersionEntry
+from sgc_orgchart.domain import (
+    CompanyTheme,
+    DocumentMeta,
+    DomainError,
+    VersionEntry,
+    list_templates,
+)
 
 from .actions import _run_refresh
 
@@ -60,6 +66,61 @@ def _open_rename_chart_dialog(
         with ui.row().classes("w-full justify-end gap-2 mt-2"):
             ui.button("Cancelar", color="blue-grey-7", on_click=dlg.close).props("outline")
             ui.button("Guardar Nombre", color="light-blue-8", on_click=save_name)
+    dlg.open()
+
+
+def _duplicate_company_action(
+    service: OrgChartWorkspaceService,
+    target_id: str,
+    on_refresh: Callable[[], None],
+) -> bool:
+    """Duplica una empresa y notifica el resultado."""
+    if not _run_refresh(lambda: service.duplicate_company_profile(target_id), on_refresh):
+        return False
+    ui.notify("Empresa duplicada")
+    return True
+
+
+def _open_new_chart_dialog(
+    service: OrgChartWorkspaceService,
+    on_refresh: Callable[[], None],
+) -> None:
+    options = {"": "Estructura base (vacía)"}
+    options.update({template.templateId: template.name for template in list_templates()})
+    with ui.dialog().props('aria-label="Nuevo organigrama"') as dlg, ui.card().classes(
+        "w-[460px] max-w-full"
+    ):
+        ui.label("Nuevo organigrama").classes("text-base font-bold text-slate-800")
+        template_in = (
+            ui.select(options=options, value="", label="Plantilla")
+            .props('aria-label="Plantilla"')
+            .classes("w-full")
+        )
+        name_in = (
+            ui.input("Nombre del organigrama", placeholder="Opcional")
+            .props('aria-label="Nombre del organigrama"')
+            .classes("w-full")
+        )
+
+        def create_chart_item() -> None:
+            template_id = str(template_in.value or "")
+            name = (name_in.value or "").strip() or None
+            try:
+                if template_id:
+                    service.create_chart_from_template_entry(template_id, name)
+                else:
+                    fallback = f"Organigrama {len(service.active_company.charts) + 1}"
+                    service.create_chart_entry(name or fallback)
+            except DomainError as exc:
+                ui.notify(str(exc), type="negative")
+                return
+            dlg.close()
+            on_refresh()
+            ui.notify("Organigrama creado")
+
+        with ui.row().classes("w-full justify-end gap-2 mt-2"):
+            ui.button("Cancelar", color="blue-grey-7", on_click=dlg.close).props("outline")
+            ui.button("Crear organigrama", color="light-blue-8", on_click=create_chart_item)
     dlg.open()
 
 
@@ -127,6 +188,15 @@ def _open_company_dialog(
                         ui.button("Activar", color="light-blue-8", on_click=activate_company).props(
                             "dense outline"
                         )
+                    cid_dup = comp.companyId
+
+                    def duplicate_company(target_id: str = cid_dup) -> None:
+                        if _duplicate_company_action(service, target_id, on_refresh):
+                            dlg.close()
+
+                    ui.button("Duplicar", color="secondary", on_click=duplicate_company).props(
+                        "dense outline"
+                    )
                     if len(service.workspace.companies) > 1:
                         cid_del = comp.companyId
 

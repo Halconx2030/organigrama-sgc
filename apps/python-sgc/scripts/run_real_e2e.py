@@ -216,6 +216,8 @@ def test_web_ts_e2e(page: Page) -> None:
         page.click("#btnCreateCompany")
         page.click("#btnCloseCompany")
         page.click("#btnNewChart")
+        page.wait_for_selector("#modal-new-chart:not(.hidden)")
+        page.click("#btnCreateNewChart")
         page.wait_for_function(
             "() => document.querySelectorAll('#selectChart option').length === 2"
         )
@@ -349,6 +351,8 @@ def test_python_exe_e2e(page: Page) -> None:
             time.sleep(0.5)
 
             page.get_by_role("button", name="Nuevo organigrama", exact=True).click()
+            time.sleep(0.4)
+            page.get_by_role("button", name="Crear organigrama", exact=True).click()
             time.sleep(0.4)
             page.get_by_role("button", name="Renombrar organigrama", exact=True).click()
             time.sleep(0.3)

@@ -1,0 +1,124 @@
+{
+  "templateId": "salud",
+  "name": "Salud",
+  "description": "Organigrama base para clínicas, hospitales y centros de salud.",
+  "orgTree": {
+    "id": "sal-root",
+    "title": "DIRECTOR MÉDICO",
+    "style": "primary",
+    "type": "line",
+    "children": [
+      {
+        "id": "sal-medicina",
+        "title": "JEFE DE MEDICINA",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "sal-medicos",
+            "title": "MÉDICOS STAFF",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "holder": "Cuerpo Médico",
+            "positions": 6,
+            "vacancies": 1
+          }
+        ],
+        "holder": "Dra. Rosa Castillo",
+        "positions": 1
+      },
+      {
+        "id": "sal-enfermeria",
+        "title": "JEFE DE ENFERMERÍA",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "sal-enfermeros",
+            "title": "ENFERMERAS Y ENFERMEROS",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "positions": 10,
+            "vacancies": 2
+          }
+        ],
+        "holder": "Enf. Lorena Paredes",
+        "positions": 1
+      },
+      {
+        "id": "sal-urgencias",
+        "title": "JEFE DE URGENCIAS",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "sal-medico-turno",
+            "title": "MÉDICO DE TURNO",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "positions": 4,
+            "vacancies": 1
+          }
+        ]
+      },
+      {
+        "id": "sal-calidad",
+        "title": "JEFE DE CALIDAD Y SEGURIDAD DEL PACIENTE",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "sal-analista-cal",
+            "title": "ANALISTA DE CALIDAD",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "positions": 1
+          }
+        ]
+      },
+      {
+        "id": "sal-admin",
+        "title": "JEFE DE ADMINISTRACIÓN Y FINANZAS",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "sal-contador",
+            "title": "CONTADOR",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "positions": 1
+          }
+        ]
+      }
+    ],
+    "holder": "Dr. Esteban Morales",
+    "positions": 1,
+    "vacancies": 0
+  },
+  "docMeta": {
+    "logo": "Salud SGC",
+    "logoImage": "",
+    "version": "01",
+    "date": "01-03-2026",
+    "preparedBy": "Ana Navarrete",
+    "preparedRole": "Gestión de Personas",
+    "reviewedBy": "Catalina Esquivel",
+    "reviewedRole": "Gte RRHH",
+    "approvedBy": "Ariel Maturana",
+    "approvedRole": "Gerente General",
+    "versions": [
+      {
+        "ver": "01",
+        "desc": "Creación de plantilla de Salud",
+        "resp": "Gestión de Personas",
+        "date": "01-03-2026"
+      }
+    ]
+  }
+}

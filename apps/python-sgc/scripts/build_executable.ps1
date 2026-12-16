@@ -25,6 +25,7 @@ try {
         --name "OrganigramaSGC_Python" `
         --add-data "$NiceGuiDir;nicegui" `
         --add-data "alembic;alembic" `
+        --add-data "$RepoRoot\shared\templates;shared\templates" `
         --add-data "alembic.ini;." `
         --hidden-import "uvicorn.logging" `
         --hidden-import "uvicorn.loops.auto" `

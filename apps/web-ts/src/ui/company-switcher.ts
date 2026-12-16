@@ -1,3 +1,4 @@
+import { listTemplates } from '../domain/index.ts';
 import type { StoreSnapshot, WorkspaceStore } from '../state/index.ts';
 import type { ConfirmModalController } from './confirm-modal.ts';
 import { closeDialog, openDialog, trapDialogFocus } from './dialog-a11y.ts';
@@ -24,12 +25,16 @@ export class CompanySwitcherController {
       this.store.selectChart((e.target as HTMLSelectElement).value);
     });
 
-    document.getElementById('btnNewChart')?.addEventListener('click', () => {
-      const count = this.store.getSnapshot().activeCompany.charts.length + 1;
-      this.store.createChartEntry(`Organigrama SGC ${count}`);
-      showToast('Nuevo organigrama creado');
+    document.getElementById('btnNewChart')?.addEventListener('click', () =>
+      this.openNewChartModal(),
+    );
+    document.getElementById('btnDuplicateChart')?.addEventListener('click', () => {
+      const activeChart = this.store.getSnapshot().activeChart;
+      this.store.duplicateChartEntry(activeChart.chartId);
+      showToast('Organigrama duplicado');
     });
 
+    this.bindNewChartEvents();
     this.bindRenameAndDeleteChartEvents();
 
     document.getElementById('btnManageCompanies')?.addEventListener('click', () => this.openModal());
@@ -41,6 +46,26 @@ export class CompanySwitcherController {
     const modalEl = document.getElementById('modal-company');
     modalEl?.addEventListener('click', (e) => {
       if (e.target === modalEl) this.closeModal();
+    });
+    modalEl?.addEventListener('keydown', (e) => trapDialogFocus(modalEl, e));
+  }
+
+  private bindNewChartEvents(): void {
+    document.getElementById('btnCloseNewChartX')?.addEventListener('click', () =>
+      this.closeNewChartModal(),
+    );
+    document.getElementById('btnCancelNewChart')?.addEventListener('click', () =>
+      this.closeNewChartModal(),
+    );
+    document.getElementById('btnCreateNewChart')?.addEventListener('click', () =>
+      this.handleCreateChart(),
+    );
+    document.getElementById('newChartName')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') this.handleCreateChart();
+    });
+    const modalEl = document.getElementById('modal-new-chart');
+    modalEl?.addEventListener('click', (e) => {
+      if (e.target === modalEl) this.closeNewChartModal();
     });
     modalEl?.addEventListener('keydown', (e) => trapDialogFocus(modalEl, e));
   }
@@ -103,6 +128,49 @@ export class CompanySwitcherController {
     }
 
     this.renderCompanyList(state);
+  }
+
+  public openNewChartModal(): void {
+    const modal = document.getElementById('modal-new-chart');
+    const select = document.getElementById('selectNewChartTemplate') as HTMLSelectElement | null;
+    if (select) {
+      select.innerHTML = '';
+      const baseOption = document.createElement('option');
+      baseOption.value = '';
+      baseOption.textContent = 'Estructura base (vacía)';
+      select.appendChild(baseOption);
+      for (const template of listTemplates()) {
+        const option = document.createElement('option');
+        option.value = template.templateId;
+        option.textContent = template.name;
+        select.appendChild(option);
+      }
+      select.value = '';
+    }
+    const nameInput = document.getElementById('newChartName') as HTMLInputElement | null;
+    if (nameInput) nameInput.value = '';
+    openDialog(modal, {
+      labelledBy: 'newChartTitle',
+      initialFocus: select ?? nameInput,
+    });
+  }
+
+  public closeNewChartModal(): void {
+    closeDialog(document.getElementById('modal-new-chart'));
+  }
+
+  private handleCreateChart(): void {
+    const templateId =
+      (document.getElementById('selectNewChartTemplate') as HTMLSelectElement | null)?.value ?? '';
+    const name =
+      (document.getElementById('newChartName') as HTMLInputElement | null)?.value.trim() ?? '';
+    if (templateId) {
+      this.store.createChartFromTemplateEntry(templateId, name || undefined);
+    } else {
+      this.store.createChartEntry(name);
+    }
+    this.closeNewChartModal();
+    showToast('Organigrama creado');
   }
 
   public openRenameModal(): void {
@@ -186,6 +254,16 @@ export class CompanySwitcherController {
 
       const actions = document.createElement('div');
       actions.className = 'flex items-center gap-1.5';
+
+      const dupBtn = document.createElement('button');
+      dupBtn.type = 'button';
+      dupBtn.className = 'px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded font-semibold';
+      dupBtn.textContent = 'Duplicar';
+      dupBtn.addEventListener('click', () => {
+        this.store.duplicateCompanyProfile(company.companyId);
+        showToast('Empresa duplicada');
+      });
+      actions.appendChild(dupBtn);
 
       if (company.companyId !== state.activeCompany.companyId) {
         const useBtn = document.createElement('button');

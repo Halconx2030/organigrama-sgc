@@ -21,11 +21,13 @@ from sgc_orgchart.domain import (
     UnsetType,
     add_child_node,
     create_chart,
+    create_chart_from_template,
     create_company,
     delete_chart,
     delete_company,
     delete_node,
     duplicate_chart,
+    duplicate_company,
     find_node_and_parent,
     get_active_chart,
     get_active_company,
@@ -376,6 +378,24 @@ class OrgChartWorkspaceService:
             self._selected_node_id = self._resolve_initial_selection()
             self._persist_workspace()
             return self.active_chart
+
+    def create_chart_from_template_entry(
+        self, template_id: str, name: str | None = None
+    ) -> OrgChartEntry:
+        """Crea un organigrama en la empresa activa desde una plantilla de industria."""
+        with self._lock:
+            self._workspace = create_chart_from_template(self._workspace, template_id, name)
+            self._selected_node_id = self._resolve_initial_selection()
+            self._persist_workspace()
+            return self.active_chart
+
+    def duplicate_company_profile(self, company_id: str) -> CompanyProfile:
+        """Duplica una empresa completa con sus organigramas e IDs nuevos."""
+        with self._lock:
+            self._workspace = duplicate_company(self._workspace, company_id)
+            self._selected_node_id = self._resolve_initial_selection()
+            self._persist_workspace()
+            return self.active_company
 
     def rename_chart_entry(self, chart_id: str, new_name: str) -> OrgChartEntry:
         """Renombra un organigrama dentro de la empresa activa."""

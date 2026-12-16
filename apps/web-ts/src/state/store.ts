@@ -4,12 +4,14 @@ import {
   addChildNode,
   cloneDeep,
   createChart,
+  createChartFromTemplate,
   createCompany,
   createDefaultWorkspace,
   deleteChart,
   deleteCompany,
   deleteNode,
   duplicateChart,
+  duplicateCompany,
   findNodeAndParent,
   getActiveChart,
   getActiveCompany,
@@ -441,6 +443,18 @@ export class WorkspaceStore {
 
   public duplicateChartEntry(chartId: string): void {
     this.workspace = duplicateChart(this.workspace, chartId);
+    this.ensureValidSelection();
+    this.commitAndNotify();
+  }
+
+  public createChartFromTemplateEntry(templateId: string, name?: string): void {
+    this.workspace = createChartFromTemplate(this.workspace, templateId, name);
+    this.ensureValidSelection();
+    this.commitAndNotify();
+  }
+
+  public duplicateCompanyProfile(companyId: string): void {
+    this.workspace = duplicateCompany(this.workspace, companyId);
     this.ensureValidSelection();
     this.commitAndNotify();
   }

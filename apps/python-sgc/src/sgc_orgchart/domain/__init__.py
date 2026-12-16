@@ -1,12 +1,15 @@
 """Capa de dominio pura para el Editor de Organigrama SGC."""
 
+from .clone import clone_tree_with_new_ids
 from .company_ops import (
     create_chart,
+    create_chart_from_template,
     create_company,
     create_default_workspace,
     delete_chart,
     delete_company,
     duplicate_chart,
+    duplicate_company,
     get_active_chart,
     get_active_company,
     migrate_v1_to_workspace,
@@ -46,6 +49,12 @@ from .models import (
     RelationType,
     VersionEntry,
 )
+from .templates import (
+    TEMPLATE_ORDER,
+    OrgChartTemplate,
+    get_template,
+    list_templates,
+)
 from .tree_ops import (
     UNSET,
     NodeLookupResult,
@@ -81,7 +90,9 @@ __all__ = [
     "NodeStyle",
     "OrgChartDocumentV1",
     "OrgChartEntry",
+    "OrgChartTemplate",
     "OrgNode",
+    "TEMPLATE_ORDER",
     "RelationType",
     "RootNodeError",
     "StaffCannotHaveChildrenError",
@@ -92,17 +103,22 @@ __all__ = [
     "ValidationError",
     "VersionEntry",
     "add_child_node",
+    "clone_tree_with_new_ids",
     "diff_trees",
     "create_chart",
+    "create_chart_from_template",
     "create_company",
     "create_default_workspace",
     "delete_chart",
     "delete_company",
     "delete_node",
     "duplicate_chart",
+    "duplicate_company",
     "find_node_and_parent",
     "get_active_chart",
     "get_active_company",
+    "get_template",
+    "list_templates",
     "is_descendant",
     "is_valid_hex_color",
     "migrate_v1_to_workspace",

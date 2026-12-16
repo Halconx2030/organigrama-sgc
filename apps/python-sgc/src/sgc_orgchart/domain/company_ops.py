@@ -6,6 +6,7 @@ import uuid
 from collections.abc import Mapping
 from datetime import UTC, datetime
 
+from .clone import clone_tree_with_new_ids
 from .defaults import (
     DEFAULT_CHART_ID,
     DEFAULT_COMPANY_ID,
@@ -22,6 +23,7 @@ from .models import (
     OrgChartEntry,
     OrgNode,
 )
+from .templates import get_template
 from .validators import normalize_meta, normalize_theme, normalize_tree
 
 
@@ -237,12 +239,66 @@ def create_chart(
 
 
 def duplicate_chart(workspace: MultiCompanyWorkspace, chart_id: str) -> MultiCompanyWorkspace:
-    """Duplica un organigrama existente dentro de la empresa activa."""
+    """Duplica un organigrama con copia profunda de IDs nuevos en la empresa activa."""
     company = get_active_company(workspace)
     source = next((ch for ch in company.charts if ch.chartId == chart_id), None)
     if source is None:
         raise EntityNotFoundError("Organigrama no encontrado.")
-    return create_chart(workspace, f"{source.name} (Copia)", source.orgTree, source.docMeta)
+    return create_chart(
+        workspace,
+        f"Copia de {source.name}",
+        clone_tree_with_new_ids(source.orgTree),
+        source.docMeta.model_copy(deep=True),
+    )
+
+
+def create_chart_from_template(
+    workspace: MultiCompanyWorkspace,
+    template_id: str,
+    name: str | None = None,
+) -> MultiCompanyWorkspace:
+    """Crea un organigrama en la empresa activa a partir de una plantilla de industria."""
+    template = get_template(template_id)
+    if template is None:
+        raise EntityNotFoundError(f"Plantilla no encontrada: {template_id}")
+    safe_name = (name or "").strip() or template.name
+    return create_chart(
+        workspace,
+        safe_name,
+        clone_tree_with_new_ids(template.orgTree),
+        template.docMeta.model_copy(deep=True),
+    )
+
+
+def duplicate_company(workspace: MultiCompanyWorkspace, company_id: str) -> MultiCompanyWorkspace:
+    """Duplica una empresa con sus organigramas y árboles con IDs completamente nuevos."""
+    source = next((c for c in workspace.companies if c.companyId == company_id), None)
+    if source is None:
+        raise EntityNotFoundError("Empresa no encontrada.")
+    new_charts = tuple(
+        OrgChartEntry(
+            chartId=_new_id("chart"),
+            name=chart.name,
+            updatedAt=_now_iso(),
+            orgTree=clone_tree_with_new_ids(chart.orgTree),
+            docMeta=chart.docMeta.model_copy(deep=True),
+        )
+        for chart in source.charts
+    )
+    new_company = source.model_copy(
+        update={
+            "companyId": _new_id("company"),
+            "name": f"Copia de {source.name}",
+            "charts": new_charts,
+        }
+    )
+    return workspace.model_copy(
+        update={
+            "activeCompanyId": new_company.companyId,
+            "activeChartId": new_charts[0].chartId,
+            "companies": (*workspace.companies, new_company),
+        }
+    )
 
 
 def rename_chart(

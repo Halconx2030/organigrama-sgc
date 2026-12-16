@@ -25,6 +25,7 @@
       <label for="selectChart" class="text-[11px] text-slate-400 font-semibold ml-1">Mapa:</label>
       <select id="selectChart" class="bg-slate-900 text-white text-xs rounded px-2 py-1 border border-slate-600 max-w-[160px]"></select>
       <button id="btnNewChart" type="button" class="px-2 py-1 bg-sky-700 hover:bg-sky-600 rounded text-[11px] font-bold" title="Nuevo organigrama en esta empresa" aria-label="Nuevo organigrama">+</button>
+      <button id="btnDuplicateChart" type="button" class="px-2 py-1 bg-slate-700 hover:bg-slate-600 rounded text-[11px] font-semibold" title="Duplicar organigrama actual" aria-label="Duplicar organigrama">Duplicar</button>
       <button id="btnRenameChart" type="button" class="px-2 py-1 bg-slate-700 hover:bg-slate-600 rounded text-[11px] font-semibold" title="Renombrar organigrama actual">Renombrar</button>
       <button id="btnDeleteChart" type="button" class="px-2 py-1 bg-rose-800 hover:bg-rose-700 disabled:opacity-40 disabled:pointer-events-none rounded text-[11px] font-semibold" title="Eliminar organigrama actual">Borrar</button>
     </div>
@@ -393,6 +394,30 @@
       <div class="px-5 py-3 bg-slate-100 border-t flex justify-end gap-2">
         <button id="btnCancelRevisions" type="button" class="px-4 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-200">Cerrar</button>
         <button id="btnRestoreRevision" type="button" disabled class="px-4 py-1.5 rounded-lg bg-amber-600 text-white font-semibold text-xs hover:bg-amber-500 disabled:opacity-40 disabled:pointer-events-none">Restaurar esta versión</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL NUEVO ORGANIGRAMA -->
+  <div id="modal-new-chart" class="no-print fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50" role="dialog" aria-modal="true" aria-labelledby="newChartTitle">
+    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-800 text-white flex justify-between items-center">
+        <h2 id="newChartTitle" class="font-bold text-sm">Nuevo organigrama</h2>
+        <button id="btnCloseNewChartX" type="button" class="text-slate-400 hover:text-white text-lg font-bold" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="p-5 text-xs text-slate-700 space-y-3">
+        <div>
+          <label for="selectNewChartTemplate" class="block font-semibold text-slate-600 mb-1">Plantilla</label>
+          <select id="selectNewChartTemplate" class="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white"></select>
+        </div>
+        <div>
+          <label for="newChartName" class="block font-semibold text-slate-600 mb-1">Nombre del organigrama</label>
+          <input id="newChartName" type="text" class="w-full border border-slate-300 rounded px-2.5 py-1.5" placeholder="Opcional" />
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-slate-100 border-t flex justify-end gap-2">
+        <button id="btnCancelNewChart" type="button" class="px-4 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-200">Cancelar</button>
+        <button id="btnCreateNewChart" type="button" class="px-4 py-1.5 rounded-lg bg-sky-600 text-white font-semibold text-xs hover:bg-sky-500">Crear organigrama</button>
       </div>
     </div>
   </div>

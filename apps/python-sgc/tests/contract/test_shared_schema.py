@@ -16,10 +16,16 @@ import pytest
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
-from sgc_orgchart.domain import create_default_workspace, migrate_v1_to_workspace
+from sgc_orgchart.domain import (
+    TEMPLATE_ORDER,
+    create_default_workspace,
+    list_templates,
+    migrate_v1_to_workspace,
+)
 from sgc_orgchart.infrastructure.json_io import parse_imported_json
 
 SHARED_DIR = Path(__file__).resolve().parents[4] / "shared" / "schemas"
+TEMPLATES_DIR = SHARED_DIR.parent / "templates"
 SCHEMA = json.loads((SHARED_DIR / "sgc-workspace.schema.json").read_text(encoding="utf-8"))
 GOLDEN = json.loads((SHARED_DIR / "golden-trees.json").read_text(encoding="utf-8"))
 
@@ -82,3 +88,22 @@ def test_loose_golden_tree_imports_to_a_normalized_tree() -> None:
     assert isinstance(payload, tuple)
     tree, _meta = payload
     _definition_validator("OrgNode").validate(tree.model_dump(mode="json", exclude_none=True))
+
+
+def test_industry_templates_conform_to_shared_schema() -> None:
+    template_files = sorted(p.name for p in TEMPLATES_DIR.glob("*.json"))
+    assert template_files == [f"{template_id}.json" for template_id in sorted(TEMPLATE_ORDER)]
+    org_validator = _definition_validator("OrgNode")
+    meta_validator = _definition_validator("DocumentMeta")
+    for path in TEMPLATES_DIR.glob("*.json"):
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        assert raw["templateId"] == path.stem
+        assert raw["name"]
+        assert raw["description"]
+        org_validator.validate(raw["orgTree"])
+        meta_validator.validate(raw["docMeta"])
+    loaded = list_templates()
+    assert tuple(template.templateId for template in loaded) == TEMPLATE_ORDER
+    for template in loaded:
+        org_validator.validate(template.orgTree.model_dump(mode="json", exclude_none=True))
+        meta_validator.validate(template.docMeta.model_dump(mode="json", exclude_none=True))

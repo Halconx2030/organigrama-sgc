@@ -96,6 +96,10 @@ describe('ui/integration-flows', () => {
     expect(deleteBtn.disabled).toBe(true);
 
     document.getElementById('btnNewChart')?.click();
+    expect(
+      document.getElementById('modal-new-chart')?.classList.contains('hidden'),
+    ).toBe(false);
+    document.getElementById('btnCreateNewChart')?.click();
     expect(store.getSnapshot().activeCompany.charts).toHaveLength(2);
     expect(deleteBtn.disabled).toBe(false);
 

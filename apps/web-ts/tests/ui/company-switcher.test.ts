@@ -51,12 +51,91 @@ describe('ui/company-switcher', () => {
     expect(deleteBtn.disabled).toBe(false);
   });
 
-  it('crea un organigrama nuevo desde la barra superior', () => {
+  it('abre el modal de nuevo organigrama, crea desde plantilla y cierra con botones/fondo', () => {
     const { store } = setup();
+    const modal = document.getElementById('modal-new-chart') as HTMLElement;
+    const select = document.getElementById('selectNewChartTemplate') as HTMLSelectElement;
+    const nameInput = document.getElementById('newChartName') as HTMLInputElement;
+
     document.getElementById('btnNewChart')?.click();
+    expect(modal.classList.contains('hidden')).toBe(false);
+    expect(Array.from(select.options).map((opt) => opt.value)).toEqual([
+      '',
+      'manufactura',
+      'salud',
+      'retail',
+      'servicios',
+    ]);
+
+    select.value = 'manufactura';
+    nameInput.value = 'Planta Manufactura';
+    nameInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(store.getSnapshot().activeCompany.charts).toHaveLength(2);
-    expect(store.getSnapshot().activeChart.name).toBe('Organigrama SGC 2');
-    expect(document.getElementById('toastMsg')?.textContent).toBe('Nuevo organigrama creado');
+    expect(store.getSnapshot().activeChart.name).toBe('Planta Manufactura');
+    expect(store.getSnapshot().activeChart.orgTree.title).toBe('GERENTE GENERAL');
+    expect(store.getSnapshot().activeChart.orgTree.holder).toBe('María José Muñoz');
+    expect(store.getSnapshot().activeChart.orgTree.id).not.toBe('man-root');
+    expect(modal.classList.contains('hidden')).toBe(true);
+    expect(document.getElementById('toastMsg')?.textContent).toBe('Organigrama creado');
+
+    document.getElementById('btnNewChart')?.click();
+    select.value = '';
+    nameInput.value = '  ';
+    document.getElementById('btnCreateNewChart')?.click();
+    expect(store.getSnapshot().activeChart.name).toBe('Organigrama 3');
+
+    document.getElementById('btnNewChart')?.click();
+    document.getElementById('btnCloseNewChartX')?.click();
+    expect(modal.classList.contains('hidden')).toBe(true);
+
+    document.getElementById('btnNewChart')?.click();
+    document.getElementById('btnCancelNewChart')?.click();
+    expect(modal.classList.contains('hidden')).toBe(true);
+
+    document.getElementById('btnNewChart')?.click();
+    modal.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(modal.classList.contains('hidden')).toBe(true);
+
+    document.getElementById('btnNewChart')?.click();
+    modal.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }),
+    );
+    expect(modal.getAttribute('role')).toBe('dialog');
+
+    document.getElementById('modal-new-chart')?.remove();
+    expect(() => {
+      document.getElementById('btnNewChart')?.click();
+    }).not.toThrow();
+  });
+
+  it('duplica el organigrama activo y una empresa completa con IDs nuevos', () => {
+    const { store } = setup();
+    const originalTreeId = store.getSnapshot().activeChart.orgTree.id;
+    document.getElementById('btnDuplicateChart')?.click();
+    expect(store.getSnapshot().activeCompany.charts).toHaveLength(2);
+    expect(store.getSnapshot().activeChart.name).toBe('Copia de Organigrama General SGC');
+    expect(store.getSnapshot().activeChart.orgTree.id).not.toBe(originalTreeId);
+    expect(document.getElementById('toastMsg')?.textContent).toBe('Organigrama duplicado');
+
+    document.getElementById('btnManageCompanies')?.click();
+    const container = document.getElementById('companyListContainer') as HTMLElement;
+    const card = container.children[0] as HTMLElement;
+    findButtonByText(card, 'Duplicar')!.click();
+    expect(store.getSnapshot().workspace.companies).toHaveLength(2);
+    expect(store.getSnapshot().activeCompany.name).toBe('Copia de Mi Empresa');
+    expect(store.getSnapshot().activeChart.orgTree.id).not.toBe(
+      store.getSnapshot().workspace.companies[0]!.charts[0]!.orgTree.id,
+    );
+    expect(document.getElementById('toastMsg')?.textContent).toBe('Empresa duplicada');
+  });
+
+  it('tolera el modal de nuevo organigrama y botones de duplicar ausentes', () => {
+    const { switcher } = setup();
+    for (const id of ['btnDuplicateChart', 'modal-new-chart', 'btnNewChart']) {
+      document.getElementById(id)?.remove();
+    }
+    expect(() => switcher.openNewChartModal()).not.toThrow();
+    expect(() => switcher.closeNewChartModal()).not.toThrow();
   });
 
   it('renombra con Enter, valida nombres vacíos y tolera la ausencia del input', () => {

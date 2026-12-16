@@ -1,0 +1,113 @@
+{
+  "templateId": "servicios",
+  "name": "Servicios",
+  "description": "Organigrama base para empresas de servicios profesionales.",
+  "orgTree": {
+    "id": "ser-root",
+    "title": "GERENTE GENERAL",
+    "style": "primary",
+    "type": "line",
+    "children": [
+      {
+        "id": "ser-operaciones",
+        "title": "DIRECTOR DE OPERACIONES",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "ser-proyectos",
+            "title": "JEFE DE PROYECTOS",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "holder": "Antonia Bravo",
+            "positions": 2,
+            "vacancies": 1
+          },
+          {
+            "id": "ser-servicio",
+            "title": "JEFE DE SERVICIO AL CLIENTE",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "positions": 1
+          }
+        ],
+        "holder": "Rodrigo Salazar",
+        "positions": 1
+      },
+      {
+        "id": "ser-comercial",
+        "title": "JEFE COMERCIAL",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "ser-ejecutivo",
+            "title": "EJECUTIVO COMERCIAL",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "positions": 3,
+            "vacancies": 1
+          }
+        ]
+      },
+      {
+        "id": "ser-admin",
+        "title": "JEFE DE ADMINISTRACIÓN Y FINANZAS",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "ser-contador",
+            "title": "CONTADOR",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "positions": 1
+          }
+        ]
+      },
+      {
+        "id": "ser-personas",
+        "title": "JEFE DE PERSONAS",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "ser-analista-rrhh",
+            "title": "ANALISTA DE PERSONAS",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "positions": 1
+          }
+        ]
+      }
+    ],
+    "holder": "Carolina Reyes",
+    "positions": 1,
+    "vacancies": 0
+  },
+  "docMeta": {
+    "logo": "Servicios SGC",
+    "logoImage": "",
+    "version": "01",
+    "date": "01-03-2026",
+    "preparedBy": "Ana Navarrete",
+    "preparedRole": "Gestión de Personas",
+    "reviewedBy": "Catalina Esquivel",
+    "reviewedRole": "Gte RRHH",
+    "approvedBy": "Ariel Maturana",
+    "approvedRole": "Gerente General",
+    "versions": [
+      {
+        "ver": "01",
+        "desc": "Creación de plantilla de Servicios",
+        "resp": "Gestión de Personas",
+        "date": "01-03-2026"
+      }
+    ]
+  }
+}

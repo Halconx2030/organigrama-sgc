@@ -17,6 +17,7 @@ from .dialogs import (
     _open_company_dialog,
     _open_confirm_dialog,
     _open_meta_dialog,
+    _open_new_chart_dialog,
     _open_rename_chart_dialog,
 )
 
@@ -316,6 +317,17 @@ def _request_delete_chart(
     )
 
 
+def _duplicate_active_chart(
+    service: OrgChartWorkspaceService,
+    on_refresh: Callable[[], None],
+) -> None:
+    """Duplica el organigrama activo con IDs nuevos y notifica el resultado."""
+    if _run_refresh(
+        lambda: service.duplicate_chart_entry(service.active_chart.chartId), on_refresh
+    ):
+        ui.notify("Organigrama duplicado")
+
+
 def _render_context_selectors(
     service: OrgChartWorkspaceService,
     on_refresh: Callable[[], None],
@@ -357,13 +369,13 @@ def _render_context_selectors(
         ui.button(
             "+",
             color="light-blue-7",
-            on_click=lambda: _run_refresh(
-                lambda: service.create_chart_entry(
-                    f"Organigrama {len(service.active_company.charts) + 1}"
-                ),
-                on_refresh,
-            ),
+            on_click=lambda: _open_new_chart_dialog(service, on_refresh),
         ).props("dense aria-label='Nuevo organigrama'")
+        ui.button(
+            "Duplicar",
+            color="blue-grey-7",
+            on_click=lambda: _duplicate_active_chart(service, on_refresh),
+        ).props("dense aria-label='Duplicar organigrama'")
         ui.button(
             "Renombrar",
             color="blue-grey-7",

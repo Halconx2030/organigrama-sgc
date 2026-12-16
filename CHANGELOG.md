@@ -32,6 +32,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Modal "Comparar versiones" en ambos stacks: selector de versión base, resumen visual coloreado (añadidos en verde, eliminados en rojo, movidos/modificados en ámbar) y acción "Restaurar esta versión" con confirmación.
 - Pruebas P-05: Web 210 tests (33 archivos, ~99 % líneas/ramas) y Python 131 tests (96.89 % statements), incluyendo paridad del diff con fixture compartido, persistencia/round-trip de revisiones, GET sin mutación de estado activo, restauración con Undo y modal accesible.
 
+- Plantillas de industria compartidas en `shared/templates/` (Manufactura, Salud, Retail, Servicios) con árbol y metadatos SGC validados contra el esquema v2.
+- Clonado profundo con IDs nuevos (`cloneTreeWithNewIds` en Web y `clone_tree_with_new_ids` en Python), usado al duplicar organigramas (`Copia de ...`) y empresas completas, manteniendo independencia total entre original y copia.
+- Creación de organigramas desde plantilla en el modal "Nuevo organigrama" (selector de plantilla y nombre opcional) y botones "Duplicar" para organigrama y empresa con feedback en ambos stacks.
+- Pruebas P-06: Web 219 tests (36 archivos, ~99 % líneas/ramas) y Python 140 tests (96.96 % statements), cubriendo plantillas contra el esquema compartido, clonado de IDs, duplicados, diálogos y feedback UI; E2E portable actualizado a los nuevos modales.
+
 ### Cambiado
 - CI: `pytest -W error::ResourceWarning`, cubre 95 % en Python, verificación de congelación OpenAPI, job opcional de empaquetado Windows y E2E en `workflow_dispatch`.
 - Umbrales Web elevados a 90/88/90/90 (líneas/ramas/funciones/sentencias); eliminado ruido `Not implemented: navigation` en tests de exportadores.

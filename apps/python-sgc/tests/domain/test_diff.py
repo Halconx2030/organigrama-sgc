@@ -47,7 +47,12 @@ def test_diff_matches_shared_fixture() -> None:
 def test_identical_trees_produce_empty_diff() -> None:
     tree = _node("r", "BASE", children=(_node("a", "ÃREA"),))
     result = diff_trees(tree, tree)
-    assert result.model_dump(mode="json") == {"added": [], "removed": [], "moved": [], "updated": []}
+    assert result.model_dump(mode="json") == {
+        "added": [],
+        "removed": [],
+        "moved": [],
+        "updated": [],
+    }
 
 
 def test_root_replacement_reports_parent_none_on_added_and_removed() -> None:

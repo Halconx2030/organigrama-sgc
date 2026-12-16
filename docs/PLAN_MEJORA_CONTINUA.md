@@ -13,8 +13,8 @@
 
 | Indicador | Web-TS | Python |
 |---|---|---|
-| Tests | 210 (33 archivos) | 131 |
-| Cobertura líneas/statements | ~99 % | 96.89 % |
+| Tests | 219 (36 archivos) | 140 |
+| Cobertura líneas/statements | ~99 % | 96.96 % |
 | Cobertura ramas | ~97 % | — (no aplica al gate) |
 | Cobertura funciones | ~99 % | — |
 | Umbral exigido | 90/88/90/90 (líneas/ramas/funciones/sentencias) | 95 % statements |
@@ -57,7 +57,7 @@
 | P-03 | Titulares, dotación y vacantes por cargo (capa de dominio + UI + exportaciones) | Alta | L | 3 | Hecho |
 | P-04 | Colapsar/expandir ramas con badge de descendientes ocultos | Media | M | 3 | Hecho: estado de vista no persistido (`collapsedNodeIds` / `frozenset`), layout/SVG con badge `+N` y descendientes ocultos, menú Ver (Colapsar rama / Expandir todo / Colapsar todo), doble clic y tecla C, exports siempre completos |
 | P-05 | Comparador visual de versiones (diff estructural) | Media | L | 3 | Hecho: `diffTrees`/`diff_trees` con fixture compartido `diff-fixtures.json`, snapshots persistidos en `chart_revisions` (migración 0002) y endpoints GET de solo lectura `/revisions` y `/revisions/{revision_id}` (OpenAPI regenerado `ecd97952…`), IndexedDB versión 3 con almacén `revisions` y poda de 30 por organigrama, modal "Comparar versiones" con resumen coloreado y "Restaurar esta versión" con confirmación, 210 tests Web / 131 Python |
-| P-06 | Plantillas de industria y duplicar organigrama/empresa | Media | M | 3 | Pendiente |
+| P-06 | Plantillas de industria y duplicar organigrama/empresa | Media | M | 3 | Hecho: 4 plantillas compartidas en `shared/templates/` (Manufactura, Salud, Retail, Servicios), clonado profundo con IDs nuevos (`cloneTreeWithNewIds` / `clone_tree_with_new_ids`), crear organigrama desde plantilla en modal Nuevo organigrama, duplicar organigrama (`Copia de ...`) y empresa completa con IDs nuevos, botones Duplicar y feedback en ambos stacks; pruebas Web 219 (36 archivos) y Python 140 (96.96 % statements) |
 | E-01 | Benchmarks de rendimiento (300–500 nodos) y optimizaciones | Baja | S | 4 | Pendiente |
 | E-02 | Endurecimiento de la API local (validación de `Origin`, token local opcional, CORS explícito) | Baja | S | 4 | Pendiente |
 | E-03 | Respaldo automático rotativo antes de operaciones destructivas | Baja | S | 4 | Pendiente |

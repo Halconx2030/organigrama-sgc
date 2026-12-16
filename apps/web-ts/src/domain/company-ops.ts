@@ -13,6 +13,8 @@ import type {
   OrgChartEntry,
   OrgNode,
 } from './types.ts';
+import { cloneTreeWithNewIds } from './clone.ts';
+import { getTemplate } from './templates.ts';
 import { cloneDeep, normalizeMeta, normalizeTheme, normalizeTree } from './validators.ts';
 
 function nowIso(): string {
@@ -273,7 +275,62 @@ export function duplicateChart(
   const company = getActiveCompany(workspace);
   const source = company.charts.find((ch) => ch.chartId === chartId);
   if (!source) return workspace;
-  return createChart(workspace, `${source.name} (Copia)`, source.orgTree, source.docMeta);
+  return createChart(
+    workspace,
+    `Copia de ${source.name}`,
+    cloneTreeWithNewIds(source.orgTree),
+    cloneDeep(source.docMeta),
+  );
+}
+
+/**
+ * Crea un organigrama en la empresa activa a partir de una plantilla de industria.
+ */
+export function createChartFromTemplate(
+  workspace: MultiCompanyWorkspace,
+  templateId: string,
+  name?: string,
+): MultiCompanyWorkspace {
+  const template = getTemplate(templateId);
+  if (!template) return workspace;
+  const safeName = (name ?? '').trim() || template.name;
+  return createChart(
+    workspace,
+    safeName,
+    cloneTreeWithNewIds(template.orgTree),
+    cloneDeep(template.docMeta),
+  );
+}
+
+/**
+ * Duplica una empresa con sus organigramas y árboles con IDs completamente nuevos.
+ */
+export function duplicateCompany(
+  workspace: MultiCompanyWorkspace,
+  companyId: string,
+): MultiCompanyWorkspace {
+  const source = workspace.companies.find((company) => company.companyId === companyId);
+  if (!source) return workspace;
+  const charts: OrgChartEntry[] = source.charts.map((chart) => ({
+    ...chart,
+    chartId: generateId('chart'),
+    updatedAt: nowIso(),
+    orgTree: cloneTreeWithNewIds(chart.orgTree),
+    docMeta: cloneDeep(chart.docMeta),
+  }));
+  const newCompany: CompanyProfile = {
+    ...source,
+    companyId: generateId('company'),
+    name: `Copia de ${source.name}`,
+    theme: cloneDeep(source.theme),
+    charts,
+  };
+  return {
+    ...workspace,
+    activeCompanyId: newCompany.companyId,
+    activeChartId: charts[0]!.chartId,
+    companies: [...workspace.companies, newCompany],
+  };
 }
 
 /**

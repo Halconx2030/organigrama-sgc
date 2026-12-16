@@ -1,0 +1,121 @@
+{
+  "templateId": "retail",
+  "name": "Retail",
+  "description": "Organigrama base para tiendas y operaciones de retail.",
+  "orgTree": {
+    "id": "ret-root",
+    "title": "GERENTE COMERCIAL",
+    "style": "primary",
+    "type": "line",
+    "children": [
+      {
+        "id": "ret-tienda",
+        "title": "JEFE DE TIENDA",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "ret-ventas",
+            "title": "SUPERVISOR DE VENTAS",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "positions": 3,
+            "vacancies": 1
+          },
+          {
+            "id": "ret-caja",
+            "title": "SUPERVISOR DE CAJA",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "positions": 2,
+            "vacancies": 0
+          },
+          {
+            "id": "ret-reposicion",
+            "title": "REPONEDOR",
+            "style": "soft",
+            "type": "staff",
+            "children": [],
+            "positions": 4,
+            "vacancies": 2
+          }
+        ],
+        "holder": "Javiera Campos",
+        "positions": 1
+      },
+      {
+        "id": "ret-inventario",
+        "title": "JEFE DE INVENTARIO",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "ret-analista-inv",
+            "title": "ANALISTA DE INVENTARIO",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "positions": 1
+          }
+        ]
+      },
+      {
+        "id": "ret-clientes",
+        "title": "JEFE DE ATENCIÓN AL CLIENTE",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "ret-ejecutivo",
+            "title": "EJECUTIVO DE ATENCIÓN",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "positions": 2
+          }
+        ]
+      },
+      {
+        "id": "ret-marketing",
+        "title": "JEFE DE MARKETING",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "ret-disenador",
+            "title": "DISEÑADOR GRÁFICO",
+            "style": "soft",
+            "type": "line",
+            "children": [],
+            "positions": 1
+          }
+        ]
+      }
+    ],
+    "holder": "Francisca Núñez",
+    "positions": 1,
+    "vacancies": 0
+  },
+  "docMeta": {
+    "logo": "Retail SGC",
+    "logoImage": "",
+    "version": "01",
+    "date": "01-03-2026",
+    "preparedBy": "Ana Navarrete",
+    "preparedRole": "Gestión de Personas",
+    "reviewedBy": "Catalina Esquivel",
+    "reviewedRole": "Gte RRHH",
+    "approvedBy": "Ariel Maturana",
+    "approvedRole": "Gerente General",
+    "versions": [
+      {
+        "ver": "01",
+        "desc": "Creación de plantilla de Retail",
+        "resp": "Gestión de Personas",
+        "date": "01-03-2026"
+      }
+    ]
+  }
+}

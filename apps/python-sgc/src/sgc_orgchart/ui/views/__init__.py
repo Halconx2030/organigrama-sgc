@@ -8,6 +8,7 @@ from .dialogs import (
     _open_company_dialog,
     _open_confirm_dialog,
     _open_meta_dialog,
+    _open_new_chart_dialog,
     _open_rename_chart_dialog,
 )
 from .header import (
@@ -45,6 +46,7 @@ __all__ = [
     "_open_company_dialog",
     "_open_confirm_dialog",
     "_open_meta_dialog",
+    "_open_new_chart_dialog",
     "_open_rename_chart_dialog",
     "_open_revisions_dialog",
     "_render_context_selectors",

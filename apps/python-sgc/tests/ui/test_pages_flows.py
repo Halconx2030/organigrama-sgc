@@ -79,6 +79,8 @@ async def test_chart_rename_create_and_delete(
     assert chart.name == "Organigrama Planta Sur"
 
     click(user, "+", occurrence=0)
+    await user.should_see("Nuevo organigrama")
+    click_newest(user, "Crear organigrama")
     await settle()
     assert len(ui_context.repository.load_workspace().companies[0].charts) == 2
 
@@ -94,6 +96,8 @@ async def test_context_selectors_switch_company_and_chart(
 ) -> None:
     await user.open("/")
     click(user, "+", occurrence=0)
+    await user.should_see("Nuevo organigrama")
+    click_newest(user, "Crear organigrama")
     await settle()
     workspace = ui_context.repository.load_workspace()
     first, second = workspace.companies[0].charts

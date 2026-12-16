@@ -1,0 +1,432 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import goldenTrees from '../../../../shared/schemas/golden-trees.json' with { type: 'json' };
+import { createDefaultWorkspace } from '../../src/domain/index.ts';
+
+interface MemoryStorageOptions {
+  failSetPrefix?: string;
+  failSetAll?: boolean;
+  failGetPrefix?: string;
+}
+
+function createMemoryLocalStorage(options: MemoryStorageOptions = {}): Storage {
+  const map = new Map<string, string>();
+  return {
+    get length() {
+      return map.size;
+    },
+    clear: () => map.clear(),
+    getItem: (key: string) => {
+      if (options.failGetPrefix && key.startsWith(options.failGetPrefix)) {
+        throw new Error('getItem bloqueado');
+      }
+      return map.get(key) ?? null;
+    },
+    key: (index: number) => Array.from(map.keys())[index] ?? null,
+    removeItem: (key: string) => {
+      map.delete(key);
+    },
+    setItem: (key: string, value: string) => {
+      if (
+        options.failSetAll ||
+        (options.failSetPrefix !== undefined && key.startsWith(options.failSetPrefix))
+      ) {
+        throw new Error('QuotaExceededError');
+      }
+      map.set(key, String(value));
+    },
+  };
+}
+
+interface MockDbBehavior {
+  get?: () => unknown;
+  put?: () => unknown;
+  storeExists?: boolean;
+}
+
+async function loadWithMockDb(behavior: MockDbBehavior = {}) {
+  vi.resetModules();
+  const createObjectStore = vi.fn();
+  const contains = vi.fn(() => behavior.storeExists ?? false);
+  const upgradeDb = { objectStoreNames: { contains }, createObjectStore };
+  const get = vi.fn(() => Promise.resolve(behavior.get ? behavior.get() : undefined));
+  const put = vi.fn(() => Promise.resolve(behavior.put ? behavior.put() : undefined));
+  const openDB = vi.fn(
+    (_name: string, _version: number, config?: { upgrade?: (db: unknown) => void }) => {
+      config?.upgrade?.(upgradeDb);
+      return Promise.resolve({ get, put });
+    },
+  );
+  vi.doMock('idb', () => ({ openDB }));
+  const mod = await import('../../src/persistence/indexeddb-storage.ts');
+  return { mod, openDB, get, put, createObjectStore, contains };
+}
+
+describe('persistence/indexeddb-storage', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', createMemoryLocalStorage());
+  });
+
+  afterEach(() => {
+    vi.doUnmock('idb');
+    vi.resetModules();
+    vi.unstubAllGlobals();
+  });
+
+  it('crea el object store durante upgrade solo si no existe', async () => {
+    const first = await loadWithMockDb({ storeExists: false });
+    await new first.mod.IndexedDbWorkspaceStorage().saveWorkspace(createDefaultWorkspace());
+    expect(first.openDB).toHaveBeenCalledWith('sgc_orgchart_db', 1, expect.any(Object));
+    expect(first.contains).toHaveBeenCalledWith('workspaces');
+    expect(first.createObjectStore).toHaveBeenCalledWith('workspaces');
+
+    const second = await loadWithMockDb({ storeExists: true });
+    await new second.mod.IndexedDbWorkspaceStorage().saveWorkspace(createDefaultWorkspace());
+    expect(second.createObjectStore).not.toHaveBeenCalled();
+  });
+
+  it('carga un workspace válido almacenado en IndexedDB sin migrar', async () => {
+    const stored = createDefaultWorkspace();
+    const { mod, get, put } = await loadWithMockDb({ get: () => stored });
+    const loaded = await new mod.IndexedDbWorkspaceStorage().loadWorkspace();
+    expect(get).toHaveBeenCalledWith('workspaces', 'active_workspace');
+    expect(loaded.warning).toBeNull();
+    expect(loaded.workspace?.companies[0]?.name).toBe('Mi Empresa');
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('migra respaldo v1 cuando IndexedDB no tiene datos y persiste el resultado', async () => {
+    localStorage.setItem('sgc_orgchart_v1', JSON.stringify(goldenTrees.legacyV1Doc));
+    const { mod, put } = await loadWithMockDb({ get: () => undefined });
+    const loaded = await new mod.IndexedDbWorkspaceStorage().loadWorkspace();
+    expect(loaded.warning).toBeNull();
+    expect(loaded.workspace?.companies[0]?.name).toBe('Empresa Legada S.A.');
+    expect(put).toHaveBeenCalledOnce();
+  });
+
+  it('devuelve workspace nulo sin advertencia cuando no hay datos ni respaldo', async () => {
+    const { mod } = await loadWithMockDb({ get: () => null });
+    const loaded = await new mod.IndexedDbWorkspaceStorage().loadWorkspace();
+    expect(loaded).toEqual({ workspace: null, warning: null });
+  });
+
+  it('advierte cuando el respaldo v1 es JSON inválido o no contiene un árbol válido', async () => {
+    localStorage.setItem('sgc_orgchart_v1', '{roto');
+    const invalidJson = await loadWithMockDb({ get: () => undefined });
+    const first = await new invalidJson.mod.IndexedDbWorkspaceStorage().loadWorkspace();
+    expect(first.workspace).toBeNull();
+    expect(first.warning).toContain('Respaldo local dañado');
+
+    localStorage.setItem('sgc_orgchart_v1', JSON.stringify({ foo: 'bar' }));
+    const invalidShape = await loadWithMockDb({ get: () => undefined });
+    const second = await new invalidShape.mod.IndexedDbWorkspaceStorage().loadWorkspace();
+    expect(second.workspace).toBeNull();
+    expect(second.warning).toContain('El respaldo local v1 no se pudo interpretar');
+  });
+
+  it('recupera respaldo local cuando el workspace de IndexedDB está dañado y lo advierte', async () => {
+    localStorage.setItem('sgc_orgchart_v1', JSON.stringify(goldenTrees.legacyV1Doc));
+    const { mod } = await loadWithMockDb({
+      get: () => ({ schemaVersion: 2, companies: [] }),
+    });
+    const loaded = await new mod.IndexedDbWorkspaceStorage().loadWorkspace();
+    expect(loaded.workspace?.companies[0]?.name).toBe('Empresa Legada S.A.');
+    expect(loaded.warning).toContain('dañado');
+    expect(loaded.warning).toContain('Se recuperó el respaldo local anterior.');
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+    const corruptKey = keys.find((key) => key?.startsWith('sgc_orgchart_corrupt_'));
+    expect(corruptKey).toBeTruthy();
+    expect(localStorage.getItem(corruptKey!)).toBe(JSON.stringify({ schemaVersion: 2, companies: [] }));
+  });
+
+  it('conserva literalmente un respaldo dañado que era texto plano', async () => {
+    const { mod } = await loadWithMockDb({ get: () => 'payload-dañado' });
+    const loaded = await new mod.IndexedDbWorkspaceStorage().loadWorkspace();
+    expect(loaded.workspace).toBeNull();
+    expect(loaded.warning).toContain('Se cargó la estructura base.');
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+    const corruptKey = keys.find((key) => key?.startsWith('sgc_orgchart_corrupt_'));
+    expect(localStorage.getItem(corruptKey!)).toBe('payload-dañado');
+  });
+
+  it('advierte cuando el respaldo dañado no se puede copiar a localStorage', async () => {
+    vi.stubGlobal(
+      'localStorage',
+      createMemoryLocalStorage({ failSetPrefix: 'sgc_orgchart_corrupt_' }),
+    );
+    const { mod } = await loadWithMockDb({ get: () => ({ schemaVersion: 2, companies: [] }) });
+    const loaded = await new mod.IndexedDbWorkspaceStorage().loadWorkspace();
+    expect(loaded.workspace).toBeNull();
+    expect(loaded.warning).toContain('no se pudo conservar una copia local');
+  });
+
+  it('guarda en IndexedDB y usa fallback localStorage si put falla o no hay espacio', async () => {
+    const workspace = createDefaultWorkspace();
+
+    const ok = await loadWithMockDb();
+    const okStorage = new ok.mod.IndexedDbWorkspaceStorage();
+    expect(await okStorage.saveWorkspace(workspace)).toBeNull();
+    expect(ok.put).toHaveBeenCalledWith('workspaces', workspace, 'active_workspace');
+
+    const putFails = await loadWithMockDb({
+      put: () => {
+        throw new Error('IDB bloqueado');
+      },
+    });
+    const fallbackStorage = new putFails.mod.IndexedDbWorkspaceStorage();
+    expect(await fallbackStorage.saveWorkspace(workspace)).toBeNull();
+    expect(localStorage.getItem('sgc_orgchart_v2_fallback')).toBe(JSON.stringify(workspace));
+
+    vi.stubGlobal('localStorage', createMemoryLocalStorage({ failSetAll: true }));
+    const fullStorage = new putFails.mod.IndexedDbWorkspaceStorage();
+    expect(await fullStorage.saveWorkspace(workspace)).toBe(
+      'No se pudo guardar en el navegador (espacio insuficiente). Usa Guardar JSON.',
+    );
+  });
+
+  it('carga el fallback v2 válido cuando IndexedDB lanza un error', async () => {
+    const workspace = createDefaultWorkspace();
+    const updatedWorkspace = {
+      ...workspace,
+      companies: workspace.companies.map((company, index) =>
+        index === 0 ? { ...company, name: 'Fallback Válido' } : company,
+      ),
+    };
+    localStorage.setItem('sgc_orgchart_v2_fallback', JSON.stringify(updatedWorkspace));
+
+    const { mod } = await loadWithMockDb({
+      get: () => {
+        throw new Error('IndexedDB caído');
+      },
+    });
+    const loaded = await new mod.IndexedDbWorkspaceStorage().loadWorkspace();
+    expect(loaded.warning).toBeNull();
+    expect(loaded.workspace?.companies[0]?.name).toBe('Fallback Válido');
+  });
+
+  it('sanea el fallback v2 dañado y luego intenta migrar el respaldo legado', async () => {
+    localStorage.setItem('sgc_orgchart_v2_fallback', JSON.stringify({ schemaVersion: 2, companies: [] }));
+    localStorage.setItem('sgc_orgchart_v1', JSON.stringify(goldenTrees.legacyV1Doc));
+    const { mod } = await loadWithMockDb({
+      get: () => {
+        throw new Error('IndexedDB caído');
+      },
+    });
+    const loaded = await new mod.IndexedDbWorkspaceStorage().loadWorkspace();
+    expect(loaded.workspace?.companies[0]?.name).toBe('Empresa Legada S.A.');
+    expect(loaded.warning).toContain('dañado');
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+    expect(keys.some((key) => key?.startsWith('sgc_orgchart_corrupt_'))).toBe(true);
+  });
+
+  it('devuelve advertencia del fallback dañado sin respaldo legado', async () => {
+    localStorage.setItem('sgc_orgchart_v2_fallback', JSON.stringify({ schemaVersion: 2, companies: [] }));
+    const { mod } = await loadWithMockDb({
+      get: () => {
+        throw new Error('IndexedDB caído');
+      },
+    });
+    const loaded = await new mod.IndexedDbWorkspaceStorage().loadWorkspace();
+    expect(loaded.workspace).toBeNull();
+    expect(loaded.warning).toContain('dañado');
+  });
+
+  it('advierte cuando el respaldo legado del fallback es inválido o no parseable', async () => {
+    const failGet = () => {
+      throw new Error('IndexedDB caído');
+    };
+
+    localStorage.setItem('sgc_orgchart_v1', JSON.stringify({ foo: 'bar' }));
+    const invalidShape = await loadWithMockDb({ get: failGet });
+    const first = await new invalidShape.mod.IndexedDbWorkspaceStorage().loadWorkspace();
+    expect(first.workspace).toBeNull();
+    expect(first.warning).toContain('El respaldo local no se pudo interpretar');
+
+    localStorage.setItem('sgc_orgchart_v1', '{roto');
+    const invalidJson = await loadWithMockDb({ get: failGet });
+    const second = await new invalidJson.mod.IndexedDbWorkspaceStorage().loadWorkspace();
+    expect(second.workspace).toBeNull();
+    expect(second.warning).toContain('Respaldo local dañado');
+  });
+
+  it('conserva advertencia previa si además falla el parseo del legado', async () => {
+    localStorage.setItem('sgc_orgchart_v2_fallback', JSON.stringify({ schemaVersion: 2, companies: [] }));
+    localStorage.setItem('sgc_orgchart_v1', '{roto');
+    const { mod } = await loadWithMockDb({
+      get: () => {
+        throw new Error('IndexedDB caído');
+      },
+    });
+    const loaded = await new mod.IndexedDbWorkspaceStorage().loadWorkspace();
+    expect(loaded.workspace).toBeNull();
+    expect(loaded.warning).toContain('dañado');
+  });
+
+  it('normaliza y sanea entradas arbitrarias de workspace v2', async () => {
+    const { mod } = await loadWithMockDb();
+    const { normalizeWorkspaceV2 } = mod;
+
+    expect(normalizeWorkspaceV2(null)).toBeNull();
+    expect(normalizeWorkspaceV2([])).toBeNull();
+    expect(normalizeWorkspaceV2({ schemaVersion: 1, companies: [] })).toBeNull();
+    expect(normalizeWorkspaceV2({ schemaVersion: 2, companies: 'no' })).toBeNull();
+
+    const raw = {
+      schemaVersion: 2,
+      activeCompanyId: '   ',
+      activeChartId: 'chart-inexistente',
+      companies: [
+        null,
+        { charts: 'no-es-array' },
+        {
+          companyId: '   ',
+          name: '',
+          taxId: 123,
+          defaultLogoText: '',
+          defaultLogoImage: 'http://no-es-data',
+          theme: { primaryColor: 'invalido' },
+          charts: [
+            'basura',
+            null,
+            { orgTree: { id: 'sin-titulo' } },
+            {
+              orgTree: { id: 'root', title: '  CARGO  ' },
+            },
+            {
+              chartId: '  chart-a  ',
+              name: '  Organigrama A  ',
+              updatedAt: '   ',
+              orgTree: { id: 'root-2', title: 'OTRO' },
+              docMeta: {},
+            },
+            {
+              chartId: 'chart-a',
+              name: 'Duplicado',
+              updatedAt: '2026-01-01',
+              orgTree: { id: 'root-3', title: 'TERCERO' },
+              docMeta: {},
+            },
+            {
+              chartId: 'chart-a',
+              name: 'Tercer duplicado',
+              updatedAt: '2026-01-02',
+              orgTree: { id: 'root-4', title: 'CUARTO' },
+              docMeta: {},
+            },
+          ],
+        },
+        {
+          companyId: 'company-1',
+          name: 'Duplicada',
+          taxId: '76.123.456-7',
+          defaultLogoText: 'Logo',
+          defaultLogoImage: 'data:image/png;base64,AAAA',
+          charts: [
+            {
+              chartId: 'chart-b',
+              name: 'Organigrama B',
+              updatedAt: '2026-02-01',
+              orgTree: { id: 'root-b', title: 'ROOT B' },
+            },
+          ],
+        },
+        {
+          companyId: 'company-1',
+          name: 'Tercera',
+          charts: [
+            {
+              chartId: 'chart-b',
+              name: 'Organigrama C',
+              updatedAt: '2026-02-02',
+              orgTree: { id: 'root-c', title: 'ROOT C' },
+            },
+          ],
+        },
+      ],
+    };
+
+    const normalized = normalizeWorkspaceV2(raw);
+    expect(normalized).not.toBeNull();
+    expect(normalized?.activeCompanyId).toBe('company-3');
+    expect(normalized?.activeChartId).toBe('chart-4');
+    expect(normalized?.companies).toHaveLength(3);
+
+    const first = normalized!.companies[0]!;
+    expect(first.companyId).toBe('company-3');
+    expect(first.name).toBe('Empresa 3');
+    expect(first.taxId).toBe('');
+    expect(first.defaultLogoText).toBe('Empresa 3');
+    expect(first.defaultLogoImage).toBe('');
+    expect(first.theme.primaryColor).toBe('#bce3fa');
+    expect(first.charts).toHaveLength(4);
+
+    const chartIds = first.charts.map((chart) => chart.chartId);
+    expect(chartIds[0]).toBe('chart-4');
+    expect(new Set(chartIds).size).toBe(chartIds.length);
+    expect(chartIds[1]).toBe('chart-a');
+    expect(chartIds[2]).toBe('chart-a-2');
+    expect(chartIds[3]).toBe('chart-a-3');
+
+    const firstChart = first.charts[0]!;
+    expect(firstChart.name).toBe('Organigrama 4');
+    expect(firstChart.orgTree.title).toBe('CARGO');
+    expect(firstChart.updatedAt.length).toBeGreaterThan(0);
+
+    const namedChart = first.charts[1]!;
+    expect(namedChart.name).toBe('Organigrama A');
+    expect(namedChart.orgTree.id).toBe('root-2');
+    expect(first.charts[2]!.name).toBe('Duplicado');
+
+    const second = normalized!.companies[1]!;
+    expect(second.companyId).toBe('company-1');
+    expect(second.taxId).toBe('76.123.456-7');
+    expect(second.defaultLogoImage).toBe('data:image/png;base64,AAAA');
+    expect(second.charts[0]!.docMeta.logo).toBeTruthy();
+
+    const third = normalized!.companies[2]!;
+    expect(third.companyId).toBe('company-1-2');
+    expect(third.charts[0]!.chartId).toBe('chart-b-2');
+  });
+
+  it('mantiene companyId y chartId activos cuando existen en el workspace', async () => {
+    const { mod } = await loadWithMockDb();
+    const tree = { id: 'root', title: 'ROOT' };
+    const workspace = {
+      schemaVersion: 2,
+      activeCompanyId: 'company-b',
+      activeChartId: 'chart-b',
+      companies: [
+        {
+          companyId: 'company-a',
+          name: 'A',
+          taxId: '',
+          defaultLogoText: 'A',
+          defaultLogoImage: '',
+          charts: [
+            { chartId: 'chart-a', name: 'A1', updatedAt: '2026-01-01', orgTree: tree },
+            { chartId: 'chart-a', name: 'A2', updatedAt: '2026-01-01', orgTree: tree },
+          ],
+        },
+        {
+          companyId: 'company-b',
+          name: 'B',
+          taxId: '',
+          defaultLogoText: 'B',
+          defaultLogoImage: '',
+          charts: [{ chartId: 'chart-b', name: 'B1', updatedAt: '2026-01-01', orgTree: tree }],
+        },
+      ],
+    };
+
+    const normalized = mod.normalizeWorkspaceV2(workspace);
+    expect(normalized).not.toBeNull();
+    expect(normalized?.activeCompanyId).toBe('company-b');
+    expect(normalized?.activeChartId).toBe('chart-b');
+    expect(normalized?.companies[0]?.charts[1]?.chartId).toBe('chart-a-2');
+
+    const chartFromOtherCompany = mod.normalizeWorkspaceV2({
+      ...workspace,
+      activeChartId: 'chart-a',
+    });
+    expect(chartFromOtherCompany?.activeChartId).toBe('chart-b');
+  });
+});

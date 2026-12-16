@@ -38,9 +38,10 @@ def main() -> int:
         return 1
 
     app = create_api_app(Settings(database_url="sqlite:///:memory:"))
-    fresh_bytes = json.dumps(
-        app.openapi(), indent=2, ensure_ascii=False
-    ).encode("utf-8")
+    try:
+        fresh_bytes = json.dumps(app.openapi(), indent=2, ensure_ascii=False).encode("utf-8")
+    finally:
+        app.state.workspace_repo.dispose()
     if fresh_bytes != frozen_bytes:
         print(
             "ERROR: openapi.json derivó respecto a la app; regenera con scripts/freeze_openapi.py",

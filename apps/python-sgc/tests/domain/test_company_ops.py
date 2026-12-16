@@ -7,7 +7,9 @@ import pytest
 
 from sgc_orgchart.domain import (
     CompanyTheme,
+    EntityNotFoundError,
     LastEntityError,
+    ValidationError,
     create_chart,
     create_company,
     create_default_workspace,
@@ -51,6 +53,81 @@ def test_multi_company_lifecycle() -> None:
 
     with pytest.raises(LastEntityError):
         delete_company(ws_del, ws_del.activeCompanyId)
+
+
+def test_company_and_chart_edge_cases() -> None:
+    ws0 = create_default_workspace()
+
+    # Fallbacks cuando los IDs activos no existen en el workspace
+    invalid_ws = ws0.model_copy(
+        update={"activeCompanyId": "no-existe", "activeChartId": "tampoco"}
+    )
+    assert get_active_company(invalid_ws).companyId == ws0.activeCompanyId
+    assert get_active_chart(invalid_ws).chartId == ws0.activeChartId
+
+    # Eliminar/actualizar empresa inexistente
+    ws_extra = create_company(ws0, name="Extra")
+    with pytest.raises(EntityNotFoundError):
+        delete_company(ws_extra, "empresa-fantasma")
+    with pytest.raises(EntityNotFoundError):
+        update_company(ws_extra, "empresa-fantasma")
+
+    # Cambiar a empresa inexistente
+    with pytest.raises(EntityNotFoundError):
+        switch_company(ws0, "empresa-fantasma")
+
+    # Cambiar/duplicar/renombrar/eliminar organigrama con errores
+    with pytest.raises(EntityNotFoundError):
+        switch_chart(ws0, "chart-fantasma")
+    with pytest.raises(EntityNotFoundError):
+        duplicate_chart(ws0, "chart-fantasma")
+    with pytest.raises(ValidationError):
+        rename_chart(ws0, ws0.activeChartId, "   ")
+    with pytest.raises(EntityNotFoundError):
+        rename_chart(ws0, "chart-fantasma", "Nombre")
+    with pytest.raises(LastEntityError):
+        delete_chart(ws0, ws0.activeChartId)
+
+    ws_two = create_chart(ws0, "Segundo")
+    with pytest.raises(EntityNotFoundError):
+        delete_chart(ws_two, "chart-fantasma")
+
+    # Eliminar empresa activa reasigna a la primera restante
+    active_extra = create_company(ws0, name="Activa Extra")
+    ws_after = delete_company(active_extra, active_extra.activeCompanyId)
+    assert ws_after.activeCompanyId == ws0.activeCompanyId
+
+
+def test_update_company_all_fields_and_theme() -> None:
+    ws0 = create_default_workspace()
+    updated = update_company(
+        ws0,
+        ws0.activeCompanyId,
+        name="  Nueva Razón  ",
+        tax_id=" 76.000.111-2 ",
+        default_logo_text="  Logo Texto ",
+        default_logo_image="data:image/png;base64,AAAA",
+        theme=CompanyTheme(
+            primaryColor="#112233", highlightColor="#445566", softColor="#778899"
+        ),
+    )
+    company = get_active_company(updated)
+    assert company.name == "Nueva Razón"
+    assert company.taxId == "76.000.111-2"
+    assert company.defaultLogoText == "Logo Texto"
+    assert company.defaultLogoImage == "data:image/png;base64,AAAA"
+    assert company.theme.primaryColor == "#112233"
+
+    # Campos omitidos conservan su valor previo
+    same = update_company(updated, updated.activeCompanyId, name="   ")
+    assert get_active_company(same).name == "Nueva Razón"
+
+
+def test_migrate_v1_invalid_payloads() -> None:
+    assert migrate_v1_to_workspace("no-es-mapping") is None
+    assert migrate_v1_to_workspace([1, 2, 3]) is None
+    assert migrate_v1_to_workspace({"orgTree": {"title": 123}}) is None
+    assert migrate_v1_to_workspace({}) is None
 
 
 def test_multi_chart_within_company() -> None:

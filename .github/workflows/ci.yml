@@ -53,7 +53,7 @@ jobs:
       - run: ruff check src tests
       - run: mypy src
       - run: python scripts/check_openapi_freeze.py
-      - run: pytest --cov=sgc_orgchart --cov-fail-under=85 -W error::ResourceWarning
+      - run: pytest --cov=sgc_orgchart --cov-fail-under=95 -W error::ResourceWarning
 
   package-windows:
     name: Empaquetado Windows (manual / tags v*)
@@ -88,3 +88,11 @@ jobs:
           name: organigrama-sgc-windows
           path: releases/
           if-no-files-found: error
+      - name: Instalar Playwright para E2E
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: apps/python-sgc
+        run: .\.venv\Scripts\pip.exe install -e ".[dev,e2e]"
+      - name: E2E real portable (Web-TS + Python exe)
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: apps/python-sgc
+        run: .\.venv\Scripts\python.exe scripts\run_real_e2e.py

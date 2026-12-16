@@ -183,3 +183,211 @@ def test_upload_limits_and_extension_validation(client: TestClient) -> None:
         headers={"content-length": str(MAX_HTTP_BODY_BYTES + 1)},
     )
     assert res_body.status_code == 413
+
+
+def test_chart_routes_return_404_for_missing_company_or_chart(client: TestClient) -> None:
+    company = client.get("/api/v1/companies").json()[0]
+    cid = company["companyId"]
+    chid = company["charts"][0]["chartId"]
+    missing_company = "company-inexistente"
+    missing_chart = "chart-inexistente"
+
+    assert client.get(f"/api/v1/companies/{missing_company}/charts").status_code == 404
+    assert (
+        client.post(
+            f"/api/v1/companies/{missing_company}/charts", json={"name": "Nuevo"}
+        ).status_code
+        == 404
+    )
+    assert client.get(f"/api/v1/companies/{cid}/charts/{missing_chart}").status_code == 404
+
+    chart_payload = {
+        "orgTree": company["charts"][0]["orgTree"],
+        "docMeta": company["charts"][0]["docMeta"],
+    }
+    assert (
+        client.put(
+            f"/api/v1/companies/{missing_company}/charts/{chid}", json=chart_payload
+        ).status_code
+        == 404
+    )
+    assert (
+        client.put(
+            f"/api/v1/companies/{cid}/charts/{missing_chart}", json=chart_payload
+        ).status_code
+        == 404
+    )
+    assert (
+        client.patch(
+            f"/api/v1/companies/{cid}/charts/{missing_chart}", json={"name": "Nuevo"}
+        ).status_code
+        == 404
+    )
+    assert (
+        client.patch(
+            f"/api/v1/companies/{missing_company}/charts/{chid}", json={"name": "Nuevo"}
+        ).status_code
+        == 404
+    )
+    assert client.delete(f"/api/v1/companies/{cid}/charts/{missing_chart}").status_code == 404
+    assert (
+        client.post(f"/api/v1/companies/{cid}/charts/{missing_chart}/undo").status_code == 404
+    )
+    assert (
+        client.post(f"/api/v1/companies/{cid}/charts/{missing_chart}/redo").status_code == 404
+    )
+    assert (
+        client.post(f"/api/v1/companies/{missing_company}/charts/{chid}/undo").status_code == 404
+    )
+    assert (
+        client.post(f"/api/v1/companies/{missing_company}/charts/{chid}/redo").status_code == 404
+    )
+
+
+def test_chart_routes_validation_errors(client: TestClient) -> None:
+    company = client.get("/api/v1/companies").json()[0]
+    cid = company["companyId"]
+    chid = company["charts"][0]["chartId"]
+
+    # Último organigrama de la empresa: no se puede eliminar
+    assert client.delete(f"/api/v1/companies/{cid}/charts/{chid}").status_code == 400
+    # Renombrar con nombre vacío/solo espacios -> error de dominio 400
+    whitespace_name = "   "
+    assert (
+        client.patch(
+            f"/api/v1/companies/{cid}/charts/{chid}", json={"name": whitespace_name}
+        ).status_code
+        == 400
+    )
+    # Nombre vacío rechazado por validación Pydantic -> 422
+    assert (
+        client.patch(f"/api/v1/companies/{cid}/charts/{chid}", json={"name": ""}).status_code
+        == 422
+    )
+
+
+def test_chart_routes_domain_error_branches_with_fake_service() -> None:
+    from sgc_orgchart.api.deps import get_service
+    from sgc_orgchart.domain import DomainError
+
+    class FailingService:
+        def select_company(self, _company_id: str) -> None:
+            return None
+
+        def select_chart(self, _chart_id: str) -> None:
+            return None
+
+        def replace_active_chart(self, *_args: object) -> object:
+            raise DomainError("Árbol inválido")
+
+        def rename_chart_entry(self, *_args: object) -> object:
+            raise DomainError("Nombre inválido")
+
+    app = create_api_app(Settings(database_url="sqlite:///:memory:"))
+    app.dependency_overrides[get_service] = FailingService
+    with TestClient(app) as local_client:
+        put_res = local_client.put(
+            "/api/v1/companies/c1/charts/ch1",
+            json={
+                "orgTree": {"id": "root", "title": "X", "style": "primary", "type": "line"},
+                "docMeta": {
+                    "logo": "",
+                    "logoImage": "",
+                    "version": "",
+                    "date": "",
+                    "preparedBy": "",
+                    "preparedRole": "",
+                    "reviewedBy": "",
+                    "reviewedRole": "",
+                    "approvedBy": "",
+                    "approvedRole": "",
+                    "versions": [],
+                },
+            },
+        )
+        assert put_res.status_code == 400
+        patch_res = local_client.patch(
+            "/api/v1/companies/c1/charts/ch1", json={"name": "Nuevo"}
+        )
+        assert patch_res.status_code == 400
+
+
+def test_export_and_import_error_paths(client: TestClient) -> None:
+    from io import BytesIO
+
+    from openpyxl import Workbook
+
+    company = client.get("/api/v1/companies").json()[0]
+    cid = company["companyId"]
+    chid = company["charts"][0]["chartId"]
+
+    assert (
+        client.get(f"/api/v1/companies/missing-company/charts/{chid}/export/svg").status_code
+        == 404
+    )
+    assert (
+        client.get(f"/api/v1/companies/{cid}/charts/missing-chart/export/svg").status_code == 404
+    )
+
+    # Importar un organigrama v1 (chart-v1) por el endpoint de workspace
+    chart_v1 = client.get(f"/api/v1/companies/{cid}/charts/{chid}/export/json")
+    assert chart_v1.status_code == 200
+    ws_import = client.post(
+        "/api/v1/workspace/import", json={"payload_json": chart_v1.text}
+    )
+    assert ws_import.status_code == 200
+
+    # Empresa inexistente en importación Excel -> 404
+    res_missing_company = client.post(
+        "/api/v1/companies/empresa-inexistente/charts/import-excel",
+        files={"file": ("org.xlsx", b"contenido", "application/octet-stream")},
+    )
+    assert res_missing_company.status_code == 404
+
+    # Contenido que no es un .xlsx válido -> ValueError -> 400
+    res_invalid = client.post(
+        f"/api/v1/companies/{cid}/charts/import-excel",
+        files={"file": ("roto.xlsx", b"no-es-un-zip", "application/octet-stream")},
+    )
+    assert res_invalid.status_code == 400
+
+    # Libro Excel válido pero sin hoja 'Cargos' -> imported None -> 400
+    wb = Workbook()
+    wb.active.title = "OtraHoja"
+    buf = BytesIO()
+    wb.save(buf)
+    res_no_sheet = client.post(
+        f"/api/v1/companies/{cid}/charts/import-excel",
+        files={
+            "file": (
+                "sin-cargos.xlsx",
+                buf.getvalue(),
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            )
+        },
+    )
+    assert res_no_sheet.status_code == 400
+
+
+def test_health_ready_returns_503_when_repository_fails() -> None:
+    from sgc_orgchart.api.deps import get_repository
+
+    class BrokenRepository:
+        def check_health(self) -> None:
+            raise RuntimeError("SQLite caído")
+
+    app = create_api_app(Settings(database_url="sqlite:///:memory:"))
+    app.dependency_overrides[get_repository] = BrokenRepository
+    with TestClient(app) as local_client:
+        res = local_client.get("/health/ready")
+        assert res.status_code == 503
+        assert res.json()["detail"] == "Database unavailable"
+
+
+def test_invalid_content_length_header_returns_400(client: TestClient) -> None:
+    res = client.post(
+        "/api/v1/workspace/import",
+        content=b"{}",
+        headers={"content-length": "no-numerico"},
+    )
+    assert res.status_code == 400

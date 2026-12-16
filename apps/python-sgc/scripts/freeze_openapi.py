@@ -15,7 +15,10 @@ def main() -> None:
     """Emite openapi.json y openapi-freeze.json en la raíz de apps/python-sgc."""
     root_dir = Path(__file__).resolve().parents[1]
     app = create_api_app(Settings(database_url="sqlite:///:memory:"))
-    schema = app.openapi()
+    try:
+        schema = app.openapi()
+    finally:
+        app.state.workspace_repo.dispose()
     openapi_bytes = json.dumps(schema, indent=2, ensure_ascii=False).encode("utf-8")
 
     openapi_path = root_dir / "openapi.json"

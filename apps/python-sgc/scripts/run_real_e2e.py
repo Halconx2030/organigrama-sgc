@@ -16,11 +16,49 @@ from typing import Any
 from playwright.sync_api import Download, Page, sync_playwright
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-ARTIFACT_DIR = Path(
-    r"C:\Users\victor\.gemini\antigravity\brain\b4af7c1e-2829-4e29-85d7-9686b69b2e52"
-)
+ARTIFACT_DIR = Path(os.environ.get("SGC_E2E_ARTIFACTS", tempfile.gettempdir())) / "sgc-e2e"
+DEFAULT_WEB_PORT = int(os.environ.get("SGC_E2E_WEB_PORT", "18981"))
+DEFAULT_PY_PORT = int(os.environ.get("SGC_E2E_PY_PORT", "18991"))
 WEB_HTML = REPO_ROOT / "releases" / "web-ts" / "OrganigramaSGC_Web_Offline.html"
-PY_EXE = REPO_ROOT / "releases" / "python-sgc" / "OrganigramaSGC_Python" / "OrganigramaSGC_Python.exe"
+PY_EXE = (
+    REPO_ROOT / "releases" / "python-sgc" / "OrganigramaSGC_Python" / "OrganigramaSGC_Python.exe"
+)
+
+
+def _launch_browser(playwright: Any) -> Any:
+    """Lanza un navegador disponible (Edge/Chrome/canal SGC_E2E_BROWSER o Chromium)."""
+    override = os.environ.get("SGC_E2E_BROWSER", "").strip()
+    attempts: list[dict[str, Any]] = []
+    if override:
+        attempts.append({"channel": override, "headless": True})
+    if os.name == "nt":
+        attempts.extend(
+            [
+                {"channel": "msedge", "headless": True},
+                {"channel": "chrome", "headless": True},
+                {"headless": True},
+            ]
+        )
+    else:
+        attempts.extend(
+            [
+                {"headless": True},
+                {"channel": "chromium", "headless": True},
+                {"channel": "chrome", "headless": True},
+            ]
+        )
+
+    errors: list[str] = []
+    for kwargs in attempts:
+        try:
+            return playwright.chromium.launch(**kwargs)
+        except Exception as exc:  # pragma: no cover - depende del navegador instalado
+            errors.append(f"{kwargs}: {exc}")
+    raise RuntimeError(
+        "No se encontró navegador para E2E. Instala Chromium con "
+        "`python -m playwright install chromium` o define SGC_E2E_BROWSER. "
+        f"Intentos: {errors}"
+    )
 
 
 def _audit_visible_buttons(page: Page, app_label: str) -> None:
@@ -32,7 +70,8 @@ def _audit_visible_buttons(page: Page, app_label: str) -> None:
         for (const btn of buttons) {
             const rect = btn.getBoundingClientRect();
             const style = window.getComputedStyle(btn);
-            if (style.display === 'none' || style.visibility === 'hidden' || rect.width === 0 || rect.height === 0) {
+            if (style.display === 'none' || style.visibility === 'hidden' ||
+                rect.width === 0 || rect.height === 0) {
                 continue;
             }
             const text = (btn.innerText || btn.textContent || '').trim();
@@ -50,13 +89,15 @@ def _audit_visible_buttons(page: Page, app_label: str) -> None:
             let cur = btn.parentElement;
             while (cur) {
                 const cs = window.getComputedStyle(cur);
-                if (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') {
+                if (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' &&
+                    cs.backgroundColor !== 'transparent') {
                     parentBg = cs.backgroundColor;
                     break;
                 }
                 cur = cur.parentElement;
             }
-            const whiteOnLight = isWhiteText && isTransparentBg && (parentBg === 'rgb(255, 255, 255)' || parentBg === 'rgb(241, 245, 249)');
+            const whiteOnLight = isWhiteText && isTransparentBg &&
+                (parentBg === 'rgb(255, 255, 255)' || parentBg === 'rgb(241, 245, 249)');
             if (isSameColor || whiteOnLight || rect.width < 12 || rect.height < 12) {
                 problems.push({ text, fg, bg, parentBg, borderW, w: rect.width, h: rect.height });
             }
@@ -69,11 +110,22 @@ def _audit_visible_buttons(page: Page, app_label: str) -> None:
     print(f"[{app_label}] Auditoría de botones OK (todos visibles y con contraste).")
 
 
+def _wait_node_count(page: Page, expected: int) -> None:
+    """Espera a que el render por requestAnimationFrame actualice el SVG."""
+    page.wait_for_function(
+        "n => document.querySelectorAll('#orgSvg .node-group').length === n",
+        arg=expected,
+        timeout=5000,
+    )
+
+
 def _verify_download(download: Download, expected_prefix: bytes, label: str) -> None:
     path = download.path()
     data = Path(path).read_bytes()
     if not data.startswith(expected_prefix):
-        raise AssertionError(f"[{label}] Firma inválida en {download.suggested_filename}: {data[:16]!r}")
+        raise AssertionError(
+            f"[{label}] Firma inválida en {download.suggested_filename}: {data[:16]!r}"
+        )
     print(f"[{label}] Descarga OK: {download.suggested_filename} ({len(data)} bytes)")
 
 
@@ -98,7 +150,7 @@ def _start_web_offline_server(port: int) -> ThreadingHTTPServer:
 
 def test_web_ts_e2e(page: Page) -> None:
     """Prueba E2E completa de Opción 1 (Web TS Offline) en Edge."""
-    port = 18981
+    port = DEFAULT_WEB_PORT
     server = _start_web_offline_server(port)
     console_errors: list[str] = []
     external_reqs: list[str] = []
@@ -118,28 +170,33 @@ def test_web_ts_e2e(page: Page) -> None:
 
         # 1. Seleccionar nodo SVG y editar título
         page.click('#orgSvg [data-node-id="jefa-cuentas"]')
-        assert page.input_value("#inputTitle") == "JEFA DE CUENTAS"
+        page.wait_for_function(
+            "() => document.querySelector('#inputTitle')?.value === 'JEFA DE CUENTAS'"
+        )
         page.fill("#inputTitle", "GERENTA COMERCIAL")
-        assert "GERENTA COMERCIAL" in (page.locator("#orgSvg").text_content() or "")
+        page.wait_for_function(
+            "() => (document.querySelector('#orgSvg')?.textContent || '')"
+            ".includes('GERENTA COMERCIAL')"
+        )
 
         # 2. Agregar subordinado y staff
         before_count = page.locator("#orgSvg .node-group").count()
         page.click("#btnAddLine")
-        assert page.locator("#orgSvg .node-group").count() == before_count + 1
+        _wait_node_count(page, before_count + 1)
         page.click('#orgSvg [data-node-id="jefa-cuentas"]')
         page.click("#btnAddStaff")
-        assert page.locator("#orgSvg .node-group").count() == before_count + 2
+        _wait_node_count(page, before_count + 2)
 
         # 3. Eliminar último agregado con modal de confirmación
         page.click("#btnDeleteNode")
         page.click("#btnConfirmOk")
-        assert page.locator("#orgSvg .node-group").count() == before_count + 1
+        _wait_node_count(page, before_count + 1)
 
         # 4. Undo / Redo y Zoom
         page.click("#btnUndo")
-        assert page.locator("#orgSvg .node-group").count() == before_count + 2
+        _wait_node_count(page, before_count + 2)
         page.click("#btnRedo")
-        assert page.locator("#orgSvg .node-group").count() == before_count + 1
+        _wait_node_count(page, before_count + 1)
         page.click("#btnZoomOut")
         page.click("#btnZoomIn")
         page.click("#btnZoomFit")
@@ -149,7 +206,9 @@ def test_web_ts_e2e(page: Page) -> None:
         page.click("#btnAddVersionRow")
         page.fill("#metaLogo", "Corporación Web E2E")
         page.click("#btnSaveMeta")
-        assert page.inner_text("#docLogo") == "Corporación Web E2E"
+        page.wait_for_function(
+            "() => document.querySelector('#docLogo')?.textContent === 'Corporación Web E2E'"
+        )
 
         # 6. Multi-Empresa + Renombrar y Eliminar organigrama
         page.click("#btnManageCompanies")
@@ -157,16 +216,23 @@ def test_web_ts_e2e(page: Page) -> None:
         page.click("#btnCreateCompany")
         page.click("#btnCloseCompany")
         page.click("#btnNewChart")
-        assert page.locator("#selectChart option").count() == 2
+        page.wait_for_function(
+            "() => document.querySelectorAll('#selectChart option').length === 2"
+        )
 
         page.click("#btnRenameChart")
         page.fill("#renameChartInput", "Organigrama Planta Sur")
         page.click("#btnSaveRenameChart")
-        assert "Organigrama Planta Sur" in (page.locator("#selectChart").text_content() or "")
+        page.wait_for_function(
+            "() => (document.querySelector('#selectChart')?.textContent || '')"
+            ".includes('Organigrama Planta Sur')"
+        )
 
         page.click("#btnDeleteChart")
         page.click("#btnConfirmOk")
-        assert page.locator("#selectChart option").count() == 1
+        page.wait_for_function(
+            "() => document.querySelectorAll('#selectChart option').length === 1"
+        )
         assert page.is_disabled("#btnDeleteChart")
 
         # 7. Descargas reales (JSON, Multi, SVG, PNG)
@@ -199,7 +265,7 @@ def test_web_ts_e2e(page: Page) -> None:
 
 def test_python_exe_e2e(page: Page) -> None:
     """Prueba E2E completa de Opción 2 (OrganigramaSGC_Python.exe real) en Edge."""
-    port = 18991
+    port = DEFAULT_PY_PORT
     with tempfile.TemporaryDirectory() as tmp_dir:
         db_path = Path(tmp_dir) / "e2e_test.db"
         env = os.environ.copy()
@@ -323,11 +389,14 @@ def test_python_exe_e2e(page: Page) -> None:
 
 
 def main() -> None:
-    """Ejecuta la suite E2E real sobre Microsoft Edge."""
+    """Ejecuta la suite E2E real sobre el navegador disponible."""
     ARTIFACT_DIR.mkdir(parents=True, exist_ok=True)
+    print(f"Artefactos E2E en: {ARTIFACT_DIR}")
     with sync_playwright() as p:
-        browser = p.chromium.launch(channel="msedge", headless=True)
-        context = browser.new_context(viewport={"width": 1440, "height": 900}, accept_downloads=True)
+        browser = _launch_browser(p)
+        context = browser.new_context(
+            viewport={"width": 1440, "height": 900}, accept_downloads=True
+        )
         page = context.new_page()
         try:
             test_web_ts_e2e(page)

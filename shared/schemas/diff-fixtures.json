@@ -1,0 +1,119 @@
+{
+  "before": {
+    "id": "r",
+    "title": "GERENTE GENERAL",
+    "style": "primary",
+    "type": "line",
+    "children": [
+      {
+        "id": "a",
+        "title": "ÁREA A",
+        "style": "primary",
+        "type": "line",
+        "holder": "Ana Pérez",
+        "positions": 2,
+        "vacancies": 1,
+        "children": [
+          {
+            "id": "a1",
+            "title": "EQUIPO A1",
+            "style": "soft",
+            "type": "line",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "b",
+        "title": "ÁREA B",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "b1",
+            "title": "EQUIPO B1",
+            "style": "soft",
+            "type": "line",
+            "children": []
+          },
+          {
+            "id": "mover",
+            "title": "CARGO MOVIDO",
+            "style": "primary",
+            "type": "line",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "eliminar",
+        "title": "CARGO ELIMINADO",
+        "style": "soft",
+        "type": "line",
+        "children": []
+      }
+    ]
+  },
+  "after": {
+    "id": "r",
+    "title": "GERENTE GENERAL 2026",
+    "style": "primary",
+    "type": "line",
+    "children": [
+      {
+        "id": "b",
+        "title": "ÁREA B",
+        "style": "primary",
+        "type": "line",
+        "children": []
+      },
+      {
+        "id": "a",
+        "title": "ÁREA A RENOVADA",
+        "style": "primary",
+        "type": "line",
+        "holder": "Ana Pérez",
+        "positions": 3,
+        "vacancies": 2,
+        "children": [
+          {
+            "id": "a1",
+            "title": "EQUIPO A1",
+            "style": "soft",
+            "type": "line",
+            "children": []
+          },
+          {
+            "id": "mover",
+            "title": "CARGO MOVIDO",
+            "style": "primary",
+            "type": "line",
+            "children": []
+          },
+          {
+            "id": "nueva",
+            "title": "CARGO NUEVO",
+            "style": "highlight",
+            "type": "line",
+            "holder": "Luis Soto",
+            "positions": 1,
+            "vacancies": 1,
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "added": [{ "id": "nueva", "title": "CARGO NUEVO", "parentId": "a" }],
+    "removed": [
+      { "id": "b1", "title": "EQUIPO B1", "parentId": "b" },
+      { "id": "eliminar", "title": "CARGO ELIMINADO", "parentId": "r" }
+    ],
+    "moved": [{ "id": "mover", "fromParent": "b", "toParent": "a" }],
+    "updated": [
+      { "id": "r", "fields": ["title"] },
+      { "id": "a", "fields": ["title", "positions", "vacancies"] }
+    ]
+  }
+}

@@ -85,5 +85,7 @@ class ChartRevisionRow(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)
     responsible: Mapped[str] = mapped_column(String(120), nullable=False)
     revision_date: Mapped[str] = mapped_column(String(64), nullable=False)
+    org_tree_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    doc_meta_json: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     chart: Mapped[OrgChartRow] = relationship(back_populates="revisions")

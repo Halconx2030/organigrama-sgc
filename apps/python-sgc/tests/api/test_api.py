@@ -124,6 +124,50 @@ def test_exports_and_workspace_import(client: TestClient) -> None:
     assert client.post("/api/v1/workspace/import", json={"payload_json": "{bad"}).status_code == 400
 
 
+def test_revisions_endpoints_are_read_only_and_capture_snapshots(client: TestClient) -> None:
+    company = client.get("/api/v1/companies").json()[0]
+    cid = company["companyId"]
+    chid = company["charts"][0]["chartId"]
+    base_url = f"/api/v1/companies/{cid}/charts/{chid}/revisions"
+
+    before_workspace = client.get("/api/v1/workspace/export").json()
+    listed = client.get(base_url)
+    assert listed.status_code == 200
+    revisions = listed.json()
+    assert len(revisions) == 1
+    first = revisions[0]
+    assert first["companyId"] == cid
+    assert first["chartId"] == chid
+    assert first["orgTree"]["id"] == "root"
+    assert first["docMeta"]["version"] == "04"
+    assert first["revisionId"] >= 1
+
+    detail = client.get(f"{base_url}/{first['revisionId']}")
+    assert detail.status_code == 200
+    assert detail.json() == first
+    assert client.get(f"{base_url}/999999").status_code == 404
+    assert client.get("/api/v1/companies/missing/charts/x/revisions").status_code == 404
+    assert client.get(f"/api/v1/companies/{cid}/charts/missing/revisions").status_code == 404
+
+    after_workspace = client.get("/api/v1/workspace/export").json()
+    assert after_workspace["activeCompanyId"] == before_workspace["activeCompanyId"]
+    assert after_workspace["activeChartId"] == before_workspace["activeChartId"]
+
+    chart = client.get(f"/api/v1/companies/{cid}/charts/{chid}").json()
+    chart["orgTree"]["title"] = "GERENCIA REVISIONADA"
+    updated = client.put(
+        f"/api/v1/companies/{cid}/charts/{chid}",
+        json={"orgTree": chart["orgTree"], "docMeta": chart["docMeta"]},
+    )
+    assert updated.status_code == 200
+    revisions_after = client.get(base_url).json()
+    assert len(revisions_after) == len(revisions) + 1
+    latest = revisions_after[-1]
+    assert latest["orgTree"]["title"] == "GERENCIA REVISIONADA"
+    assert latest["revisionId"] > first["revisionId"]
+    assert client.get(f"{base_url}/{latest['revisionId']}").json() == latest
+
+
 def test_get_endpoints_do_not_mutate_active_context(client: TestClient) -> None:
     original_company = client.get("/api/v1/companies").json()[0]
     original_company_id = original_company["companyId"]

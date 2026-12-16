@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-from collections import Counter
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from sgc_orgchart.domain import (
+    ChartRevisionEntry,
     CompanyProfile,
     CompanyTheme,
     DocumentMeta,
@@ -29,6 +29,39 @@ def _row_to_chart_entry(row: OrgChartRow) -> OrgChartEntry:
         updatedAt=row.updated_at,
         orgTree=OrgNode.model_validate_json(row.org_tree_json),
         docMeta=DocumentMeta.model_validate_json(row.doc_meta_json),
+    )
+
+
+def _revision_metadata(doc_meta: DocumentMeta) -> tuple[str, str, str, str]:
+    """Deriva los metadatos visibles de una nueva revisión desde el documento SGC."""
+    version = doc_meta.version
+    description = "Cambio guardado"
+    responsible = doc_meta.reviewedBy
+    revision_date = doc_meta.date
+    if doc_meta.versions:
+        last = doc_meta.versions[-1]
+        description = last.desc or description
+        responsible = last.resp or responsible
+        revision_date = last.date or revision_date
+    return version, description, responsible, revision_date
+
+
+def _row_to_revision(row: ChartRevisionRow) -> ChartRevisionEntry:
+    org_tree: OrgNode | None = None
+    doc_meta: DocumentMeta | None = None
+    if row.org_tree_json and row.doc_meta_json:
+        org_tree = OrgNode.model_validate_json(row.org_tree_json)
+        doc_meta = DocumentMeta.model_validate_json(row.doc_meta_json)
+    return ChartRevisionEntry(
+        revisionId=row.id,
+        companyId=row.company_id,
+        chartId=row.chart_id,
+        version=row.version,
+        description=row.description,
+        responsible=row.responsible,
+        revisionDate=row.revision_date,
+        orgTree=org_tree,
+        docMeta=doc_meta,
     )
 
 
@@ -126,6 +159,31 @@ class SqlAlchemyWorkspaceRepository:
             ).all()
             return tuple(_row_to_chart_entry(row) for row in rows)
 
+    def list_chart_revisions(
+        self, company_id: str, chart_id: str
+    ) -> tuple[ChartRevisionEntry, ...]:
+        """Lista revisiones ordenadas cronológicamente sin mutar el estado activo."""
+        with self._session_factory() as session:
+            rows = session.scalars(
+                select(ChartRevisionRow)
+                .where(
+                    ChartRevisionRow.company_id == company_id,
+                    ChartRevisionRow.chart_id == chart_id,
+                )
+                .order_by(ChartRevisionRow.id.asc())
+            ).all()
+            return tuple(_row_to_revision(row) for row in rows)
+
+    def get_chart_revision(
+        self, company_id: str, chart_id: str, revision_id: int
+    ) -> ChartRevisionEntry | None:
+        """Obtiene una revisión validando que pertenezca a la empresa y organigrama."""
+        with self._session_factory() as session:
+            row = session.get(ChartRevisionRow, revision_id)
+            if row is None or row.company_id != company_id or row.chart_id != chart_id:
+                return None
+            return _row_to_revision(row)
+
     def check_health(self) -> bool:
         """Verifica conectividad real a la base de datos."""
         with self._session_factory() as session:
@@ -198,33 +256,38 @@ class SqlAlchemyWorkspaceRepository:
 
         # Agrega únicamente revisiones nuevas. El contador conserva duplicados
         # intencionales dentro del mismo organigrama.
-        existing_revisions: Counter[tuple[str, str, str, str, str]] = Counter(
-            (
-                row.chart_id,
-                row.version,
-                row.description,
-                row.responsible,
-                row.revision_date,
-            )
-            for row in session.scalars(select(ChartRevisionRow)).all()
-        )
+        # Captura una revisión con snapshot estructural solo cuando el contenido
+        # del organigrama cambió respecto de la última revisión persistida.
         for company in workspace.companies:
             for chart in company.charts:
-                for rev in chart.docMeta.versions:
-                    key = (chart.chartId, rev.ver, rev.desc, rev.resp, rev.date)
-                    if existing_revisions[key] > 0:
-                        existing_revisions[key] -= 1
-                        continue
-                    session.add(
-                        ChartRevisionRow(
-                            company_id=company.companyId,
-                            chart_id=chart.chartId,
-                            version=rev.ver,
-                            description=rev.desc,
-                            responsible=rev.resp,
-                            revision_date=rev.date,
-                        )
+                tree_json = chart.orgTree.model_dump_json(exclude_none=True)
+                meta_json = chart.docMeta.model_dump_json(exclude_none=True)
+                latest = session.scalars(
+                    select(ChartRevisionRow)
+                    .where(ChartRevisionRow.chart_id == chart.chartId)
+                    .order_by(ChartRevisionRow.id.desc())
+                ).first()
+                if (
+                    latest is not None
+                    and latest.org_tree_json == tree_json
+                    and latest.doc_meta_json == meta_json
+                ):
+                    continue
+                version, description, responsible, revision_date = _revision_metadata(
+                    chart.docMeta
+                )
+                session.add(
+                    ChartRevisionRow(
+                        company_id=company.companyId,
+                        chart_id=chart.chartId,
+                        version=version,
+                        description=description,
+                        responsible=responsible,
+                        revision_date=revision_date,
+                        org_tree_json=tree_json,
+                        doc_meta_json=meta_json,
                     )
+                )
 
 
 def serialize_json_pretty(data: object) -> str:

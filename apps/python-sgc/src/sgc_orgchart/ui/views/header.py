@@ -197,6 +197,7 @@ def _render_view_menu(
     on_toggle_collapse: Callable[[], None] | None = None,
     on_expand_all: Callable[[], None] | None = None,
     on_collapse_all: Callable[[], None] | None = None,
+    on_open_revisions: Callable[[], None] | None = None,
 ) -> ui.label:
     def zoom_out() -> None:
         _run_refresh(
@@ -240,6 +241,11 @@ def _render_view_menu(
                 "Buscar",
                 on_click=_menu_action(ver_menu, focus_search_input),
             ).props("dense flat no-caps align=left").classes("w-full")
+            if on_open_revisions is not None:
+                ui.button(
+                    "Comparar versiones",
+                    on_click=_menu_action(ver_menu, on_open_revisions),
+                ).props("dense flat no-caps align=left").classes("w-full")
             if on_toggle_collapse is not None:
                 ui.button(
                     "Colapsar rama",
@@ -265,6 +271,7 @@ def _render_header_actions(
     on_toggle_collapse: Callable[[], None] | None = None,
     on_expand_all: Callable[[], None] | None = None,
     on_collapse_all: Callable[[], None] | None = None,
+    on_open_revisions: Callable[[], None] | None = None,
 ) -> ui.label:
     with ui.row().classes("items-center gap-1.5 flex-wrap min-w-0"):
         ui.button(
@@ -290,6 +297,7 @@ def _render_header_actions(
             on_toggle_collapse,
             on_expand_all,
             on_collapse_all,
+            on_open_revisions,
         )
 
 

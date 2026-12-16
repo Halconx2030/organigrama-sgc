@@ -23,6 +23,7 @@ from .defaults import (
     DEFAULT_META,
     DEFAULT_ORG_DATA,
 )
+from .diff import DiffNode, MovedNode, TreeDiff, UpdatedNode, diff_trees
 from .exceptions import (
     CycleDetectedError,
     DomainError,
@@ -33,6 +34,7 @@ from .exceptions import (
     ValidationError,
 )
 from .models import (
+    ChartRevisionEntry,
     CompanyProfile,
     CompanyTheme,
     DocumentMeta,
@@ -59,6 +61,7 @@ from .tree_ops import (
 from .validators import is_valid_hex_color, normalize_meta, normalize_theme, normalize_tree
 
 __all__ = [
+    "ChartRevisionEntry",
     "CompanyProfile",
     "CompanyTheme",
     "CycleDetectedError",
@@ -67,10 +70,12 @@ __all__ = [
     "DEFAULT_COMPANY_THEME",
     "DEFAULT_META",
     "DEFAULT_ORG_DATA",
+    "DiffNode",
     "DocumentMeta",
     "DomainError",
     "EntityNotFoundError",
     "LastEntityError",
+    "MovedNode",
     "MultiCompanyWorkspace",
     "NodeLookupResult",
     "NodeStyle",
@@ -80,11 +85,14 @@ __all__ = [
     "RelationType",
     "RootNodeError",
     "StaffCannotHaveChildrenError",
+    "TreeDiff",
     "UNSET",
     "UnsetType",
+    "UpdatedNode",
     "ValidationError",
     "VersionEntry",
     "add_child_node",
+    "diff_trees",
     "create_chart",
     "create_company",
     "create_default_workspace",

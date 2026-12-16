@@ -31,6 +31,7 @@ from .views import (
     _open_confirm_dialog,
     _open_meta_dialog,
     _open_rename_chart_dialog,
+    _open_revisions_dialog,
     _render_context_selectors,
     _render_header_actions,
     _render_hierarchy_controls,
@@ -156,6 +157,7 @@ def register_pages(context: WorkspaceServiceContext) -> None:
                 toggle_selected_collapse,
                 expand_all_action,
                 collapse_all_action,
+                lambda: _open_revisions_dialog(service, refresh_all),
             )
 
         with ui.row().classes(

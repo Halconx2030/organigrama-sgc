@@ -40,6 +40,8 @@ function createMemoryLocalStorage(options: MemoryStorageOptions = {}): Storage {
 interface MockDbBehavior {
   get?: () => unknown;
   put?: () => unknown;
+  getAll?: () => unknown;
+  del?: () => unknown;
   storeExists?: boolean;
   existingStores?: string[];
 }
@@ -55,15 +57,17 @@ async function loadWithMockDb(behavior: MockDbBehavior = {}) {
   const upgradeDb = { objectStoreNames: { contains }, createObjectStore };
   const get = vi.fn(() => Promise.resolve(behavior.get ? behavior.get() : undefined));
   const put = vi.fn(() => Promise.resolve(behavior.put ? behavior.put() : undefined));
+  const getAll = vi.fn(() => Promise.resolve(behavior.getAll ? behavior.getAll() : []));
+  const del = vi.fn(() => Promise.resolve(behavior.del ? behavior.del() : undefined));
   const openDB = vi.fn(
     (_name: string, _version: number, config?: { upgrade?: (db: unknown) => void }) => {
       config?.upgrade?.(upgradeDb);
-      return Promise.resolve({ get, put });
+      return Promise.resolve({ get, put, getAll, delete: del });
     },
   );
   vi.doMock('idb', () => ({ openDB }));
   const mod = await import('../../src/persistence/indexeddb-storage.ts');
-  return { mod, openDB, get, put, createObjectStore, contains };
+  return { mod, openDB, get, put, getAll, del, createObjectStore, contains };
 }
 
 describe('persistence/indexeddb-storage', () => {
@@ -80,11 +84,13 @@ describe('persistence/indexeddb-storage', () => {
   it('crea los object stores durante upgrade solo si no existen', async () => {
     const first = await loadWithMockDb({ storeExists: false });
     await new first.mod.IndexedDbWorkspaceStorage().saveWorkspace(createDefaultWorkspace());
-    expect(first.openDB).toHaveBeenCalledWith('sgc_orgchart_db', 2, expect.any(Object));
+    expect(first.openDB).toHaveBeenCalledWith('sgc_orgchart_db', 3, expect.any(Object));
     expect(first.contains).toHaveBeenCalledWith('workspaces');
     expect(first.contains).toHaveBeenCalledWith('preferences');
+    expect(first.contains).toHaveBeenCalledWith('revisions');
     expect(first.createObjectStore).toHaveBeenCalledWith('workspaces');
     expect(first.createObjectStore).toHaveBeenCalledWith('preferences');
+    expect(first.createObjectStore).toHaveBeenCalledWith('revisions');
 
     const second = await loadWithMockDb({ storeExists: true });
     await new second.mod.IndexedDbWorkspaceStorage().saveWorkspace(createDefaultWorkspace());
@@ -92,8 +98,105 @@ describe('persistence/indexeddb-storage', () => {
 
     const partial = await loadWithMockDb({ existingStores: ['workspaces'] });
     await new partial.mod.IndexedDbWorkspaceStorage().saveWorkspace(createDefaultWorkspace());
-    expect(partial.createObjectStore).toHaveBeenCalledTimes(1);
+    expect(partial.createObjectStore).toHaveBeenCalledTimes(2);
     expect(partial.createObjectStore).toHaveBeenCalledWith('preferences');
+    expect(partial.createObjectStore).toHaveBeenCalledWith('revisions');
+  });
+
+  it('lista revisiones válidas ordenadas por gráfico y tolera datos dañados', async () => {
+    const workspace = createDefaultWorkspace();
+    const chart = workspace.companies[0]!.charts[0]!;
+    const base = {
+      chartId: chart.chartId,
+      version: '04',
+      description: 'Base',
+      responsible: 'QA',
+      revisionDate: '01-03-2026',
+      orgTree: chart.orgTree,
+      docMeta: chart.docMeta,
+    };
+    const loaded = await loadWithMockDb({
+      getAll: () => [
+        { ...base, revisionId: 'rev-b', createdAt: '2026-03-02T00:00:00.000Z' },
+        { ...base, revisionId: 'rev-a', createdAt: '2026-03-01T00:00:00.000Z' },
+        { ...base, revisionId: '', createdAt: '2026-03-03T00:00:00.000Z' },
+        { ...base, revisionId: 'rev-x', chartId: 'otro', createdAt: '2026-03-01T00:00:00.000Z' },
+        { ...base, revisionId: 'rev-min', createdAt: '' , description: 42, version: null },
+        null,
+      ],
+    });
+    const storage = new loaded.mod.IndexedDbWorkspaceStorage();
+    const revisions = await storage.listRevisions(chart.chartId);
+    expect(revisions.map((revision) => revision.revisionId)).toEqual([
+      'rev-min',
+      'rev-a',
+      'rev-b',
+    ]);
+    expect(revisions[0]!.description).toBe('');
+    expect(revisions[0]!.version).toBe('');
+    expect(revisions[0]!.orgTree.id).toBe(chart.orgTree.id);
+
+    const failing = await loadWithMockDb({
+      getAll: () => {
+        throw new Error('IDB caído');
+      },
+    });
+    await expect(
+      new failing.mod.IndexedDbWorkspaceStorage().listRevisions(chart.chartId),
+    ).resolves.toEqual([]);
+  });
+
+  it('agrega revisiones deduplicadas, poda a 30 y tolera fallos de almacenamiento', async () => {
+    const workspace = createDefaultWorkspace();
+    const chart = workspace.companies[0]!.charts[0]!;
+    const input = {
+      chartId: chart.chartId,
+      version: chart.docMeta.version,
+      description: 'Snapshot',
+      responsible: 'QA',
+      revisionDate: chart.docMeta.date,
+      orgTree: chart.orgTree,
+      docMeta: chart.docMeta,
+    };
+
+    const created = await loadWithMockDb();
+    const createdStorage = new created.mod.IndexedDbWorkspaceStorage();
+    const entry = await createdStorage.addRevision(input);
+    expect(entry).not.toBeNull();
+    expect(entry?.revisionId).toMatch(/^rev-\d{13}-\d{4}$/);
+    expect(entry?.createdAt).toBeTruthy();
+    expect(created.put).toHaveBeenCalledWith('revisions', entry, entry?.revisionId);
+    expect(created.del).not.toHaveBeenCalled();
+
+    const duplicate = await loadWithMockDb({
+      getAll: () => [entry],
+    });
+    await expect(
+      new duplicate.mod.IndexedDbWorkspaceStorage().addRevision(input),
+    ).resolves.toBeNull();
+    expect(duplicate.put).not.toHaveBeenCalled();
+
+    const existing = Array.from({ length: 30 }, (_, idx) => ({
+      ...entry,
+      revisionId: `rev-000-${String(idx).padStart(4, '0')}`,
+      createdAt: `2026-01-${String(idx + 1).padStart(2, '0')}T00:00:00.000Z`,
+      description: `Anterior ${idx}`,
+      orgTree: { ...entry!.orgTree, title: `ANTERIOR ${idx}` },
+    }));
+    const pruned = await loadWithMockDb({ getAll: () => existing });
+    const prunedEntry = await new pruned.mod.IndexedDbWorkspaceStorage().addRevision(input);
+    expect(prunedEntry).not.toBeNull();
+    expect(pruned.del).toHaveBeenCalledTimes(1);
+    expect(pruned.del).toHaveBeenCalledWith('revisions', existing[0]!.revisionId);
+
+    const failingPut = await loadWithMockDb({
+      put: () => {
+        throw new Error('IDB bloqueado');
+      },
+    });
+    await expect(
+      new failingPut.mod.IndexedDbWorkspaceStorage().addRevision(input),
+    ).resolves.toBeNull();
   });
 
   it('carga y guarda preferencias de UI en IndexedDB con tolerancia a fallos', async () => {

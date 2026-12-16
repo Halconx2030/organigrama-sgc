@@ -120,3 +120,19 @@ class OrgChartDocumentV1(BaseModel):
     orgTree: OrgNode
     docMeta: DocumentMeta
     exportedAt: str | None = None
+
+
+class ChartRevisionEntry(BaseModel):
+    """Revisión persistida de un organigrama con snapshot estructural opcional."""
+
+    model_config = ConfigDict(frozen=True)
+
+    revisionId: int
+    companyId: str
+    chartId: str
+    version: str
+    description: str
+    responsible: str
+    revisionDate: str
+    orgTree: OrgNode | None = None
+    docMeta: DocumentMeta | None = None

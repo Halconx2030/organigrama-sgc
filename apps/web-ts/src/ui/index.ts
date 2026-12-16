@@ -10,3 +10,4 @@ export * from './search-box.ts';
 export * from './toolbar-menus.ts';
 export * from './save-status.ts';
 export * from './onboarding.ts';
+export * from './revisions-modal.ts';

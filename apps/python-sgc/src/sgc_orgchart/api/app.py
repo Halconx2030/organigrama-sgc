@@ -20,6 +20,7 @@ from .routes_charts import router as charts_router
 from .routes_companies import router as companies_router
 from .routes_exports import router as exports_router
 from .routes_health import router as health_router
+from .routes_revisions import router as revisions_router
 
 MAX_HTTP_BODY_BYTES = 16 * 1024 * 1024
 
@@ -75,4 +76,5 @@ def create_api_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(companies_router)
     app.include_router(charts_router)
     app.include_router(exports_router)
+    app.include_router(revisions_router)
     return app

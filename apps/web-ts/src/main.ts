@@ -19,6 +19,7 @@ import {
   InspectorController,
   MetaModalController,
   OnboardingController,
+  RevisionsModalController,
   SearchBoxController,
   ZoomController,
   renderA4Sheet,
@@ -165,6 +166,7 @@ function bindGlobalShortcuts(
   confirmModal: ConfirmModalController,
   metaModal: MetaModalController,
   companySwitcher: CompanySwitcherController,
+  revisionsModal: RevisionsModalController,
 ): void {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
@@ -172,6 +174,7 @@ function bindGlobalShortcuts(
       metaModal.close();
       companySwitcher.closeModal();
       companySwitcher.closeRenameModal();
+      revisionsModal.close();
       return;
     }
     if (isEditableElementFocused()) return;
@@ -193,6 +196,7 @@ async function bootstrap(): Promise<void> {
   const companySwitcher = new CompanySwitcherController(store, confirmModal);
   const searchBox = new SearchBoxController(store);
   const onboarding = new OnboardingController(storage);
+  const revisionsModal = new RevisionsModalController(store, storage, confirmModal);
 
   confirmModal.bindEvents();
   zoomControls.bindEvents();
@@ -201,9 +205,10 @@ async function bootstrap(): Promise<void> {
   companySwitcher.bindEvents();
   searchBox.bindEvents();
   onboarding.bindEvents();
+  revisionsModal.bindEvents();
   setupToolbarMenus();
   bindTopBarActions(store, confirmModal);
-  bindGlobalShortcuts(store, confirmModal, metaModal, companySwitcher);
+  bindGlobalShortcuts(store, confirmModal, metaModal, companySwitcher, revisionsModal);
   setupSvgInteractions(store);
 
   store.subscribe((state) => {

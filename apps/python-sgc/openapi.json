@@ -793,6 +793,123 @@
           }
         }
       }
+    },
+    "/api/v1/companies/{company_id}/charts/{chart_id}/revisions": {
+      "get": {
+        "tags": [
+          "revisions"
+        ],
+        "summary": "List Revisions Endpoint",
+        "description": "Lista las revisiones del organigrama validando su empresa sin mutar estado.",
+        "operationId": "list_revisions_endpoint_api_v1_companies__company_id__charts__chart_id__revisions_get",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Company Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChartRevisionEntry"
+                  },
+                  "title": "Response List Revisions Endpoint Api V1 Companies  Company Id  Charts  Chart Id  Revisions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/companies/{company_id}/charts/{chart_id}/revisions/{revision_id}": {
+      "get": {
+        "tags": [
+          "revisions"
+        ],
+        "summary": "Get Revision Endpoint",
+        "description": "Obtiene una revisión concreta del organigrama aislada por empresa.",
+        "operationId": "get_revision_endpoint_api_v1_companies__company_id__charts__chart_id__revisions__revision_id__get",
+        "parameters": [
+          {
+            "name": "company_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Company Id"
+            }
+          },
+          {
+            "name": "chart_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chart Id"
+            }
+          },
+          {
+            "name": "revision_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Revision Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChartRevisionEntry"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -810,6 +927,70 @@
           "file"
         ],
         "title": "Body_import_excel_endpoint_api_v1_companies__company_id__charts_import_excel_post"
+      },
+      "ChartRevisionEntry": {
+        "properties": {
+          "revisionId": {
+            "type": "integer",
+            "title": "Revisionid"
+          },
+          "companyId": {
+            "type": "string",
+            "title": "Companyid"
+          },
+          "chartId": {
+            "type": "string",
+            "title": "Chartid"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "responsible": {
+            "type": "string",
+            "title": "Responsible"
+          },
+          "revisionDate": {
+            "type": "string",
+            "title": "Revisiondate"
+          },
+          "orgTree": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrgNode-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "docMeta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocumentMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "revisionId",
+          "companyId",
+          "chartId",
+          "version",
+          "description",
+          "responsible",
+          "revisionDate"
+        ],
+        "title": "ChartRevisionEntry",
+        "description": "Revisión persistida de un organigrama con snapshot estructural opcional."
       },
       "CompanyProfile": {
         "properties": {

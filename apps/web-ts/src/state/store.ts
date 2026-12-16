@@ -32,7 +32,10 @@ import {
   type RelationType,
   type UpdateCompanyInput,
 } from '../domain/index.ts';
-import type { WorkspaceStorage } from '../persistence/indexeddb-storage.ts';
+import type {
+  RevisionStorage,
+  WorkspaceStorage,
+} from '../persistence/indexeddb-storage.ts';
 import { HistoryManager } from './history.ts';
 
 export type StoreListener = (state: StoreSnapshot) => void;
@@ -96,6 +99,27 @@ function collectCollapsibleIds(tree: OrgNode, acc: string[] = []): string[] {
   return acc;
 }
 
+function isRevisionStorage(
+  storage: WorkspaceStorage,
+): storage is WorkspaceStorage & RevisionStorage {
+  return typeof (storage as Partial<RevisionStorage>).addRevision === 'function';
+}
+
+function revisionMetadata(docMeta: DocumentMeta): {
+  readonly version: string;
+  readonly description: string;
+  readonly responsible: string;
+  readonly revisionDate: string;
+} {
+  const last = docMeta.versions[docMeta.versions.length - 1];
+  return {
+    version: docMeta.version,
+    description: last?.desc || 'Cambio guardado',
+    responsible: last?.resp || docMeta.reviewedBy,
+    revisionDate: last?.date || docMeta.date,
+  };
+}
+
 /**
  * Almacén reactivo central que coordina dominio, historial Undo/Redo y persistencia.
  */
@@ -127,6 +151,7 @@ export class WorkspaceStore {
       this.ensureValidSelection();
       this.notify();
     }
+    await this.recordRevisions(this.storage, this.workspace);
     return loaded.warning;
   }
 
@@ -497,6 +522,7 @@ export class WorkspaceStore {
           this.saveErrorHandler?.(warning);
           this.setSaveStatus('error');
         } else {
+          await this.recordRevisions(storage, snapshot);
           this.setSaveStatus('saved');
         }
       })
@@ -504,6 +530,27 @@ export class WorkspaceStore {
         this.saveErrorHandler?.('No se pudo guardar el espacio de trabajo.');
         this.setSaveStatus('error');
       });
+  }
+
+  private async recordRevisions(
+    storage: WorkspaceStorage,
+    snapshot: MultiCompanyWorkspace,
+  ): Promise<void> {
+    if (!isRevisionStorage(storage)) return;
+    try {
+      for (const company of snapshot.companies) {
+        for (const chart of company.charts) {
+          await storage.addRevision({
+            chartId: chart.chartId,
+            ...revisionMetadata(chart.docMeta),
+            orgTree: cloneDeep(chart.orgTree),
+            docMeta: cloneDeep(chart.docMeta),
+          });
+        }
+      }
+    } catch {
+      // Las revisiones son auxiliares: un fallo no debe impedir guardar el workspace.
+    }
   }
 
   private setSaveStatus(status: SaveStatus): void {

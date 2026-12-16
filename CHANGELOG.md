@@ -26,6 +26,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Pruebas P-04: Web 196 tests (30 archivos, 99.40 % líneas / 97.10 % ramas / 99.60 % funciones) y Python 121 tests (96.72 % statements), cubriendo lógica de colapso, geometría/SVG, teclado, doble clic, UI simulada y paridad de exports completos.
 - Pruebas P-03: Web 182 tests (99.38 % líneas / 96.86 % ramas) y Python 109 tests (96.58 % statements), cubriendo dominio, validadores, layout/SVG, inspector, Excel y contrato compartido.
 
+- Comparador estructural de versiones (`diffTrees` en Web y `diff_trees` en Python) con fixture compartido `shared/schemas/diff-fixtures.json`: altas, bajas, movimientos y cambios de campos (título, estilo, tipo, titular, dotación y vacantes) en orden preorden determinista.
+- Revisiones persistidas con snapshot completo del organigrama y metadatos: columnas `org_tree_json`/`doc_meta_json` en `chart_revisions` con migración Alembic `0002_revision_snapshots`, captura automática al guardar cambios y restauración conservando Deshacer; endpoints GET de solo lectura `/api/v1/companies/{company_id}/charts/{chart_id}/revisions` y `/revisions/{revision_id}` (OpenAPI regenerado).
+- Web: IndexedDB versión 3 con almacén `revisions` (deduplicación por contenido y poda de las 30 más recientes por organigrama), captura de snapshots al inicializar y guardar, y botón "Comparar versiones" en el menú Ver.
+- Modal "Comparar versiones" en ambos stacks: selector de versión base, resumen visual coloreado (añadidos en verde, eliminados en rojo, movidos/modificados en ámbar) y acción "Restaurar esta versión" con confirmación.
+- Pruebas P-05: Web 210 tests (33 archivos, ~99 % líneas/ramas) y Python 131 tests (96.89 % statements), incluyendo paridad del diff con fixture compartido, persistencia/round-trip de revisiones, GET sin mutación de estado activo, restauración con Undo y modal accesible.
+
 ### Cambiado
 - CI: `pytest -W error::ResourceWarning`, cubre 95 % en Python, verificación de congelación OpenAPI, job opcional de empaquetado Windows y E2E en `workflow_dispatch`.
 - Umbrales Web elevados a 90/88/90/90 (líneas/ramas/funciones/sentencias); eliminado ruido `Not implemented: navigation` en tests de exportadores.

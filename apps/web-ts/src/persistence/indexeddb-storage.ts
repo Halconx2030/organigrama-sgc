@@ -5,14 +5,18 @@ import {
   normalizeTheme,
   normalizeTree,
   type CompanyProfile,
+  type DocumentMeta,
   type MultiCompanyWorkspace,
   type OrgChartEntry,
+  type OrgNode,
 } from '../domain/index.ts';
 
 const DB_NAME = 'sgc_orgchart_db';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE_NAME = 'workspaces';
 const PREFERENCES_STORE = 'preferences';
+const REVISIONS_STORE = 'revisions';
+export const MAX_CHART_REVISIONS = 30;
 const ACTIVE_KEY = 'active_workspace';
 const PREFERENCES_KEY = 'ui_preferences';
 const LEGACY_STORAGE_KEY = 'sgc_orgchart_v1';
@@ -36,6 +40,63 @@ export interface StoragePreferences {
 export interface PreferencesStorage {
   loadPreferences(): Promise<StoragePreferences>;
   savePreferences(preferences: StoragePreferences): Promise<void>;
+}
+
+export interface StoredChartRevision {
+  readonly revisionId: string;
+  readonly chartId: string;
+  readonly createdAt: string;
+  readonly version: string;
+  readonly description: string;
+  readonly responsible: string;
+  readonly revisionDate: string;
+  readonly orgTree: OrgNode;
+  readonly docMeta: DocumentMeta;
+}
+
+export interface RevisionInput {
+  readonly chartId: string;
+  readonly version: string;
+  readonly description: string;
+  readonly responsible: string;
+  readonly revisionDate: string;
+  readonly orgTree: OrgNode;
+  readonly docMeta: DocumentMeta;
+}
+
+export interface RevisionStorage {
+  addRevision(input: RevisionInput): Promise<StoredChartRevision | null>;
+  listRevisions(chartId: string): Promise<StoredChartRevision[]>;
+}
+
+let revisionSequence = 0;
+
+function compareRevisions(left: StoredChartRevision, right: StoredChartRevision): number {
+  if (left.createdAt !== right.createdAt) return left.createdAt.localeCompare(right.createdAt);
+  return left.revisionId.localeCompare(right.revisionId);
+}
+
+function sanitizeStoredRevision(raw: unknown): StoredChartRevision | null {
+  if (!isRecord(raw)) return null;
+  const orgTree = normalizeTree(raw['orgTree']);
+  const revisionId = typeof raw['revisionId'] === 'string' ? raw['revisionId'] : '';
+  const chartId = typeof raw['chartId'] === 'string' ? raw['chartId'] : '';
+  if (!orgTree || !revisionId || !chartId) return null;
+  const text = (key: string): string => {
+    const value = raw[key];
+    return typeof value === 'string' ? value : '';
+  };
+  return {
+    revisionId,
+    chartId,
+    createdAt: text('createdAt'),
+    version: text('version'),
+    description: text('description'),
+    responsible: text('responsible'),
+    revisionDate: text('revisionDate'),
+    orgTree,
+    docMeta: normalizeMeta(raw['docMeta']),
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -157,7 +218,9 @@ export function normalizeWorkspaceV2(raw: unknown): MultiCompanyWorkspace | null
 /**
  * Persistencia offline en IndexedDB con migración automática desde localStorage v1.
  */
-export class IndexedDbWorkspaceStorage implements WorkspaceStorage, PreferencesStorage {
+export class IndexedDbWorkspaceStorage
+  implements WorkspaceStorage, PreferencesStorage, RevisionStorage
+{
   private async getDb(): Promise<IDBPDatabase> {
     return openDB(DB_NAME, DB_VERSION, {
       upgrade(db) {
@@ -167,8 +230,69 @@ export class IndexedDbWorkspaceStorage implements WorkspaceStorage, PreferencesS
         if (!db.objectStoreNames.contains(PREFERENCES_STORE)) {
           db.createObjectStore(PREFERENCES_STORE);
         }
+        if (!db.objectStoreNames.contains(REVISIONS_STORE)) {
+          db.createObjectStore(REVISIONS_STORE);
+        }
       },
     });
+  }
+
+  private async readAllRevisions(db: IDBPDatabase): Promise<StoredChartRevision[]> {
+    const rows: unknown[] = await db.getAll(REVISIONS_STORE);
+    return rows
+      .map(sanitizeStoredRevision)
+      .filter((revision): revision is StoredChartRevision => revision !== null)
+      .sort(compareRevisions);
+  }
+
+  public async listRevisions(chartId: string): Promise<StoredChartRevision[]> {
+    try {
+      const db = await this.getDb();
+      const revisions = await this.readAllRevisions(db);
+      return revisions.filter((revision) => revision.chartId === chartId);
+    } catch {
+      return [];
+    }
+  }
+
+  public async addRevision(input: RevisionInput): Promise<StoredChartRevision | null> {
+    try {
+      const db = await this.getDb();
+      const existing = (await this.readAllRevisions(db)).filter(
+        (revision) => revision.chartId === input.chartId,
+      );
+      const latest = existing[existing.length - 1];
+      if (
+        latest &&
+        JSON.stringify({ orgTree: latest.orgTree, docMeta: latest.docMeta }) ===
+          JSON.stringify({ orgTree: input.orgTree, docMeta: input.docMeta })
+      ) {
+        return null;
+      }
+      const now = Date.now();
+      revisionSequence += 1;
+      const revisionId = `rev-${String(now).padStart(13, '0')}-${String(revisionSequence).padStart(4, '0')}`;
+      const entry: StoredChartRevision = {
+        revisionId,
+        chartId: input.chartId,
+        createdAt: new Date(now).toISOString(),
+        version: input.version,
+        description: input.description,
+        responsible: input.responsible,
+        revisionDate: input.revisionDate,
+        orgTree: input.orgTree,
+        docMeta: input.docMeta,
+      };
+      await db.put(REVISIONS_STORE, entry, revisionId);
+      const allForChart = [...existing, entry];
+      const excess = Math.max(0, allForChart.length - MAX_CHART_REVISIONS);
+      for (const old of allForChart.slice(0, excess)) {
+        await db.delete(REVISIONS_STORE, old.revisionId);
+      }
+      return entry;
+    } catch {
+      return null;
+    }
   }
 
   public async loadPreferences(): Promise<StoragePreferences> {

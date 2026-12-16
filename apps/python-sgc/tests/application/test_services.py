@@ -9,6 +9,8 @@ from sgc_orgchart.application.history import MAX_UNDO_HISTORY
 from sgc_orgchart.domain import (
     DEFAULT_META,
     DEFAULT_ORG_DATA,
+    ChartRevisionEntry,
+    EntityNotFoundError,
     MultiCompanyWorkspace,
 )
 from sgc_orgchart.infrastructure import (
@@ -102,3 +104,51 @@ def test_service_tracks_save_status_and_errors() -> None:
     repo.fail = False
     service.create_company_profile(name="Empresa Recuperada")
     assert service.save_status == "saved"
+
+
+def test_service_restores_revision_with_undo_and_new_snapshot(
+    service: OrgChartWorkspaceService,
+) -> None:
+    company_id = service.active_company.companyId
+    chart_id = service.active_chart.chartId
+    initial_title = service.active_chart.orgTree.title
+    initial_revisions = service.list_chart_revisions(company_id, chart_id)
+    assert len(initial_revisions) == 1
+    initial_revision_id = initial_revisions[0].revisionId
+
+    service.replace_active_chart(
+        service.active_chart.orgTree.model_copy(update={"title": "GERENCIA TEMPORAL"})
+    )
+    assert service.active_chart.orgTree.title == "GERENCIA TEMPORAL"
+    after_edit = service.list_chart_revisions(company_id, chart_id)
+    assert len(after_edit) == 2
+
+    restored = service.restore_revision(initial_revision_id)
+    assert restored.orgTree.title == initial_title
+    assert service.can_undo is True
+    after_restore = service.list_chart_revisions(company_id, chart_id)
+    assert len(after_restore) == 3
+    assert after_restore[-1].orgTree is not None
+    assert after_restore[-1].orgTree.title == initial_title
+
+    with pytest.raises(EntityNotFoundError):
+        service.restore_revision(999999)
+
+
+def test_service_restore_rejects_revision_without_snapshot(
+    service: OrgChartWorkspaceService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stub = ChartRevisionEntry(
+        revisionId=1,
+        companyId=service.active_company.companyId,
+        chartId=service.active_chart.chartId,
+        version="01",
+        description="Legacy",
+        responsible="",
+        revisionDate="01-01-2026",
+    )
+    monkeypatch.setattr(
+        service._repo, "get_chart_revision", lambda company_id, chart_id, revision_id: stub
+    )
+    with pytest.raises(EntityNotFoundError):
+        service.restore_revision(1)

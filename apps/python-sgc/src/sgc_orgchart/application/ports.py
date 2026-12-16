@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from sgc_orgchart.domain.models import CompanyProfile, MultiCompanyWorkspace, OrgChartEntry
+from sgc_orgchart.domain.models import (
+    ChartRevisionEntry,
+    CompanyProfile,
+    MultiCompanyWorkspace,
+    OrgChartEntry,
+)
 
 
 class WorkspaceRepository(Protocol):
@@ -24,4 +29,16 @@ class WorkspaceRepository(Protocol):
 
     def list_charts_by_company(self, company_id: str) -> tuple[OrgChartEntry, ...]:
         """Lista los organigramas pertenecientes únicamente a company_id."""
+        ...
+
+    def list_chart_revisions(
+        self, company_id: str, chart_id: str
+    ) -> tuple[ChartRevisionEntry, ...]:
+        """Lista las revisiones persistidas de un organigrama aislado por empresa."""
+        ...
+
+    def get_chart_revision(
+        self, company_id: str, chart_id: str, revision_id: int
+    ) -> ChartRevisionEntry | None:
+        """Obtiene una revisión concreta validando empresa y organigrama."""
         ...

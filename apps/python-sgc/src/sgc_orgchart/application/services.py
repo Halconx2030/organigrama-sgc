@@ -9,6 +9,7 @@ from sgc_orgchart.domain import (
     DEFAULT_META,
     DEFAULT_ORG_DATA,
     UNSET,
+    ChartRevisionEntry,
     CompanyProfile,
     CompanyTheme,
     DocumentMeta,
@@ -399,6 +400,26 @@ class OrgChartWorkspaceService:
             self._selected_node_id = self._resolve_initial_selection()
             self._persist_workspace()
             return self._workspace
+
+    def list_chart_revisions(
+        self, company_id: str, chart_id: str
+    ) -> tuple[ChartRevisionEntry, ...]:
+        """Lista las revisiones persistidas de un organigrama (solo lectura)."""
+        return self._repo.list_chart_revisions(company_id, chart_id)
+
+    def restore_revision(self, revision_id: int) -> OrgChartEntry:
+        """Restaura el snapshot de una revisión del organigrama activo conservando Undo."""
+        with self._lock:
+            company = self.active_company
+            chart = self.active_chart
+            revision = self._repo.get_chart_revision(
+                company.companyId, chart.chartId, revision_id
+            )
+            if revision is None or revision.orgTree is None or revision.docMeta is None:
+                raise EntityNotFoundError(f"Revisión no encontrada: {revision_id}")
+            self._push_snapshot()
+            self._selected_node_id = revision.orgTree.id
+            return self._commit_chart_change(revision.orgTree, revision.docMeta)
 
     def replace_active_chart(
         self, org_tree: OrgNode, doc_meta: DocumentMeta | None = None

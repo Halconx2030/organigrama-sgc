@@ -12,7 +12,7 @@ import {
   serializeChartV1,
   serializeWorkspaceV2,
 } from './persistence/index.ts';
-import { WorkspaceStore, type StoreSnapshot } from './state/index.ts';
+import { WorkspaceStore, type ActionFeedback, type StoreSnapshot } from './state/index.ts';
 import {
   CompanySwitcherController,
   ConfirmModalController,
@@ -35,6 +35,18 @@ function updateHistoryButtons(state: StoreSnapshot): void {
   if (redoBtn) redoBtn.disabled = !state.canRedo;
 }
 
+function bindCollapseActions(store: WorkspaceStore): void {
+  const bind = (id: string, action: () => ActionFeedback): void => {
+    document.getElementById(id)?.addEventListener('click', () => {
+      const res = action();
+      if (res.message) showToast(res.message);
+    });
+  };
+  bind('btnToggleCollapse', () => store.toggleCollapsed(store.getSnapshot().selectedNodeId));
+  bind('btnExpandAll', () => store.expandAll());
+  bind('btnCollapseAll', () => store.collapseAll());
+}
+
 function bindTopBarActions(
   store: WorkspaceStore,
   confirmModal: ConfirmModalController,
@@ -47,6 +59,7 @@ function bindTopBarActions(
     const res = store.redo();
     if (res.message) showToast(res.message);
   });
+  bindCollapseActions(store);
 
   document.getElementById('btnResetDefault')?.addEventListener('click', () => {
     confirmModal.open(
@@ -205,6 +218,7 @@ async function bootstrap(): Promise<void> {
         pendingState.activeChart.docMeta,
         pendingState.selectedNodeId,
         pendingState.activeCompany.theme,
+        pendingState.collapsedNodeIds,
       );
       inspector.render(pendingState);
       companySwitcher.render(pendingState);

@@ -7,6 +7,7 @@ export interface SvgBuildOptions {
   readonly selectedNodeId?: string | null;
   readonly theme?: CompanyTheme;
   readonly standalone?: boolean;
+  readonly collapsedNodeIds?: ReadonlySet<string>;
 }
 
 /**
@@ -61,6 +62,8 @@ function buildSvgDefs(theme: CompanyTheme): string {
     .org-subtitle-vacancy { fill: #b91c1c; font-weight: 700; }
     .org-badge { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; fill: #0f172a; font-weight: 700; text-anchor: end; pointer-events: none; }
     .node-vacancy .node-rect { stroke: #b91c1c; stroke-width: 1.2; }
+    .org-collapse-circle { fill: #0369a1; stroke: #ffffff; stroke-width: 1; }
+    .org-collapse-text { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-weight: 700; fill: #ffffff; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
   </style>`;
 }
 
@@ -112,6 +115,33 @@ function buildStaffingTags(
   return { subtitleTag, badgeTag };
 }
 
+function buildCollapseMarker(
+  node: PositionedNode,
+  x: number,
+  y: number,
+  hiddenDescendants: number,
+): string {
+  if (!node.collapsed || hiddenDescendants <= 0) return '';
+  const cx = x + node.width - 2;
+  const cy = y + 2;
+  return `<g class="org-collapse-marker"><circle class="org-collapse-circle" cx="${cx}" cy="${cy}" r="6.5" /><text class="org-collapse-text" x="${cx}" y="${cy}" font-size="5.40px">+${hiddenDescendants}</text></g>`;
+}
+
+function buildNodeAriaLabel(
+  node: PositionedNode,
+  staffing: StaffingTexts,
+  hiddenDescendants: number,
+): string {
+  const parts = [
+    node.title,
+    staffing.subtitle,
+    staffing.badge ? `${staffing.badge} ocupados` : '',
+    node.collapsed && hiddenDescendants > 0 ? `${hiddenDescendants} descendientes ocultos` : '',
+    'Flechas para navegar, Enter para editar, Alt+flechas para reordenar',
+  ].filter(Boolean);
+  return parts.join(' · ');
+}
+
 function createNodeBoxSvg(
   node: PositionedNode,
   isStaff: boolean,
@@ -144,24 +174,23 @@ function createNodeBoxSvg(
     ? `<rect class="selection-ring" x="${x - 2}" y="${y - 2}" width="${node.width + 4}" height="${node.height + 4}" rx="8" ry="8" fill="none" stroke="#0369a1" stroke-width="2.5" />`
     : '';
 
-  const ariaParts = [
-    node.title,
-    staffing.subtitle,
-    staffing.badge ? `${staffing.badge} ocupados` : '',
-    'Flechas para navegar, Enter para editar, Alt+flechas para reordenar',
-  ].filter(Boolean);
+  const hiddenDescendants = node.hiddenDescendants ?? 0;
+  const isCollapsed = node.collapsed === true && hiddenDescendants > 0;
+  const collapseMarker = buildCollapseMarker(node, x, y, hiddenDescendants);
+  const ariaLabel = buildNodeAriaLabel(node, staffing, hiddenDescendants);
   const nodeClasses = [
     'node-group',
     isSelected ? 'node-selected' : '',
     staffing.isVacancy ? 'node-vacancy' : '',
+    isCollapsed ? 'node-collapsed' : '',
   ]
     .filter(Boolean)
     .join(' ');
 
-  return `<g class="${nodeClasses}" data-node-id="${escapeXml(node.id)}" tabindex="0" role="button" aria-label="${escapeXml(ariaParts.join(' · '))}">
+  return `<g class="${nodeClasses}" data-node-id="${escapeXml(node.id)}" tabindex="0" role="button" aria-label="${escapeXml(ariaLabel)}">
     <rect class="node-rect" x="${x}" y="${y}" width="${node.width}" height="${node.height}" rx="6" ry="6" fill="${fillUrl}" ${strokeAttr} />
     ${selectionRing}
-    ${textTags}${subtitleTag}${badgeTag}
+    ${textTags}${subtitleTag}${badgeTag}${collapseMarker}
   </g>`;
 }
 
@@ -225,7 +254,8 @@ export function buildOrgChartSvgParts(
   orgTree: OrgNode,
   options: SvgBuildOptions = {},
 ): { readonly layout: LayoutResult; readonly innerSvg: string } {
-  const layout = computeLayout(orgTree);
+  const collapsedNodeIds = options.standalone ? undefined : options.collapsedNodeIds;
+  const layout = computeLayout(orgTree, { collapsedNodeIds });
   const theme = options.theme ?? DEFAULT_COMPANY_THEME;
   const selectedNodeId = options.standalone ? null : (options.selectedNodeId ?? null);
   const highlightStroke =

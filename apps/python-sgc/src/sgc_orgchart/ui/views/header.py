@@ -194,6 +194,9 @@ def _render_export_menu(service: OrgChartWorkspaceService) -> None:
 def _render_view_menu(
     zoom_state: dict[str, float],
     on_refresh: Callable[[], None],
+    on_toggle_collapse: Callable[[], None] | None = None,
+    on_expand_all: Callable[[], None] | None = None,
+    on_collapse_all: Callable[[], None] | None = None,
 ) -> ui.label:
     def zoom_out() -> None:
         _run_refresh(
@@ -237,6 +240,21 @@ def _render_view_menu(
                 "Buscar",
                 on_click=_menu_action(ver_menu, focus_search_input),
             ).props("dense flat no-caps align=left").classes("w-full")
+            if on_toggle_collapse is not None:
+                ui.button(
+                    "Colapsar rama",
+                    on_click=_menu_action(ver_menu, on_toggle_collapse),
+                ).props("dense flat no-caps align=left").classes("w-full")
+            if on_expand_all is not None:
+                ui.button(
+                    "Expandir todo",
+                    on_click=_menu_action(ver_menu, on_expand_all),
+                ).props("dense flat no-caps align=left").classes("w-full")
+            if on_collapse_all is not None:
+                ui.button(
+                    "Colapsar todo",
+                    on_click=_menu_action(ver_menu, on_collapse_all),
+                ).props("dense flat no-caps align=left").classes("w-full")
     return zoom_label
 
 
@@ -244,6 +262,9 @@ def _render_header_actions(
     service: OrgChartWorkspaceService,
     zoom_state: dict[str, float],
     on_refresh: Callable[[], None],
+    on_toggle_collapse: Callable[[], None] | None = None,
+    on_expand_all: Callable[[], None] | None = None,
+    on_collapse_all: Callable[[], None] | None = None,
 ) -> ui.label:
     with ui.row().classes("items-center gap-1.5 flex-wrap min-w-0"):
         ui.button(
@@ -263,7 +284,13 @@ def _render_header_actions(
         ).props("dense aria-label='Exportar PDF A4'")
         _render_archive_menu(service, on_refresh)
         _render_export_menu(service)
-        return _render_view_menu(zoom_state, on_refresh)
+        return _render_view_menu(
+            zoom_state,
+            on_refresh,
+            on_toggle_collapse,
+            on_expand_all,
+            on_collapse_all,
+        )
 
 
 def _request_delete_chart(

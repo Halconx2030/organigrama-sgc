@@ -76,9 +76,11 @@ function findNavigationDestination(
   key: string,
   node: OrgNode,
   parent: OrgNode | null,
+  collapsedNodeIds: ReadonlySet<string>,
 ): string | undefined {
   if (key === 'ArrowUp') return parent?.id;
   if (key === 'ArrowDown') {
+    if (collapsedNodeIds.has(node.id)) return undefined;
     const firstLineChild = node.children.find((child) => child.type !== 'staff');
     return (firstLineChild ?? node.children[0])?.id;
   }
@@ -103,9 +105,20 @@ function handleGlobalKeyboardNavigation(store: WorkspaceStore, event: KeyboardEv
     focusInspectorFromKeyboard(event);
     return;
   }
+  if (event.key.toLowerCase() === 'c') {
+    event.preventDefault();
+    const res = store.toggleCollapsed(snapshot.selectedNodeId);
+    if (res.message) showToast(res.message);
+    return;
+  }
   if (!isReorderKey(event.key)) return;
 
-  const destinationId = findNavigationDestination(event.key, found.node, found.parent);
+  const destinationId = findNavigationDestination(
+    event.key,
+    found.node,
+    found.parent,
+    snapshot.collapsedNodeIds,
+  );
   if (!destinationId) return;
   event.preventDefault();
   store.selectNode(destinationId);
@@ -192,6 +205,14 @@ export function setupSvgInteractions(store: WorkspaceStore): void {
   window.addEventListener('pointercancel', finishDrag);
 
   svg.addEventListener('keydown', (event) => handleSvgKeydown(store, event));
+
+  svg.addEventListener('dblclick', (event) => {
+    const group = (event.target as Element | null)?.closest('.node-group');
+    const nodeId = group?.getAttribute('data-node-id');
+    if (!nodeId) return;
+    const res = store.toggleCollapsed(nodeId);
+    if (res.message) showToast(res.message);
+  });
 
   // Navegación global por teclado cuando hay un nodo seleccionado.
   const handleGlobalKeydown = (event: KeyboardEvent): void => {

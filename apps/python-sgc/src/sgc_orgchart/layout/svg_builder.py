@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Set as AbstractSet
 from html import escape
 
 from sgc_orgchart.domain.defaults import DEFAULT_COMPANY_THEME
@@ -65,6 +66,10 @@ def _build_svg_defs(theme: CompanyTheme) -> str:
         "font-weight: 700; fill: #0f172a; text-anchor: end; "
         "dominant-baseline: central; pointer-events: none; }"
         ".node-vacancy .node-rect { stroke: #b91c1c; stroke-width: 1.2; }"
+        ".org-collapse-circle { fill: #0369a1; stroke: #ffffff; stroke-width: 1; }"
+        ".org-collapse-text { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; "
+        "font-weight: 700; fill: #ffffff; text-anchor: middle; "
+        "dominant-baseline: central; pointer-events: none; }"
         "</style>"
     )
 
@@ -150,23 +155,45 @@ def _create_node_box_svg(
 
     selected_cls = " node-selected" if is_selected else ""
     vacancy_cls = " node-vacancy" if is_vacancy else ""
+    is_collapsed = node.collapsed and node.hidden_descendants > 0
+    collapsed_cls = " node-collapsed" if is_collapsed else ""
+    collapse_tags = ""
+    if is_collapsed:
+        cx = x + node.width - 2.0
+        cy = y + 2.0
+        collapse_tags = (
+            '<g class="org-collapse-marker">'
+            f'<circle class="org-collapse-circle" cx="{cx}" cy="{cy}" r="6.5" />'
+            f'<text class="org-collapse-text" x="{cx}" y="{cy}" font-size="5.40px">'
+            f"+{node.hidden_descendants}</text></g>"
+        )
     aria_parts = [node.title]
     if subtitle:
         aria_parts.append(subtitle)
     if badge:
         aria_parts.append(f"{badge} ocupados")
+    if is_collapsed:
+        aria_parts.append(f"{node.hidden_descendants} descendientes ocultos")
     aria_label = " · ".join(aria_parts)
-    onclick_attr = (
-        "onclick=\"emitEvent('sgc_select_node', this.getAttribute('data-node-id'))\" "
-        if interactive
-        else ""
-    )
+    if interactive:
+        onclick_attr = (
+            "onclick=\"emitEvent('sgc_select_node', this.getAttribute('data-node-id'))\" "
+        )
+        dblclick_attr = (
+            "ondblclick=\"event.stopPropagation();"
+            "emitEvent('sgc_toggle_collapse', this.getAttribute('data-node-id'))\" "
+        )
+    else:
+        onclick_attr = ""
+        dblclick_attr = ""
     return (
-        f'<g class="node-group{selected_cls}{vacancy_cls}" data-node-id="{escape_xml(node.id)}" '
-        f'{onclick_attr}tabindex="0" role="button" aria-label="{escape_xml(aria_label)}">'
+        f'<g class="node-group{selected_cls}{vacancy_cls}{collapsed_cls}" '
+        f'data-node-id="{escape_xml(node.id)}" '
+        f"{onclick_attr}{dblclick_attr}tabindex=\"0\" role=\"button\" "
+        f'aria-label="{escape_xml(aria_label)}">'
         f'<rect class="node-rect" x="{x}" y="{y}" width="{node.width}" height="{node.height}" '
         f'rx="6" ry="6" fill="{fill_url}" {stroke_attr} />'
-        f"{selection_ring}{text_tags}</g>"
+        f"{selection_ring}{text_tags}{collapse_tags}</g>"
     )
 
 
@@ -230,9 +257,11 @@ def build_org_chart_svg(
     selected_node_id: str | None = None,
     theme: CompanyTheme | None = None,
     standalone: bool = False,
+    collapsed_ids: AbstractSet[str] = frozenset(),
 ) -> tuple[str, LayoutResult]:
     """Construye el SVG completo (interactivo o autónomo sin anillo de selección)."""
-    layout = compute_layout(org_tree)
+    effective_collapsed = frozenset() if standalone else collapsed_ids
+    layout = compute_layout(org_tree, effective_collapsed)
     active_theme = theme or DEFAULT_COMPANY_THEME
     eff_selected = None if standalone else selected_node_id
     highlight_stroke = (

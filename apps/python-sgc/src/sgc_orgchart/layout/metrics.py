@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 
 from sgc_orgchart.domain.models import NodeStyle, OrgNode, RelationType
@@ -37,6 +38,8 @@ class SubtreeMetrics:
     vertical_span: float
     line_children: tuple[SubtreeMetrics, ...]
     staff_children: tuple[OrgNode, ...]
+    collapsed: bool = False
+    hidden_descendants: int = 0
 
 
 @dataclass(frozen=True)
@@ -56,6 +59,8 @@ class PositionedNode:
     holder: str | None = None
     positions: int | None = None
     vacancies: int | None = None
+    collapsed: bool = False
+    hidden_descendants: int = 0
 
 
 @dataclass(frozen=True)
@@ -76,11 +81,24 @@ class LayoutResult:
     view_box: ViewBox
 
 
-def compute_subtree_metrics(node: OrgNode) -> SubtreeMetrics:
+def count_descendants(node: OrgNode) -> int:
+    """Cuenta todos los descendientes (línea y staff) de un nodo."""
+    return sum(1 + count_descendants(child) for child in node.children)
+
+
+def compute_subtree_metrics(
+    node: OrgNode,
+    collapsed_ids: AbstractSet[str] = frozenset(),
+) -> SubtreeMetrics:
     """Calcula extensiones asimétricas y altura segura para evitar solapamientos."""
-    line_raw = tuple(c for c in node.children if c.type != "staff")
-    staff_children = tuple(c for c in node.children if c.type == "staff")
-    line_children = tuple(compute_subtree_metrics(c) for c in line_raw)
+    is_collapsed = node.id in collapsed_ids and bool(node.children)
+    if is_collapsed:
+        line_raw: tuple[OrgNode, ...] = ()
+        staff_children: tuple[OrgNode, ...] = ()
+    else:
+        line_raw = tuple(c for c in node.children if c.type != "staff")
+        staff_children = tuple(c for c in node.children if c.type == "staff")
+    line_children = tuple(compute_subtree_metrics(c, collapsed_ids) for c in line_raw)
 
     has_staff = len(staff_children) > 0
     self_left = BOX_W / 2.0
@@ -122,6 +140,8 @@ def compute_subtree_metrics(node: OrgNode) -> SubtreeMetrics:
         vertical_span=vertical_span,
         line_children=line_children,
         staff_children=staff_children,
+        collapsed=is_collapsed,
+        hidden_descendants=count_descendants(node) if is_collapsed else 0,
     )
 
 
@@ -174,6 +194,8 @@ def assign_coordinates(
         holder=metrics.source.holder,
         positions=metrics.source.positions,
         vacancies=metrics.source.vacancies,
+        collapsed=metrics.collapsed,
+        hidden_descendants=metrics.hidden_descendants,
     )
 
 
@@ -191,9 +213,12 @@ def _scan_bounds(node: PositionedNode, bounds: list[float]) -> None:
         _scan_bounds(child, bounds)
 
 
-def compute_layout(org_tree: OrgNode) -> LayoutResult:
+def compute_layout(
+    org_tree: OrgNode,
+    collapsed_ids: AbstractSet[str] = frozenset(),
+) -> LayoutResult:
     """Calcula el layout completo y el viewBox ajustado sin recortes."""
-    metrics = compute_subtree_metrics(org_tree)
+    metrics = compute_subtree_metrics(org_tree, collapsed_ids)
     root = assign_coordinates(metrics, START_LEFT_X, START_TOP_Y)
     bounds = [float("inf"), float("-inf"), float("-inf")]
     _scan_bounds(root, bounds)

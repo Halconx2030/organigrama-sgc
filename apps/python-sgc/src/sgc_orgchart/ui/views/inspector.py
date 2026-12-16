@@ -279,3 +279,12 @@ def _on_svg_node_click(
     node_id = e.args if isinstance(e.args, str) else ""
     if node_id:
         _run_refresh(lambda: service.select_node(node_id), on_refresh)
+
+
+def _on_svg_toggle_collapse(
+    e: events.GenericEventArguments,
+    on_toggle: Callable[[str], None],
+) -> None:
+    node_id = e.args if isinstance(e.args, str) else ""
+    if node_id:
+        on_toggle(node_id)

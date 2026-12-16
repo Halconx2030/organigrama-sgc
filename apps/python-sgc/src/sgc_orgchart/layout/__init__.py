@@ -25,6 +25,7 @@ from .metrics import (
     assign_coordinates,
     compute_layout,
     compute_subtree_metrics,
+    count_descendants,
 )
 from .pagination import (
     DEFAULT_PAGE_CAPACITY,
@@ -63,6 +64,7 @@ __all__ = [
     "compute_adaptive_font_size",
     "compute_layout",
     "compute_subtree_metrics",
+    "count_descendants",
     "escape_xml",
     "paginate_tree",
     "wrap_text_lines",

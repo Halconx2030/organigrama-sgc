@@ -22,6 +22,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Preferencias de UI en IndexedDB (versión 2) con almacén `preferences` para recordar el descarte del onboarding.
 - Pruebas nuevas Fase 2: Web 175 tests (~99 % líneas) y Python 95 tests (96.12 % statements), incluyendo paginación, búsqueda, onboarding, menús, estado de guardado y PDF multipágina.
 - Campos opcionales de titular (`holder`, máx. 120), dotación (`positions`) y vacantes (`vacancies`) en `OrgNode` (schema v2 retrocompatible, validación `vacancies <= positions`) en ambos stacks: sección "Titular y dotación" con validación en vivo en el inspector, subtítulo/badge/estado vacante en tarjetas SVG, columnas nuevas en Excel Python (import retrocompatible con libros de 6 columnas), exportación JSON con `exclude_none`, fixture compartido `staffingTree` y OpenAPI regenerado.
+- Colapso y expansión de ramas como estado de vista no persistido (`collapsedNodeIds` en Web y estado de página en Python): layout y SVG con badge `+N` de descendientes ocultos, comandos "Colapsar rama / Expandir todo / Colapsar todo" en el menú Ver, doble clic en tarjetas SVG, atajo `C`, expansión automática al seleccionar/agregar/reasignar y exportaciones siempre con el árbol completo en ambos stacks.
+- Pruebas P-04: Web 196 tests (30 archivos, 99.40 % líneas / 97.10 % ramas / 99.60 % funciones) y Python 121 tests (96.72 % statements), cubriendo lógica de colapso, geometría/SVG, teclado, doble clic, UI simulada y paridad de exports completos.
 - Pruebas P-03: Web 182 tests (99.38 % líneas / 96.86 % ramas) y Python 109 tests (96.58 % statements), cubriendo dominio, validadores, layout/SVG, inspector, Excel y contrato compartido.
 
 ### Cambiado

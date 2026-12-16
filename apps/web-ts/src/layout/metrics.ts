@@ -26,7 +26,15 @@ export interface SubtreeMetrics {
   readonly verticalSpan: number;
   readonly lineChildren: readonly SubtreeMetrics[];
   readonly staffChildren: readonly OrgNode[];
+  readonly collapsed: boolean;
+  readonly hiddenDescendants: number;
 }
+
+export interface LayoutOptions {
+  readonly collapsedNodeIds?: ReadonlySet<string>;
+}
+
+const EMPTY_COLLAPSED: ReadonlySet<string> = new Set<string>();
 
 export interface PositionedNode {
   readonly id: string;
@@ -42,6 +50,8 @@ export interface PositionedNode {
   readonly height: number;
   readonly lineChildren: readonly PositionedNode[];
   readonly staffChildren: readonly PositionedNode[];
+  readonly collapsed?: boolean;
+  readonly hiddenDescendants?: number;
 }
 
 export interface ViewBox {
@@ -57,13 +67,24 @@ export interface LayoutResult {
 }
 
 /**
+ * Cuenta todos los descendientes (línea y staff) de un nodo.
+ */
+export function countDescendants(node: OrgNode): number {
+  return node.children.reduce((total, child) => total + 1 + countDescendants(child), 0);
+}
+
+/**
  * Calcula extensiones asimétricas y altura segura para evitar solapamientos
  * con ramas vecinas o cruces sobre tarjetas staff.
  */
-export function computeSubtreeMetrics(node: OrgNode): SubtreeMetrics {
-  const lineRaw = node.children.filter((c) => c.type !== 'staff');
-  const staffChildren = node.children.filter((c) => c.type === 'staff');
-  const lineChildren = lineRaw.map(computeSubtreeMetrics);
+export function computeSubtreeMetrics(
+  node: OrgNode,
+  collapsedNodeIds: ReadonlySet<string> = EMPTY_COLLAPSED,
+): SubtreeMetrics {
+  const isCollapsed = collapsedNodeIds.has(node.id) && node.children.length > 0;
+  const lineRaw = isCollapsed ? [] : node.children.filter((c) => c.type !== 'staff');
+  const staffChildren = isCollapsed ? [] : node.children.filter((c) => c.type === 'staff');
+  const lineChildren = lineRaw.map((child) => computeSubtreeMetrics(child, collapsedNodeIds));
 
   const hasStaff = staffChildren.length > 0;
   const selfLeft = BOX_W / 2;
@@ -105,6 +126,8 @@ export function computeSubtreeMetrics(node: OrgNode): SubtreeMetrics {
     verticalSpan,
     lineChildren,
     staffChildren,
+    collapsed: isCollapsed,
+    hiddenDescendants: isCollapsed ? countDescendants(node) : 0,
   };
 }
 
@@ -157,6 +180,8 @@ export function assignCoordinates(
     height: BOX_H,
     lineChildren,
     staffChildren,
+    collapsed: metrics.collapsed,
+    hiddenDescendants: metrics.hiddenDescendants,
   };
 }
 
@@ -184,8 +209,8 @@ function scanBounds(node: PositionedNode, acc: BoundsAccumulator): void {
 /**
  * Calcula el layout completo y el viewBox ajustado sin recortes.
  */
-export function computeLayout(orgTree: OrgNode): LayoutResult {
-  const metrics = computeSubtreeMetrics(orgTree);
+export function computeLayout(orgTree: OrgNode, options: LayoutOptions = {}): LayoutResult {
+  const metrics = computeSubtreeMetrics(orgTree, options.collapsedNodeIds);
   const root = assignCoordinates(metrics, START_LEFT_X, START_TOP_Y);
   const acc: BoundsAccumulator = { minX: Infinity, maxX: -Infinity, maxY: -Infinity };
   scanBounds(root, acc);

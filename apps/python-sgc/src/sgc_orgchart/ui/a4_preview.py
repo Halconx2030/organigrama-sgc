@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Set as AbstractSet
 from html import escape
 
 from sgc_orgchart.domain.models import CompanyTheme, DocumentMeta, OrgNode
@@ -14,6 +15,7 @@ def build_a4_document_html(
     doc_meta: DocumentMeta,
     selected_node_id: str | None,
     theme: CompanyTheme,
+    collapsed_ids: AbstractSet[str] = frozenset(),
 ) -> str:
     """Construye el HTML de la hoja A4 Horizontal con encabezado, SVG y control de cambios."""
     svg_markup, _ = build_org_chart_svg(
@@ -21,6 +23,7 @@ def build_a4_document_html(
         selected_node_id=selected_node_id,
         theme=theme,
         standalone=False,
+        collapsed_ids=collapsed_ids,
     )
 
     if doc_meta.logoImage.startswith("data:image/"):

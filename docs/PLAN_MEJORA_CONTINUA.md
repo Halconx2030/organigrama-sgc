@@ -13,7 +13,7 @@
 
 | Indicador | Web-TS | Python |
 |---|---|---|
-| Tests | 175 (27 archivos) | 95 |
+| Tests | 196 (30 archivos) | 121 |
 | Cobertura líneas/statements | ~99 % | 96.12 % |
 | Cobertura ramas | ~97 % | — (no aplica al gate) |
 | Cobertura funciones | ~99 % | — |
@@ -55,7 +55,7 @@
 | U-02 | Estados vacíos/onboarding e indicador "Guardado ✓" | Media | S | 2 | Hecho: `ui/onboarding.ts` / `ui/onboarding.py`, `ui/save-status.ts`, estado de guardado en store/servicio, preferencias IndexedDB v2 |
 | U-03 | Auditoría de accesibilidad automatizada (axe-core) y correcciones | Media | S | 2 | Hecho: `tests/ui/a11y.test.ts` con axe-core (0 violaciones), aria-labels de diálogos/inputs/modales y avisos accesibles |
 | P-03 | Titulares, dotación y vacantes por cargo (capa de dominio + UI + exportaciones) | Alta | L | 3 | Hecho |
-| P-04 | Colapsar/expandir ramas con badge de descendientes ocultos | Media | M | 3 | Pendiente |
+| P-04 | Colapsar/expandir ramas con badge de descendientes ocultos | Media | M | 3 | Hecho: estado de vista no persistido (`collapsedNodeIds` / `frozenset`), layout/SVG con badge `+N` y descendientes ocultos, menú Ver (Colapsar rama / Expandir todo / Colapsar todo), doble clic y tecla C, exports siempre completos |
 | P-05 | Comparador visual de versiones (diff estructural) | Media | L | 3 | Pendiente |
 | P-06 | Plantillas de industria y duplicar organigrama/empresa | Media | M | 3 | Pendiente |
 | E-01 | Benchmarks de rendimiento (300–500 nodos) y optimizaciones | Baja | S | 4 | Pendiente |

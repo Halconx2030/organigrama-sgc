@@ -11,6 +11,11 @@ from nicegui import ui as ui  # reexportado para pruebas que parchean ui.notify
 from sgc_orgchart.application.services import WorkspaceServiceContext
 
 from .a4_preview import build_a4_document_html
+from .collapse import (
+    COLLAPSE_SHORTCUT_SCRIPT,
+    build_collapse_callbacks,
+    expand_ancestors,
+)
 from .onboarding import EMPTY_STATE_TEXT, is_empty_tree, render_onboarding_card
 from .search import SEARCH_SHORTCUT_SCRIPT, render_search_box
 from .theme import A4_CSS
@@ -21,6 +26,7 @@ from .views import (
     _add_version_draft,
     _handle_upload,
     _on_svg_node_click,
+    _on_svg_toggle_collapse,
     _open_company_dialog,
     _open_confirm_dialog,
     _open_meta_dialog,
@@ -56,6 +62,11 @@ __all__ = [
 ]
 
 
+def _notify(message: str) -> None:
+    """Notifica dinámicamente para respetar parches de pruebas sobre ui.notify."""
+    ui.notify(message)
+
+
 def register_pages(context: WorkspaceServiceContext) -> None:
     """Registra la página principal; cada cliente NiceGUI recibe su propio servicio."""
 
@@ -64,7 +75,9 @@ def register_pages(context: WorkspaceServiceContext) -> None:
         service = context.create_service()
         ui.add_head_html(f"<style>{A4_CSS}</style>")
         ui.add_head_html(SEARCH_SHORTCUT_SCRIPT)
+        ui.add_head_html(COLLAPSE_SHORTCUT_SCRIPT)
         zoom_state = {"value": 0.85}
+        collapsed_state: dict[str, frozenset[str]] = {"ids": frozenset()}
 
         preview_container: ui.html | None = None
         company_select: ui.select | None = None
@@ -95,19 +108,33 @@ def register_pages(context: WorkspaceServiceContext) -> None:
                 _update_save_status(save_status_label, service)
             if empty_hint is not None:
                 empty_hint.set_visibility(is_empty_tree(service.active_chart.orgTree))
+            collapsed_state["ids"] = expand_ancestors(
+                collapsed_state["ids"],
+                service.active_chart.orgTree,
+                service.selected_node_id,
+            )
             if preview_container is not None:
                 preview_container.content = build_a4_document_html(
                     service.active_chart.orgTree,
                     service.active_chart.docMeta,
                     service.selected_node_id,
                     service.active_company.theme,
+                    collapsed_ids=collapsed_state["ids"],
                 )
                 preview_container.style(
                     f"transform: scale({zoom_state['value']}); transform-origin: top center;"
                 )
             inspector_panel.refresh()
 
+        toggle_collapse_node, toggle_selected_collapse, collapse_all_action, expand_all_action = (
+            build_collapse_callbacks(service, collapsed_state, refresh_all, _notify)
+        )
+
         ui.on("sgc_select_node", lambda e: _on_svg_node_click(e, service, refresh_all))
+        ui.on(
+            "sgc_toggle_collapse",
+            lambda e: _on_svg_toggle_collapse(e, toggle_collapse_node),
+        )
 
         with ui.header().classes(
             "no-print bg-slate-900 text-white px-3 py-2 items-center justify-between "
@@ -122,7 +149,14 @@ def register_pages(context: WorkspaceServiceContext) -> None:
                 service, refresh_all
             )
 
-            zoom_label = _render_header_actions(service, zoom_state, refresh_all)
+            zoom_label = _render_header_actions(
+                service,
+                zoom_state,
+                refresh_all,
+                toggle_selected_collapse,
+                expand_all_action,
+                collapse_all_action,
+            )
 
         with ui.row().classes(
             "w-full h-[calc(100vh-56px)] no-wrap overflow-hidden min-w-0"

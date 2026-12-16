@@ -15,6 +15,7 @@ export function renderA4Sheet(
   docMeta: DocumentMeta,
   selectedNodeId: string,
   theme: CompanyTheme,
+  collapsedNodeIds?: ReadonlySet<string>,
 ): void {
   const logoTextEl = document.getElementById('docLogo');
   const logoImgEl = document.getElementById('docLogoImg') as HTMLImageElement | null;
@@ -78,6 +79,7 @@ export function renderA4Sheet(
       selectedNodeId,
       theme,
       standalone: false,
+      collapsedNodeIds,
     });
     const { x, y, width, height } = layout.viewBox;
     svgEl.setAttribute('viewBox', `${x} ${y} ${width} ${height}`);

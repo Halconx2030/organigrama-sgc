@@ -21,6 +21,7 @@ from .header import (
 )
 from .inspector import (
     _on_svg_node_click,
+    _on_svg_toggle_collapse,
     _render_hierarchy_controls,
     _render_inspector_content,
 )
@@ -39,6 +40,7 @@ __all__ = [
     "_add_version_draft",
     "_handle_upload",
     "_on_svg_node_click",
+    "_on_svg_toggle_collapse",
     "_open_company_dialog",
     "_open_confirm_dialog",
     "_open_meta_dialog",

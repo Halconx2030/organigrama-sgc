@@ -13,6 +13,7 @@ import {
   findNodeAndParent,
   getActiveChart,
   getActiveCompany,
+  isDescendant,
   moveSibling,
   renameChart,
   reparentNode,
@@ -46,11 +47,53 @@ export interface StoreSnapshot {
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly saveStatus: SaveStatus;
+  readonly collapsedNodeIds: ReadonlySet<string>;
 }
 
 export interface ActionFeedback {
   readonly ok: boolean;
   readonly message?: string;
+}
+
+function collectAncestorIds(tree: OrgNode, targetId: string, path: string[] = []): string[] | null {
+  if (tree.id === targetId) return path;
+  for (const child of tree.children) {
+    const found = collectAncestorIds(child, targetId, [...path, tree.id]);
+    if (found) return found;
+  }
+  return null;
+}
+
+function expandAncestorsFor(
+  collapsed: ReadonlySet<string>,
+  tree: OrgNode,
+  targetId: string,
+): ReadonlySet<string> {
+  if (collapsed.size === 0) return collapsed;
+  const ancestors = collectAncestorIds(tree, targetId);
+  if (!ancestors || !ancestors.some((id) => collapsed.has(id))) return collapsed;
+  const next = new Set(collapsed);
+  for (const id of ancestors) next.delete(id);
+  return next;
+}
+
+function pruneCollapsedIds(
+  collapsed: ReadonlySet<string>,
+  tree: OrgNode,
+): ReadonlySet<string> {
+  if (collapsed.size === 0) return collapsed;
+  const next = new Set<string>();
+  for (const id of collapsed) {
+    const found = findNodeAndParent(id, tree);
+    if (found && found.node.children.length > 0) next.add(id);
+  }
+  return next.size === collapsed.size ? collapsed : next;
+}
+
+function collectCollapsibleIds(tree: OrgNode, acc: string[] = []): string[] {
+  if (tree.children.length > 0) acc.push(tree.id);
+  for (const child of tree.children) collectCollapsibleIds(child, acc);
+  return acc;
 }
 
 /**
@@ -68,6 +111,7 @@ export class WorkspaceStore {
   private saveQueue: Promise<void> = Promise.resolve();
   private saveErrorHandler: ((message: string) => void) | null = null;
   private saveStatus: SaveStatus = 'saved';
+  private collapsedNodeIds: ReadonlySet<string> = new Set<string>();
 
   public constructor(initialWorkspace?: MultiCompanyWorkspace, storage: WorkspaceStorage | null = null) {
     this.workspace = initialWorkspace ?? createDefaultWorkspace();
@@ -120,14 +164,58 @@ export class WorkspaceStore {
       canUndo: this.history.canUndo(activeChart.chartId),
       canRedo: this.history.canRedo(activeChart.chartId),
       saveStatus: this.saveStatus,
+      collapsedNodeIds: this.collapsedNodeIds,
     };
   }
 
   public selectNode(nodeId: string): void {
     const chart = getActiveChart(this.workspace);
     if (!findNodeAndParent(nodeId, chart.orgTree)) return;
+    this.collapsedNodeIds = expandAncestorsFor(this.collapsedNodeIds, chart.orgTree, nodeId);
     this.selectedNodeId = nodeId;
     this.notify();
+  }
+
+  public toggleCollapsed(nodeId: string): ActionFeedback {
+    const chart = getActiveChart(this.workspace);
+    const found = findNodeAndParent(nodeId, chart.orgTree);
+    if (!found) return { ok: false, message: 'Cargo no encontrado.' };
+    if (found.node.children.length === 0) {
+      return { ok: false, message: 'Este cargo no tiene ramas para colapsar.' };
+    }
+    const next = new Set(this.collapsedNodeIds);
+    if (next.has(nodeId)) {
+      next.delete(nodeId);
+      this.collapsedNodeIds = next;
+      this.notify();
+      return { ok: true, message: 'Rama expandida' };
+    }
+    next.add(nodeId);
+    this.collapsedNodeIds = next;
+    if (this.selectedNodeId !== nodeId && isDescendant(found.node, this.selectedNodeId)) {
+      this.selectedNodeId = nodeId;
+    }
+    this.notify();
+    return { ok: true, message: 'Rama colapsada' };
+  }
+
+  public collapseAll(): ActionFeedback {
+    const chart = getActiveChart(this.workspace);
+    const ids = collectCollapsibleIds(chart.orgTree);
+    if (ids.length === 0) return { ok: false, message: 'No hay ramas para colapsar.' };
+    this.collapsedNodeIds = new Set(ids);
+    if (this.selectedNodeId !== chart.orgTree.id) this.selectedNodeId = chart.orgTree.id;
+    this.notify();
+    return { ok: true, message: 'Ramas colapsadas' };
+  }
+
+  public expandAll(): ActionFeedback {
+    if (this.collapsedNodeIds.size === 0) {
+      return { ok: true, message: 'No hay ramas colapsadas.' };
+    }
+    this.collapsedNodeIds = new Set<string>();
+    this.notify();
+    return { ok: true, message: 'Ramas expandidas' };
   }
 
   public updateSelectedNode(patch: NodePatch, recordUndo = true): ActionFeedback {
@@ -372,6 +460,12 @@ export class WorkspaceStore {
   }
 
   private commitAndNotify(): void {
+    const chart = getActiveChart(this.workspace);
+    this.collapsedNodeIds = expandAncestorsFor(
+      pruneCollapsedIds(this.collapsedNodeIds, chart.orgTree),
+      chart.orgTree,
+      this.selectedNodeId,
+    );
     const notifiedBySaveStatus = this.scheduleSave();
     if (!notifiedBySaveStatus) this.notify();
   }

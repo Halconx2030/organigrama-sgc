@@ -22,10 +22,19 @@ Evolucionar el prototipo monolítico [editor_de_organigrama_sgc.html](./editor_d
 - [x] Contrato de intercambio compartido `schemaVersion: 2` (con migración automática desde `v1`).
 - [x] Cobertura de pruebas `>= 85%`, complejidad cognitiva `<= 12` y CI/CD en GitHub Actions.
 
-### 1.3 Fuera de Alcance (Out-of-Scope - Fase 2.1)
-- Cargos con titulares y dotación/headcount.
-- Colapsar/expandir ramas y sub-organigramas.
-- Comparador visual (`diff`) de versiones y plantillas de industria.
+### 1.3 En Alcance Activo (Fase de Mejora Continua — hito M7)
+Plan detallado: [docs/PLAN_MEJORA_CONTINUA.md](./docs/PLAN_MEJORA_CONTINUA.md). Incluye:
+- [ ] Higiene del repositorio/CI y refactor modular de `ui/pages.py`.
+- [ ] Cierre de huecos de cobertura Web/Python, test de congelación OpenAPI y E2E real portable.
+- [ ] Exportación multipágina A4 con "Página X de N".
+- [ ] Buscador de cargos, navegación por teclado, barra superior en menús accesibles y auditoría axe-core.
+- [ ] Cargos con titulares, dotación y vacantes (campos opcionales retrocompatibles en `schemaVersion: 2`).
+- [ ] Colapsar/expandir ramas, comparador visual de versiones (diff) y plantillas de industria / duplicado.
+- [ ] Benchmarks de rendimiento, endurecimiento de la API local y respaldos automáticos rotativos.
+
+### 1.4 Fuera de Alcance Vigente
+- Sincronización multiusuario en red o nube (el almacenamiento sigue siendo local por equipo).
+- Edición colaborativa en tiempo real.
 
 ---
 
@@ -78,3 +87,9 @@ Se ejecutó el plan [docs/PLAN_CORRECCION_17_HALLAZGOS.md](./docs/PLAN_CORRECCIO
 | Calidad | Cobertura Web ≥85% en las cuatro métricas; Python mide también `ui/main.py` y `ui/pages.py`; contrato compartido validado en ambos stacks. |
 
 Límites conocidos: exportación de un organigrama por archivo y una página A4 (escalado automático), PDF Python dependiente de fuentes Unicode del sistema (reserva Helvetica), y persistencia local sin sincronización multiusuario.
+
+## 6. 🔄 Mejora Continua (hito M7, iniciado 2026-12-16)
+
+El plan [docs/PLAN_MEJORA_CONTINUA.md](./docs/PLAN_MEJORA_CONTINUA.md) organiza las 22 mejoras identificadas en 5 fases (higiene/CI, calidad/contrato, UX/producto inmediato, producto avanzado y plataforma). El avance por tarea se registra en la matriz de ese documento y en `CHANGELOG.md`.
+
+Nota de licencia: la definición de `LICENSE` queda pendiente de decisión del usuario; el resto del plan se ejecuta con normalidad.

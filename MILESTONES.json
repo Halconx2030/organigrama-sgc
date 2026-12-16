@@ -1,6 +1,6 @@
 {
   "planId": "mp-sgc-orgchart-dual-2026",
-  "lastUpdated": "2026-11-27T18:56:00-03:00",
+  "lastUpdated": "2026-12-16T12:00:00-03:00",
   "milestones": [
     {
       "id": "M0",
@@ -86,6 +86,33 @@
         "apps/python-sgc/src/sgc_orgchart/api/",
         "apps/python-sgc/src/sgc_orgchart/ui/",
         ".github/workflows/ci.yml"
+      ],
+      "retryCount": 0
+    },
+    {
+      "id": "M6",
+      "phase": "CORRECTIONS",
+      "title": "Corrección de 17 Hallazgos de Revisión Técnica (Web-TS y Python)",
+      "owner": "central-orchestrator",
+      "dependsOn": ["M5"],
+      "status": "completed",
+      "requiredDeliverables": [
+        "REPORTE_REVISION_PROYECTO.html",
+        "docs/PLAN_CORRECCION_17_HALLAZGOS.md"
+      ],
+      "retryCount": 0
+    },
+    {
+      "id": "M7",
+      "phase": "CONTINUOUS_IMPROVEMENT",
+      "title": "Mejora Continua: Calidad, Producto, UX y Plataforma",
+      "owner": "central-orchestrator",
+      "dependsOn": ["M6"],
+      "status": "in_progress",
+      "requiredDeliverables": [
+        "docs/PLAN_MEJORA_CONTINUA.md",
+        "shared/schemas/sgc-workspace.schema.json",
+        "shared/templates/"
       ],
       "retryCount": 0
     }

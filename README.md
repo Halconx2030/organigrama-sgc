@@ -11,6 +11,7 @@ Editor visual interactivo de organigramas corporativos diseñado para documentos
 - [shared/schemas/](shared/schemas/) — Contrato compartido JSON Schema `schemaVersion: 2` ([sgc-workspace.schema.json](shared/schemas/sgc-workspace.schema.json)) y fixtures de paridad ([golden-trees.json](shared/schemas/golden-trees.json)).
 - [apps/web-ts/](apps/web-ts/) — **Opción 1 (Web TypeScript):** Vite + TypeScript estricto + Tailwind CSS v4 + `@fontsource/inter` offline + `IndexedDB` + build `singlefile`.
 - [apps/python-sgc/](apps/python-sgc/) — **Opción 2 (Python Moderno):** Arquitectura Limpia con FastAPI (OpenAPI 3.1 congelado), NiceGUI, SQLAlchemy + Alembic, ReportLab PDF A4 vectorial, Pillow PNG y Excel `.xlsx` (`openpyxl`).
+- [docs/PLAN_MEJORA_CONTINUA.md](docs/PLAN_MEJORA_CONTINUA.md) — Plan de mejora continua (hito M7) e [CHANGELOG.md](CHANGELOG.md).
 
 ### Ejecutables de Doble Clic (`releases/`)
 

@@ -18,9 +18,13 @@ import {
   ConfirmModalController,
   InspectorController,
   MetaModalController,
+  OnboardingController,
+  SearchBoxController,
   ZoomController,
   renderA4Sheet,
+  renderSaveStatus,
   setupSvgInteractions,
+  setupToolbarMenus,
   showToast,
 } from './ui/index.ts';
 
@@ -174,18 +178,24 @@ async function bootstrap(): Promise<void> {
   const inspector = new InspectorController(store, confirmModal);
   const metaModal = new MetaModalController(store);
   const companySwitcher = new CompanySwitcherController(store, confirmModal);
+  const searchBox = new SearchBoxController(store);
+  const onboarding = new OnboardingController(storage);
 
   confirmModal.bindEvents();
   zoomControls.bindEvents();
   inspector.bindEvents();
   metaModal.bindEvents();
   companySwitcher.bindEvents();
+  searchBox.bindEvents();
+  onboarding.bindEvents();
+  setupToolbarMenus();
   bindTopBarActions(store, confirmModal);
   bindGlobalShortcuts(store, confirmModal, metaModal, companySwitcher);
   setupSvgInteractions(store);
 
   store.subscribe((state) => {
     pendingState = state;
+    renderSaveStatus(state.saveStatus);
     if (renderFrame !== null) return;
     renderFrame = requestAnimationFrame(() => {
       renderFrame = null;
@@ -208,6 +218,7 @@ async function bootstrap(): Promise<void> {
 
   const warning = await store.initialize();
   if (warning) showToast(warning);
+  await onboarding.initialize();
   zoomControls.fitZoom();
 }
 

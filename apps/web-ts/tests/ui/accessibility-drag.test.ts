@@ -114,6 +114,36 @@ describe('ui/dialog-a11y', () => {
     expect(document.activeElement?.id).toBe('mid');
   });
 
+  it('reenfoca el primer o último elemento si el foco está fuera del diálogo al tabular', () => {
+    document.body.innerHTML = `
+      <button id="outside">Fuera</button>
+      <div id="dialog">
+        <button id="first">1</button>
+        <button id="last">3</button>
+      </div>`;
+    const dialog = document.getElementById('dialog') as HTMLElement;
+    const outside = document.getElementById('outside') as HTMLButtonElement;
+
+    outside.focus();
+    const forward = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+    trapDialogFocus(dialog, forward);
+    expect(forward.defaultPrevented).toBe(true);
+    expect(document.activeElement?.id).toBe('first');
+
+    outside.focus();
+    const backward = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, cancelable: true });
+    trapDialogFocus(dialog, backward);
+    expect(backward.defaultPrevented).toBe(true);
+    expect(document.activeElement?.id).toBe('last');
+
+    Object.defineProperty(document, 'activeElement', { configurable: true, value: null });
+    const nullFocus = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
+    trapDialogFocus(dialog, nullFocus);
+    Reflect.deleteProperty(document, 'activeElement');
+    expect(nullFocus.defaultPrevented).toBe(true);
+    expect(document.activeElement?.id).toBe('first');
+  });
+
   it('cicla Shift+Tab desde el contenedor y excluye elementos ocultos o aria-hidden', () => {
     document.body.innerHTML = `
       <div id="dialog" tabindex="-1">

@@ -68,6 +68,12 @@ export function trapDialogFocus(dialog: HTMLElement | null, event: KeyboardEvent
   const last = focusables[focusables.length - 1]!;
   const current = document.activeElement;
 
+  if (!(current instanceof Node) || !dialog.contains(current)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+    return;
+  }
+
   if (event.shiftKey && (current === first || current === dialog)) {
     event.preventDefault();
     last.focus();

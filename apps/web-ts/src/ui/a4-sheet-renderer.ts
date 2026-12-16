@@ -1,5 +1,6 @@
 import type { CompanyTheme, DocumentMeta, OrgNode } from '../domain/index.ts';
-import { buildOrgChartSvgParts } from '../layout/index.ts';
+import { buildOrgChartSvgParts, paginateTree } from '../layout/index.ts';
+import { renderEmptyStateHint } from './onboarding.ts';
 
 function setText(id: string, value: string): void {
   const el = document.getElementById(id);
@@ -38,6 +39,15 @@ export function renderA4Sheet(
   setText('docCargoRev', docMeta.reviewedRole);
   setText('docAprobado', docMeta.approvedBy);
   setText('docCargoApr', docMeta.approvedRole);
+  renderEmptyStateHint(orgTree);
+
+  const pageCount = paginateTree(orgTree).length;
+  setText(
+    'pageIndicator',
+    pageCount === 1
+      ? 'El organigrama ocupa 1 página A4'
+      : `El organigrama ocupa ${pageCount} páginas A4`,
+  );
 
   const tbody = document.getElementById('versionTableBody');
   if (tbody) {

@@ -10,9 +10,11 @@ import {
 } from '../domain/index.ts';
 
 const DB_NAME = 'sgc_orgchart_db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = 'workspaces';
+const PREFERENCES_STORE = 'preferences';
 const ACTIVE_KEY = 'active_workspace';
+const PREFERENCES_KEY = 'ui_preferences';
 const LEGACY_STORAGE_KEY = 'sgc_orgchart_v1';
 const FALLBACK_V2_KEY = 'sgc_orgchart_v2_fallback';
 const CORRUPT_KEY_PREFIX = 'sgc_orgchart_corrupt_';
@@ -25,6 +27,15 @@ export interface LoadWorkspaceResult {
 export interface WorkspaceStorage {
   loadWorkspace(): Promise<LoadWorkspaceResult>;
   saveWorkspace(workspace: MultiCompanyWorkspace): Promise<string | null>;
+}
+
+export interface StoragePreferences {
+  readonly onboardingDismissed: boolean;
+}
+
+export interface PreferencesStorage {
+  loadPreferences(): Promise<StoragePreferences>;
+  savePreferences(preferences: StoragePreferences): Promise<void>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -146,15 +157,43 @@ export function normalizeWorkspaceV2(raw: unknown): MultiCompanyWorkspace | null
 /**
  * Persistencia offline en IndexedDB con migración automática desde localStorage v1.
  */
-export class IndexedDbWorkspaceStorage implements WorkspaceStorage {
+export class IndexedDbWorkspaceStorage implements WorkspaceStorage, PreferencesStorage {
   private async getDb(): Promise<IDBPDatabase> {
     return openDB(DB_NAME, DB_VERSION, {
       upgrade(db) {
         if (!db.objectStoreNames.contains(STORE_NAME)) {
           db.createObjectStore(STORE_NAME);
         }
+        if (!db.objectStoreNames.contains(PREFERENCES_STORE)) {
+          db.createObjectStore(PREFERENCES_STORE);
+        }
       },
     });
+  }
+
+  public async loadPreferences(): Promise<StoragePreferences> {
+    try {
+      const db = await this.getDb();
+      const stored: unknown = await db.get(PREFERENCES_STORE, PREFERENCES_KEY);
+      return {
+        onboardingDismissed: isRecord(stored) && stored['onboardingDismissed'] === true,
+      };
+    } catch {
+      return { onboardingDismissed: false };
+    }
+  }
+
+  public async savePreferences(preferences: StoragePreferences): Promise<void> {
+    try {
+      const db = await this.getDb();
+      await db.put(
+        PREFERENCES_STORE,
+        { onboardingDismissed: preferences.onboardingDismissed === true },
+        PREFERENCES_KEY,
+      );
+    } catch {
+      // Las preferencias de UI son opcionales; se ignoran fallos de almacenamiento.
+    }
   }
 
   public async loadWorkspace(): Promise<LoadWorkspaceResult> {

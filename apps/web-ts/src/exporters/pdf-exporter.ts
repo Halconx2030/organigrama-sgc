@@ -1,10 +1,14 @@
 import { DEFAULT_COMPANY_THEME, type CompanyTheme, type DocumentMeta, type OrgNode } from '../domain/index.ts';
 import {
   BUS_OFFSET,
+  H_GAP,
   STAFF_H,
   computeAdaptiveFontSize,
   computeLayout,
+  paginateTree,
   wrapTextLines,
+  type LayoutResult,
+  type PageSlice,
   type PositionedNode,
 } from '../layout/index.ts';
 import { getSafeVersionTag, triggerBlobDownload } from './download.ts';
@@ -66,16 +70,33 @@ interface TreeTransform {
   readonly scale: number;
 }
 
-function buildTreeTransform(layoutWidth: number, layoutHeight: number): TreeTransform {
+function buildPageTransforms(layouts: readonly LayoutResult[]): TreeTransform[] {
+  const totalWidth =
+    layouts.reduce((sum, layout) => sum + layout.viewBox.width, 0) +
+    H_GAP * Math.max(layouts.length - 1, 0);
+  const totalHeight = layouts.reduce(
+    (max, layout) => Math.max(max, layout.viewBox.height),
+    0,
+  );
   const availableWidth = TREE_RIGHT - TREE_LEFT;
   const availableHeight = TREE_TOP - TREE_BOTTOM;
-  const scale = Math.min(availableWidth / Math.max(layoutWidth, 1), availableHeight / Math.max(layoutHeight, 1));
-  const offsetX = TREE_LEFT + (availableWidth - layoutWidth * scale) / 2;
-  return {
-    x: (value: number) => offsetX + value * scale,
-    y: (value: number) => TREE_TOP - value * scale,
-    scale,
-  };
+  const scale = Math.min(
+    availableWidth / Math.max(totalWidth, 1),
+    availableHeight / Math.max(totalHeight, 1),
+  );
+  const baseOffsetX = TREE_LEFT + (availableWidth - totalWidth * scale) / 2;
+
+  let cursorX = 0;
+  return layouts.map((layout) => {
+    const viewBox = layout.viewBox;
+    const offsetX = cursorX - viewBox.x;
+    cursorX += viewBox.width + H_GAP;
+    return {
+      x: (value: number) => baseOffsetX + (offsetX + value) * scale,
+      y: (value: number) => TREE_TOP - (value - viewBox.y) * scale,
+      scale,
+    };
+  });
 }
 
 function nodeFill(node: PositionedNode, theme: CompanyTheme): RgbColor {
@@ -156,39 +177,68 @@ function collectNodeCommands(node: PositionedNode, theme: CompanyTheme, transfor
   return commands;
 }
 
-function buildContentStream(orgTree: OrgNode, docMeta: DocumentMeta, theme: CompanyTheme): string {
-  const layout = computeLayout(orgTree);
-  const transform = buildTreeTransform(layout.viewBox.width, layout.viewBox.height);
+function buildContentStream(
+  slice: PageSlice,
+  totalPages: number,
+  docMeta: DocumentMeta,
+  theme: CompanyTheme,
+): string {
+  const pageNumber = slice.pageNumber;
   const commands: string[] = [
     '1 1 1 rg 0 0 842 595 re f',
     `BT /F2 13 Tf 0.059 0.09 0.165 rg 1 0 0 1 28 558 Tm ${pdfLiteral(docMeta.logo || 'SGC')} Tj ET`,
     `BT /F2 15 Tf 0.059 0.09 0.165 rg 1 0 0 1 300 558 Tm ${pdfLiteral('ORGANIGRAMA SGC')} Tj ET`,
-    `BT /F1 8 Tf 0.2 0.25 0.32 rg 1 0 0 1 660 562 Tm ${pdfLiteral(`Versión ${docMeta.version}  |  ${docMeta.date}`)} Tj ET`,
+    `BT /F1 8 Tf 0.2 0.25 0.32 rg 1 0 0 1 590 562 Tm ${pdfLiteral(`Versión ${docMeta.version}  |  ${docMeta.date}`)} Tj ET`,
+    `BT /F1 8 Tf 0.2 0.25 0.32 rg 1 0 0 1 735 562 Tm ${pdfLiteral(`Página ${pageNumber} de ${totalPages}`)} Tj ET`,
     '0.176 0.243 0.314 RG 0.8 w 28 545 m 814 545 l S',
     `BT /F1 7 Tf 0.35 0.4 0.47 rg 1 0 0 1 28 42 Tm ${pdfLiteral('Editor de Organigrama SGC - documento A4 horizontal generado sin conexión')} Tj ET`,
-    `BT /F1 7 Tf 0.35 0.4 0.47 rg 1 0 0 1 640 42 Tm ${pdfLiteral(`Elaborado por: ${docMeta.preparedBy}`)} Tj ET`,
   ];
-  commands.push(...collectConnectorCommands(layout.root, transform));
-  commands.push(...collectNodeCommands(layout.root, theme, transform));
+
+  if (pageNumber < totalPages) {
+    commands.push(
+      `BT /F1 7 Tf 0.35 0.4 0.47 rg 1 0 0 1 330 42 Tm ${pdfLiteral(`Continúa en página ${pageNumber + 1}`)} Tj ET`,
+    );
+  }
+  commands.push(
+    `BT /F1 7 Tf 0.35 0.4 0.47 rg 1 0 0 1 640 42 Tm ${pdfLiteral(`Elaborado por: ${docMeta.preparedBy}`)} Tj ET`,
+  );
+
+  const layouts = slice.roots.map((root) => computeLayout(root));
+  const transforms = buildPageTransforms(layouts);
+  layouts.forEach((layout, index) => {
+    const transform = transforms[index]!;
+    commands.push(...collectConnectorCommands(layout.root, transform));
+    commands.push(...collectNodeCommands(layout.root, theme, transform));
+  });
   return commands.join('\n');
 }
 
-/** Construye un documento PDF 1.4 real, vectorial y sin dependencias externas. */
+/** Construye un documento PDF 1.4 real, vectorial, multipágina y sin dependencias externas. */
 export function buildChartPdf(
   orgTree: OrgNode,
   docMeta: DocumentMeta,
   theme: CompanyTheme = DEFAULT_COMPANY_THEME,
 ): Uint8Array {
-  const content = buildContentStream(orgTree, docMeta, theme);
-  const contentLength = latin1Bytes(content).length;
-  const objects: readonly string[] = [
+  const slices = paginateTree(orgTree);
+  const pageCount = slices.length;
+  const pageObjectIds = slices.map((_, index) => 5 + index * 2);
+  const kids = pageObjectIds.map((id) => `${id} 0 R`).join(' ');
+
+  const objects: string[] = [
     '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>',
+    `<< /Type /Pages /Kids [${kids}] /Count ${pageCount} >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
-    `<< /Length ${contentLength} >>\nstream\n${content}\nendstream`,
   ];
+
+  slices.forEach((slice, index) => {
+    const content = buildContentStream(slice, pageCount, docMeta, theme);
+    const contentObjectId = 6 + index * 2;
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentObjectId} 0 R >>`,
+    );
+    objects.push(`<< /Length ${latin1Bytes(content).length} >>\nstream\n${content}\nendstream`);
+  });
 
   let pdf = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
   const offsets: number[] = [0];

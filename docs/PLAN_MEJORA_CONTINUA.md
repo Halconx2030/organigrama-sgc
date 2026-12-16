@@ -13,12 +13,12 @@
 
 | Indicador | Web-TS | Python |
 |---|---|---|
-| Tests | 64 (15 archivos) | 61 |
-| Cobertura líneas/statements | 93.45 % | 93.14 % |
-| Cobertura ramas | 87.53 % | — (no aplica al gate) |
-| Cobertura funciones | 97.29 % | — |
-| Umbral exigido | 85 % en 4 métricas | 85 % statements |
-| Lint / Tipado | ESLint OK · `tsc --noEmit` OK | Ruff OK · mypy `--strict` OK (42 archivos) |
+| Tests | 175 (27 archivos) | 95 |
+| Cobertura líneas/statements | ~99 % | 96.12 % |
+| Cobertura ramas | ~97 % | — (no aplica al gate) |
+| Cobertura funciones | ~99 % | — |
+| Umbral exigido | 90/88/90/90 (líneas/ramas/funciones/sentencias) | 95 % statements |
+| Lint / Tipado | ESLint OK · `tsc --noEmit` OK | Ruff OK · mypy `--strict` OK (51 archivos) |
 | Contrato | `shared/schemas` validado con Ajv 2020-12 | validado con `jsonschema` |
 | OpenAPI | — | SHA-256 `cce6c674…bfd19` = `openapi-freeze.json` |
 | Ejecutables | `releases/web-ts/` (16-dic 10:16) | `releases/python-sgc/` (16-dic 10:18) |
@@ -49,11 +49,11 @@
 | Q-02 | Cerrar huecos de cobertura Python (`routes_charts`, `routes_exports`, etc.) | Alta | M | 1 | Hecho (`e07000d`; 95.63 % statements; umbral 95 %) |
 | Q-03 | Test automático de congelación OpenAPI (hash vs `openapi-freeze.json`) | Alta | S | 1 | Hecho (`e07000d`) |
 | Q-04 | Test E2E real parametrizado y portable (Playwright) integrable en CI | Media | M | 1 | Hecho (`e07000d`; `ALL_E2E_PASSED` local; paso CI opcional en `workflow_dispatch`) |
-| P-01 | Exportación multipágina A4 con "Página X de N" | Alta | L | 2 | Pendiente |
-| P-02 | Buscador de cargos (Ctrl+F, sin acentos) y navegación por teclado en el SVG | Alta | M | 2 | Pendiente |
-| U-01 | Reorganizar la barra superior en menús desplegables | Media | S | 2 | Pendiente |
-| U-02 | Estados vacíos/onboarding e indicador "Guardado ✓" | Media | S | 2 | Pendiente |
-| U-03 | Auditoría de accesibilidad automatizada (axe-core) y correcciones | Media | S | 2 | Pendiente |
+| P-01 | Exportación multipágina A4 con "Página X de N" | Alta | L | 2 | Hecho: `layout/pagination.{ts,py}` con paridad, PDF multipágina ambos stacks, indicador de páginas, fixture `largeTree41` y CSS de salto de página |
+| P-02 | Buscador de cargos (Ctrl+F, sin acentos) y navegación por teclado en el SVG | Alta | M | 2 | Hecho: `ui/search-box.ts` / `ui/search.py`, ruta jerárquica, Ctrl+F y flechas/Enter en SVG; E2E actualizado a menús |
+| U-01 | Reorganizar la barra superior en menús desplegables | Media | S | 2 | Hecho: menús accesibles Archivo/Exportar/Ver en ambos stacks manteniendo IDs y textos existentes |
+| U-02 | Estados vacíos/onboarding e indicador "Guardado ✓" | Media | S | 2 | Hecho: `ui/onboarding.ts` / `ui/onboarding.py`, `ui/save-status.ts`, estado de guardado en store/servicio, preferencias IndexedDB v2 |
+| U-03 | Auditoría de accesibilidad automatizada (axe-core) y correcciones | Media | S | 2 | Hecho: `tests/ui/a11y.test.ts` con axe-core (0 violaciones), aria-labels de diálogos/inputs/modales y avisos accesibles |
 | P-03 | Titulares, dotación y vacantes por cargo (capa de dominio + UI + exportaciones) | Alta | L | 3 | Pendiente |
 | P-04 | Colapsar/expandir ramas con badge de descendientes ocultos | Media | M | 3 | Pendiente |
 | P-05 | Comparador visual de versiones (diff estructural) | Media | L | 3 | Pendiente |

@@ -11,6 +11,8 @@ from nicegui import ui as ui  # reexportado para pruebas que parchean ui.notify
 from sgc_orgchart.application.services import WorkspaceServiceContext
 
 from .a4_preview import build_a4_document_html
+from .onboarding import EMPTY_STATE_TEXT, is_empty_tree, render_onboarding_card
+from .search import SEARCH_SHORTCUT_SCRIPT, render_search_box
 from .theme import A4_CSS
 from .views import (
     ALLOWED_UPLOAD_SUFFIXES,
@@ -30,6 +32,7 @@ from .views import (
     _request_delete_chart,
     _run_refresh,
 )
+from .views.header import _render_save_status, _update_save_status
 
 __all__ = [
     "ALLOWED_UPLOAD_SUFFIXES",
@@ -60,6 +63,7 @@ def register_pages(context: WorkspaceServiceContext) -> None:
     def index_page() -> None:
         service = context.create_service()
         ui.add_head_html(f"<style>{A4_CSS}</style>")
+        ui.add_head_html(SEARCH_SHORTCUT_SCRIPT)
         zoom_state = {"value": 0.85}
 
         preview_container: ui.html | None = None
@@ -67,6 +71,8 @@ def register_pages(context: WorkspaceServiceContext) -> None:
         chart_select: ui.select | None = None
         delete_chart_btn: ui.button | None = None
         zoom_label: ui.label | None = None
+        save_status_label: ui.label | None = None
+        empty_hint: ui.label | None = None
 
         @ui.refreshable
         def inspector_panel() -> None:
@@ -85,6 +91,10 @@ def register_pages(context: WorkspaceServiceContext) -> None:
                 delete_chart_btn.set_enabled(len(service.active_company.charts) > 1)
             if zoom_label is not None:
                 zoom_label.text = f"{round(zoom_state['value'] * 100)}%"
+            if save_status_label is not None:
+                _update_save_status(save_status_label, service)
+            if empty_hint is not None:
+                empty_hint.set_visibility(is_empty_tree(service.active_chart.orgTree))
             if preview_container is not None:
                 preview_container.content = build_a4_document_html(
                     service.active_chart.orgTree,
@@ -100,11 +110,13 @@ def register_pages(context: WorkspaceServiceContext) -> None:
         ui.on("sgc_select_node", lambda e: _on_svg_node_click(e, service, refresh_all))
 
         with ui.header().classes(
-            "no-print bg-slate-900 text-white px-4 py-2 items-center justify-between"
+            "no-print bg-slate-900 text-white px-3 py-2 items-center justify-between "
+            "flex-wrap gap-2 min-w-0 overflow-x-auto"
         ):
-            with ui.row().classes("items-center gap-3"):
+            with ui.row().classes("items-center gap-3 min-w-0 flex-wrap"):
                 ui.label("SGC").classes("bg-sky-500 font-extrabold px-2.5 py-1 rounded text-base")
                 ui.label("Gestor de Organigrama SGC (Python)").classes("font-bold text-sm")
+                save_status_label = _render_save_status(service)
 
             company_select, chart_select, delete_chart_btn = _render_context_selectors(
                 service, refresh_all
@@ -112,9 +124,24 @@ def register_pages(context: WorkspaceServiceContext) -> None:
 
             zoom_label = _render_header_actions(service, zoom_state, refresh_all)
 
-        with ui.row().classes("w-full h-[calc(100vh-56px)] no-wrap overflow-hidden"):
+        with ui.row().classes(
+            "w-full h-[calc(100vh-56px)] no-wrap overflow-hidden min-w-0"
+        ):
             inspector_panel()
-            with ui.column().classes("flex-1 h-full bg-slate-200 p-6 overflow-auto items-center"):
+            with ui.column().classes(
+                "flex-1 h-full bg-slate-200 p-6 overflow-auto items-center min-w-0 gap-3"
+            ):
+                render_onboarding_card()
+                render_search_box(service, refresh_all)
+                empty_hint = (
+                    ui.label(EMPTY_STATE_TEXT)
+                    .props('id=emptyStateHint role=status aria-live=polite')
+                    .classes(
+                        "no-print w-full max-w-xl bg-amber-50 border border-amber-300 "
+                        "text-amber-900 rounded p-3 text-sm font-medium"
+                    )
+                )
+                empty_hint.set_visibility(is_empty_tree(service.active_chart.orgTree))
                 preview_container = ui.html(
                     build_a4_document_html(
                         service.active_chart.orgTree,

@@ -17,10 +17,34 @@
             "style": "primary",
             "type": "line",
             "children": [
-              { "id": "jefe-remu", "title": "JEFE DE REMUNERACIONES", "style": "primary", "type": "staff", "children": [] },
-              { "id": "adm-cert", "title": "ADMINISTRATIVO CERTIFICACIÓN", "style": "soft", "type": "line", "children": [] },
-              { "id": "analista-remu", "title": "ANALISTA REMUNERACIONES", "style": "primary", "type": "line", "children": [] },
-              { "id": "analista-rrhh", "title": "ANALISTA RRHH", "style": "primary", "type": "line", "children": [] }
+              {
+                "id": "jefe-remu",
+                "title": "JEFE DE REMUNERACIONES",
+                "style": "primary",
+                "type": "staff",
+                "children": []
+              },
+              {
+                "id": "adm-cert",
+                "title": "ADMINISTRATIVO CERTIFICACIÓN",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              },
+              {
+                "id": "analista-remu",
+                "title": "ANALISTA REMUNERACIONES",
+                "style": "primary",
+                "type": "line",
+                "children": []
+              },
+              {
+                "id": "analista-rrhh",
+                "title": "ANALISTA RRHH",
+                "style": "primary",
+                "type": "line",
+                "children": []
+              }
             ]
           },
           {
@@ -29,7 +53,13 @@
             "style": "primary",
             "type": "line",
             "children": [
-              { "id": "adm-rrhh", "title": "ADMINISTRATIVO RRHH", "style": "primary", "type": "line", "children": [] }
+              {
+                "id": "adm-rrhh",
+                "title": "ADMINISTRATIVO RRHH",
+                "style": "primary",
+                "type": "line",
+                "children": []
+              }
             ]
           }
         ]
@@ -40,8 +70,20 @@
         "style": "primary",
         "type": "line",
         "children": [
-          { "id": "exp-prev", "title": "EXPERTO PREVENCIÓN DE RIESGOS", "style": "primary", "type": "line", "children": [] },
-          { "id": "asist-prev", "title": "ASISTENTE PREVENCIÓN RIESGOS", "style": "primary", "type": "line", "children": [] }
+          {
+            "id": "exp-prev",
+            "title": "EXPERTO PREVENCIÓN DE RIESGOS",
+            "style": "primary",
+            "type": "line",
+            "children": []
+          },
+          {
+            "id": "asist-prev",
+            "title": "ASISTENTE PREVENCIÓN RIESGOS",
+            "style": "primary",
+            "type": "line",
+            "children": []
+          }
         ]
       },
       {
@@ -56,8 +98,20 @@
             "style": "primary",
             "type": "line",
             "children": [
-              { "id": "analista-fin", "title": "ANALISTA FINANZAS", "style": "primary", "type": "staff", "children": [] },
-              { "id": "secretaria", "title": "SECRETARIA", "style": "soft", "type": "line", "children": [] }
+              {
+                "id": "analista-fin",
+                "title": "ANALISTA FINANZAS",
+                "style": "primary",
+                "type": "staff",
+                "children": []
+              },
+              {
+                "id": "secretaria",
+                "title": "SECRETARIA",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              }
             ]
           }
         ]
@@ -74,7 +128,13 @@
             "style": "primary",
             "type": "line",
             "children": [
-              { "id": "asist-op", "title": "ASISTENTE OPERACIONES", "style": "primary", "type": "staff", "children": [] },
+              {
+                "id": "asist-op",
+                "title": "ASISTENTE OPERACIONES",
+                "style": "primary",
+                "type": "staff",
+                "children": []
+              },
               {
                 "id": "sup-zonal",
                 "title": "SUPERVISOR ZONAL ADMINISTRADOR DE CONTRATO / CLUSTER",
@@ -87,7 +147,13 @@
                     "style": "soft",
                     "type": "line",
                     "children": [
-                      { "id": "aux-op", "title": "AUXILIARES / OPERARIOS", "style": "soft", "type": "line", "children": [] }
+                      {
+                        "id": "aux-op",
+                        "title": "AUXILIARES / OPERARIOS",
+                        "style": "soft",
+                        "type": "line",
+                        "children": []
+                      }
                     ]
                   }
                 ]
@@ -102,7 +168,13 @@
         "style": "primary",
         "type": "line",
         "children": [
-          { "id": "asist-com", "title": "ASISTENTE COMERCIAL", "style": "primary", "type": "line", "children": [] }
+          {
+            "id": "asist-com",
+            "title": "ASISTENTE COMERCIAL",
+            "style": "primary",
+            "type": "line",
+            "children": []
+          }
         ]
       },
       {
@@ -111,8 +183,20 @@
         "style": "primary",
         "type": "line",
         "children": [
-          { "id": "analista-asist", "title": "ANALISTA DE ASISTENCIA", "style": "primary", "type": "staff", "children": [] },
-          { "id": "adm-asist", "title": "ADM. CONTROL ASISTENCIA", "style": "primary", "type": "line", "children": [] }
+          {
+            "id": "analista-asist",
+            "title": "ANALISTA DE ASISTENCIA",
+            "style": "primary",
+            "type": "staff",
+            "children": []
+          },
+          {
+            "id": "adm-asist",
+            "title": "ADM. CONTROL ASISTENCIA",
+            "style": "primary",
+            "type": "line",
+            "children": []
+          }
         ]
       }
     ]
@@ -129,10 +213,30 @@
     "approvedBy": "Ariel Maturana",
     "approvedRole": "Gerente General",
     "versions": [
-      { "ver": "01", "desc": "Creación", "resp": "Ana Navarrete", "date": "01-03-2024" },
-      { "ver": "02", "desc": "Creación Dpto. Control y Gestión de Asistencia / Cambio Encargado de Turno", "resp": "Ana Navarrete", "date": "03-03-2025" },
-      { "ver": "03", "desc": "Eliminación cargo KAM", "resp": "Ana Navarrete", "date": "01-03-2026" },
-      { "ver": "04", "desc": "Incorporación cargo Sub Gerente de Operaciones", "resp": "Ana Navarrete", "date": "Actualizado" }
+      {
+        "ver": "01",
+        "desc": "Creación",
+        "resp": "Ana Navarrete",
+        "date": "01-03-2024"
+      },
+      {
+        "ver": "02",
+        "desc": "Creación Dpto. Control y Gestión de Asistencia / Cambio Encargado de Turno",
+        "resp": "Ana Navarrete",
+        "date": "03-03-2025"
+      },
+      {
+        "ver": "03",
+        "desc": "Eliminación cargo KAM",
+        "resp": "Ana Navarrete",
+        "date": "01-03-2026"
+      },
+      {
+        "ver": "04",
+        "desc": "Incorporación cargo Sub Gerente de Operaciones",
+        "resp": "Ana Navarrete",
+        "date": "Actualizado"
+      }
     ]
   },
   "stressTree5Levels": {
@@ -141,15 +245,33 @@
     "style": "primary",
     "type": "line",
     "children": [
-      { "id": "staff-legal", "title": "ASESORÍA LEGAL", "style": "soft", "type": "staff", "children": [] },
-      { "id": "staff-calidad", "title": "AUDITORÍA INTERNA SGC", "style": "highlight", "type": "staff", "children": [] },
+      {
+        "id": "staff-legal",
+        "title": "ASESORÍA LEGAL",
+        "style": "soft",
+        "type": "staff",
+        "children": []
+      },
+      {
+        "id": "staff-calidad",
+        "title": "AUDITORÍA INTERNA SGC",
+        "style": "highlight",
+        "type": "staff",
+        "children": []
+      },
       {
         "id": "dir-ops",
         "title": "GERENCIA DE OPERACIONES",
         "style": "primary",
         "type": "line",
         "children": [
-          { "id": "staff-ops-1", "title": "ANALISTA DE DATOS", "style": "soft", "type": "staff", "children": [] },
+          {
+            "id": "staff-ops-1",
+            "title": "ANALISTA DE DATOS",
+            "style": "soft",
+            "type": "staff",
+            "children": []
+          },
           {
             "id": "jefe-planta",
             "title": "JEFE DE PLANTA INDUSTRIAL",
@@ -162,8 +284,20 @@
                 "style": "primary",
                 "type": "line",
                 "children": [
-                  { "id": "op-a1", "title": "OPERADOR DE LÍNEA A1", "style": "soft", "type": "line", "children": [] },
-                  { "id": "op-a2", "title": "OPERADOR DE LÍNEA A2", "style": "soft", "type": "line", "children": [] }
+                  {
+                    "id": "op-a1",
+                    "title": "OPERADOR DE LÍNEA A1",
+                    "style": "soft",
+                    "type": "line",
+                    "children": []
+                  },
+                  {
+                    "id": "op-a2",
+                    "title": "OPERADOR DE LÍNEA A2",
+                    "style": "soft",
+                    "type": "line",
+                    "children": []
+                  }
                 ]
               },
               {
@@ -172,7 +306,13 @@
                 "style": "primary",
                 "type": "line",
                 "children": [
-                  { "id": "op-b1", "title": "OPERADOR DE LÍNEA B1", "style": "soft", "type": "line", "children": [] }
+                  {
+                    "id": "op-b1",
+                    "title": "OPERADOR DE LÍNEA B1",
+                    "style": "soft",
+                    "type": "line",
+                    "children": []
+                  }
                 ]
               }
             ]
@@ -185,8 +325,20 @@
         "style": "highlight",
         "type": "line",
         "children": [
-          { "id": "staff-mkt", "title": "DISEÑO Y COMUNICACIONES", "style": "soft", "type": "staff", "children": [] },
-          { "id": "jefe-ventas", "title": "JEFE DE VENTAS NACIONALES", "style": "primary", "type": "line", "children": [] }
+          {
+            "id": "staff-mkt",
+            "title": "DISEÑO Y COMUNICACIONES",
+            "style": "soft",
+            "type": "staff",
+            "children": []
+          },
+          {
+            "id": "jefe-ventas",
+            "title": "JEFE DE VENTAS NACIONALES",
+            "style": "primary",
+            "type": "line",
+            "children": []
+          }
         ]
       }
     ]
@@ -199,7 +351,13 @@
       "style": "primary",
       "type": "line",
       "children": [
-        { "id": "area-1", "title": "CALIDAD", "style": "highlight", "type": "line", "children": [] }
+        {
+          "id": "area-1",
+          "title": "CALIDAD",
+          "style": "highlight",
+          "type": "line",
+          "children": []
+        }
       ]
     },
     "docMeta": {
@@ -214,8 +372,18 @@
       "aprobado": "Carlos Díaz",
       "cargoApr": "Gerente General",
       "versions": [
-        { "ver": "01", "desc": "Inicial", "resp": "Juan Pérez", "date": "01-01-2025" },
-        { "ver": "02", "desc": "Revisión anual", "resp": "María Soto", "date": "15-10-2025" }
+        {
+          "ver": "01",
+          "desc": "Inicial",
+          "resp": "Juan Pérez",
+          "date": "01-01-2025"
+        },
+        {
+          "ver": "02",
+          "desc": "Revisión anual",
+          "resp": "María Soto",
+          "date": "15-10-2025"
+        }
       ]
     }
   },
@@ -231,7 +399,13 @@
         "style": "primary",
         "type": "staff",
         "children": [
-          { "id": "forbidden-child", "title": "HIJO ILEGAL DE STAFF", "style": "soft", "type": "line", "children": [] }
+          {
+            "id": "forbidden-child",
+            "title": "HIJO ILEGAL DE STAFF",
+            "style": "soft",
+            "type": "line",
+            "children": []
+          }
         ]
       },
       {
@@ -240,6 +414,310 @@
         "style": "soft",
         "type": "line",
         "children": []
+      }
+    ]
+  },
+  "largeTree41": {
+    "id": "lrg-root",
+    "title": "GERENTE GENERAL CORPORATIVO",
+    "style": "primary",
+    "type": "line",
+    "children": [
+      {
+        "id": "lrg-dept-1",
+        "title": "GERENTE DE AREA GESTION 1",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "lrg-team-1-1",
+            "title": "JEFE DE EQUIPO GESTION 1-1",
+            "style": "primary",
+            "type": "line",
+            "children": [
+              {
+                "id": "lrg-m1-1",
+                "title": "ANALISTA GESTION 1-1-1",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              },
+              {
+                "id": "lrg-m1-2",
+                "title": "ANALISTA GESTION 1-1-2",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "lrg-team-1-2",
+            "title": "JEFE DE EQUIPO GESTION 1-2",
+            "style": "primary",
+            "type": "line",
+            "children": [
+              {
+                "id": "lrg-m2-1",
+                "title": "ANALISTA GESTION 1-2-1",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              },
+              {
+                "id": "lrg-m2-2",
+                "title": "ANALISTA GESTION 1-2-2",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "lrg-team-1-3",
+            "title": "JEFE DE EQUIPO GESTION 1-3",
+            "style": "primary",
+            "type": "line",
+            "children": [
+              {
+                "id": "lrg-m3-1",
+                "title": "ANALISTA GESTION 1-3-1",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              },
+              {
+                "id": "lrg-m3-2",
+                "title": "ANALISTA GESTION 1-3-2",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "lrg-dept-2",
+        "title": "GERENTE DE AREA GESTION 2",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "lrg-team-2-1",
+            "title": "JEFE DE EQUIPO GESTION 2-1",
+            "style": "primary",
+            "type": "line",
+            "children": [
+              {
+                "id": "lrg-m4-1",
+                "title": "ANALISTA GESTION 2-1-1",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              },
+              {
+                "id": "lrg-m4-2",
+                "title": "ANALISTA GESTION 2-1-2",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "lrg-team-2-2",
+            "title": "JEFE DE EQUIPO GESTION 2-2",
+            "style": "primary",
+            "type": "line",
+            "children": [
+              {
+                "id": "lrg-m5-1",
+                "title": "ANALISTA GESTION 2-2-1",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              },
+              {
+                "id": "lrg-m5-2",
+                "title": "ANALISTA GESTION 2-2-2",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "lrg-team-2-3",
+            "title": "JEFE DE EQUIPO GESTION 2-3",
+            "style": "primary",
+            "type": "line",
+            "children": [
+              {
+                "id": "lrg-m6-1",
+                "title": "ANALISTA GESTION 2-3-1",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              },
+              {
+                "id": "lrg-m6-2",
+                "title": "ANALISTA GESTION 2-3-2",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "lrg-dept-3",
+        "title": "GERENTE DE AREA GESTION 3",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "lrg-team-3-1",
+            "title": "JEFE DE EQUIPO GESTION 3-1",
+            "style": "primary",
+            "type": "line",
+            "children": [
+              {
+                "id": "lrg-m7-1",
+                "title": "ANALISTA GESTION 3-1-1",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              },
+              {
+                "id": "lrg-m7-2",
+                "title": "ANALISTA GESTION 3-1-2",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "lrg-team-3-2",
+            "title": "JEFE DE EQUIPO GESTION 3-2",
+            "style": "primary",
+            "type": "line",
+            "children": [
+              {
+                "id": "lrg-m8-1",
+                "title": "ANALISTA GESTION 3-2-1",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              },
+              {
+                "id": "lrg-m8-2",
+                "title": "ANALISTA GESTION 3-2-2",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "lrg-team-3-3",
+            "title": "JEFE DE EQUIPO GESTION 3-3",
+            "style": "primary",
+            "type": "line",
+            "children": [
+              {
+                "id": "lrg-m9-1",
+                "title": "ANALISTA GESTION 3-3-1",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              },
+              {
+                "id": "lrg-m9-2",
+                "title": "ANALISTA GESTION 3-3-2",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "lrg-dept-4",
+        "title": "GERENTE DE AREA GESTION 4",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "lrg-team-4-1",
+            "title": "JEFE DE EQUIPO GESTION 4-1",
+            "style": "primary",
+            "type": "line",
+            "children": [
+              {
+                "id": "lrg-m10-1",
+                "title": "ANALISTA GESTION 4-1-1",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              },
+              {
+                "id": "lrg-m10-2",
+                "title": "ANALISTA GESTION 4-1-2",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "lrg-team-4-2",
+            "title": "JEFE DE EQUIPO GESTION 4-2",
+            "style": "primary",
+            "type": "line",
+            "children": [
+              {
+                "id": "lrg-m11-1",
+                "title": "ANALISTA GESTION 4-2-1",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              },
+              {
+                "id": "lrg-m11-2",
+                "title": "ANALISTA GESTION 4-2-2",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "lrg-team-4-3",
+            "title": "JEFE DE EQUIPO GESTION 4-3",
+            "style": "primary",
+            "type": "line",
+            "children": [
+              {
+                "id": "lrg-m12-1",
+                "title": "ANALISTA GESTION 4-3-1",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              },
+              {
+                "id": "lrg-m12-2",
+                "title": "ANALISTA GESTION 4-3-2",
+                "style": "soft",
+                "type": "line",
+                "children": []
+              }
+            ]
+          }
+        ]
       }
     ]
   }

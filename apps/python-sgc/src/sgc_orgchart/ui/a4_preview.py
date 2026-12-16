@@ -5,6 +5,7 @@ from __future__ import annotations
 from html import escape
 
 from sgc_orgchart.domain.models import CompanyTheme, DocumentMeta, OrgNode
+from sgc_orgchart.layout.pagination import paginate_tree
 from sgc_orgchart.layout.svg_builder import build_org_chart_svg
 
 
@@ -31,6 +32,10 @@ def build_a4_document_html(
     else:
         logo_html = f"<span>{escape(doc_meta.logo)}</span>"
 
+    page_count = len(paginate_tree(org_tree))
+    page_word = "página" if page_count == 1 else "páginas"
+    page_indicator = f"El organigrama ocupa {page_count} {page_word} A4"
+
     visible_versions = doc_meta.versions[-4:]
     version_rows: list[str] = []
     for idx, entry in enumerate(visible_versions):
@@ -43,7 +48,9 @@ def build_a4_document_html(
         )
 
     return f"""
-<div class="a4-sheet" id="a4Sheet">
+<div class="a4-sheet" id="a4Sheet" aria-label="Hoja A4 del organigrama SGC">
+  <div id="pageIndicator" class="page-indicator" role="status" aria-live="polite"
+      aria-label="Indicador de páginas A4">{escape(page_indicator)}</div>
   <table class="sgc-table" style="flex-shrink:0;">
     <tbody>
       <tr>

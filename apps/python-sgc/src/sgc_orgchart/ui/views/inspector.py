@@ -35,7 +35,7 @@ def _render_inspector_content(
 
     with ui.column().classes(
         "no-print w-80 h-full bg-white border-r p-4 overflow-y-auto shrink-0 gap-3"
-    ):
+    ).props('data-inspector tabindex=-1 aria-label="Inspector de cargo"'):
         ui.label("INSPECTOR DE CARGO / ÁREA").classes("text-xs font-bold text-slate-500")
         node_opts = collect_all_nodes(tree)
 
@@ -118,7 +118,7 @@ def _render_inspector_content(
             label="Importar JSON / Excel",
             on_upload=lambda e: _handle_upload(e, service, on_refresh),
             auto_upload=True,
-        ).classes("w-full")
+        ).props('data-import-upload aria-label="Importar JSON / Excel"').classes("w-full")
 
 
 def _render_hierarchy_controls(

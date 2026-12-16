@@ -197,9 +197,9 @@ def test_web_ts_e2e(page: Page) -> None:
         _wait_node_count(page, before_count + 2)
         page.click("#btnRedo")
         _wait_node_count(page, before_count + 1)
-        page.click("#btnZoomOut")
-        page.click("#btnZoomIn")
-        page.click("#btnZoomFit")
+        for zoom_action in ("#btnZoomOut", "#btnZoomIn", "#btnZoomFit"):
+            page.click("#menuVerBtn")
+            page.click(zoom_action)
 
         # 5. Modal SGC
         page.click("#btnOpenMeta")
@@ -235,22 +235,17 @@ def test_web_ts_e2e(page: Page) -> None:
         )
         assert page.is_disabled("#btnDeleteChart")
 
-        # 7. Descargas reales (JSON, Multi, SVG, PNG)
-        with page.expect_download() as dl_json:
-            page.click("#btnExportJson")
-        _verify_download(dl_json.value, b"{", "Web-TS JSON")
-
-        with page.expect_download() as dl_multi:
-            page.click("#btnExportWorkspace")
-        _verify_download(dl_multi.value, b"{", "Web-TS Multi")
-
-        with page.expect_download() as dl_svg:
-            page.click("#btnExportSvg")
-        _verify_download(dl_svg.value, b"<?xml", "Web-TS SVG")
-
-        with page.expect_download() as dl_png:
-            page.click("#btnExportPng")
-        _verify_download(dl_png.value, b"\x89PNG", "Web-TS PNG")
+        # 7. Descargas reales (JSON, Multi, SVG, PNG) desde los menús accesibles
+        for menu_trigger, action_id, prefix, tag in (
+            ("#menuArchivoBtn", "#btnExportJson", b"{", "Web-TS JSON"),
+            ("#menuArchivoBtn", "#btnExportWorkspace", b"{", "Web-TS Multi"),
+            ("#menuExportarBtn", "#btnExportSvg", b"<?xml", "Web-TS SVG"),
+            ("#menuExportarBtn", "#btnExportPng", b"\x89PNG", "Web-TS PNG"),
+        ):
+            page.click(menu_trigger)
+            with page.expect_download() as dl:
+                page.click(action_id)
+            _verify_download(dl.value, prefix, tag)
 
         if external_reqs:
             raise AssertionError(f"[Web-TS] Peticiones externas detectadas: {external_reqs}")
@@ -332,10 +327,14 @@ def test_python_exe_e2e(page: Page) -> None:
             page.get_by_role("button", name="Rehacer").click()
             time.sleep(0.3)
             assert page.locator("#orgSvg .node-group").count() == before_count
-            page.get_by_role("button", name="Ajustar").click()
+            page.get_by_role("button", name="Menú Ver", exact=True).click()
+            time.sleep(0.3)
+            page.get_by_role("button", name="Ajustar", exact=True).click()
 
             # 6. Modal Datos SGC
-            page.get_by_role("button", name="Datos SGC").click()
+            page.get_by_role("button", name="Menú Archivo", exact=True).click()
+            time.sleep(0.3)
+            page.get_by_role("button", name="Datos SGC", exact=True).click()
             time.sleep(0.3)
             page.get_by_role("button", name="+ Agregar Registro").click()
             time.sleep(0.2)
@@ -349,30 +348,39 @@ def test_python_exe_e2e(page: Page) -> None:
             page.get_by_role("button", name="+ Crear y Activar Empresa").click()
             time.sleep(0.5)
 
-            page.get_by_role("button", name="+", exact=True).first.click()
+            page.get_by_role("button", name="Nuevo organigrama", exact=True).click()
             time.sleep(0.4)
-            page.get_by_role("button", name="Renombrar", exact=True).click()
+            page.get_by_role("button", name="Renombrar organigrama", exact=True).click()
             time.sleep(0.3)
             page.get_by_label("Nombre del Organigrama").fill("Organigrama Planta Sur")
             page.get_by_role("button", name="Guardar Nombre", exact=True).click()
             time.sleep(0.4)
-            page.get_by_role("button", name="Borrar", exact=True).click()
+            page.get_by_role("button", name="Borrar organigrama", exact=True).click()
             time.sleep(0.2)
             page.get_by_role("button", name="Confirmar", exact=True).click()
             time.sleep(0.4)
-            assert page.get_by_role("button", name="Borrar", exact=True).is_disabled()
+            assert page.get_by_role("button", name="Borrar organigrama", exact=True).is_disabled()
 
-            # 8. Descargas reales (SVG, PNG, Excel, PDF, JSON, Multi)
-            for btn_name, prefix, tag in [
-                ("SVG", b"<?xml", "Py-Exe SVG"),
-                ("PNG", b"\x89PNG", "Py-Exe PNG"),
-                ("Excel", b"PK", "Py-Exe Excel"),
-                ("Exportar PDF", b"%PDF-", "Py-Exe PDF"),
-                ("Guardar JSON", b"{", "Py-Exe JSON"),
-                ("Respaldo Multi", b"{", "Py-Exe Multi"),
+            # 8. Descargas reales (SVG, PNG, Excel, PDF, JSON, Multi) desde menús
+            for menu_label, btn_name, prefix, tag in [
+                ("Menú Exportar", "SVG", b"<?xml", "Py-Exe SVG"),
+                ("Menú Exportar", "PNG", b"\x89PNG", "Py-Exe PNG"),
+                ("Menú Exportar", "Excel", b"PK", "Py-Exe Excel"),
+                (None, "Exportar PDF", b"%PDF-", "Py-Exe PDF"),
+                ("Menú Archivo", "Guardar JSON", b"{", "Py-Exe JSON"),
+                ("Menú Archivo", "Respaldo Multi", b"{", "Py-Exe Multi"),
             ]:
+                if menu_label is not None:
+                    page.get_by_role("button", name=menu_label, exact=True).click()
+                    time.sleep(0.3)
                 with page.expect_download() as dl:
-                    page.get_by_role("button", name=btn_name, exact=True).click()
+                    if menu_label is None:
+                        page.locator("button:visible").filter(has_text="Exportar PDF").first.click()
+                    else:
+                        menu_name = menu_label.removeprefix("Menú ")
+                        page.get_by_role("menu", name=menu_name).get_by_role(
+                            "button", name=btn_name, exact=True
+                        ).click()
                 _verify_download(dl.value, prefix, tag)
 
             if console_errors:

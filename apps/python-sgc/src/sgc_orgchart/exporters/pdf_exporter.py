@@ -17,8 +17,9 @@ from reportlab.pdfgen.canvas import Canvas
 
 from sgc_orgchart.domain.defaults import DEFAULT_COMPANY_THEME
 from sgc_orgchart.domain.models import CompanyTheme, DocumentMeta, OrgNode
-from sgc_orgchart.layout.constants import BOX_H, BUS_OFFSET, STAFF_H, STAFF_W
+from sgc_orgchart.layout.constants import BOX_H, BUS_OFFSET, H_GAP, STAFF_H, STAFF_W
 from sgc_orgchart.layout.metrics import PositionedNode, compute_layout
+from sgc_orgchart.layout.pagination import paginate_tree
 from sgc_orgchart.layout.text_fit import compute_adaptive_font_size, wrap_text_lines
 
 
@@ -94,7 +95,14 @@ def _decode_logo_image(data_url: str) -> ImageReader | None:
         return None
 
 
-def _draw_sgc_header(c: Canvas, meta: DocumentMeta, page_w: float, page_h: float) -> float:
+def _draw_sgc_header(
+    c: Canvas,
+    meta: DocumentMeta,
+    page_w: float,
+    page_h: float,
+    page_num: int = 1,
+    total_pages: int = 1,
+) -> float:
     margin_x = 9 * mm
     top_y = page_h - 7 * mm
     usable_w = page_w - 2 * margin_x
@@ -156,7 +164,11 @@ def _draw_sgc_header(c: Canvas, meta: DocumentMeta, page_w: float, page_h: float
     c.setFont(FONT_REGULAR, 7)
     c.drawString(col_right_x + 2 * mm, mid_y + 5.5 * mm, f"VERSIÓN: {meta.version}")
     c.drawString(col_right_x + 2 * mm, mid_y + 2 * mm, f"FECHA: {meta.date}")
-    c.drawString(col_right_x + col_ver_w + 2 * mm, mid_y + 4 * mm, "PÁGINA: 1 de 1")
+    c.drawString(
+        col_right_x + col_ver_w + 2 * mm,
+        mid_y + 4 * mm,
+        f"PÁGINA: {page_num} de {total_pages}",
+    )
 
     # Firmas Elaborado / Revisado / Aprobado
     sig_w = (usable_w - col_logo_w - col_title_w) / 3.0
@@ -237,6 +249,27 @@ def _draw_sgc_footer(c: Canvas, meta: DocumentMeta, page_w: float) -> float:
         "La impresión o copia de este documento constituye una Copia No Controlada.",
     )
     return bottom_y + total_h
+
+
+def _draw_continued_footer(c: Canvas, page_w: float, next_page: int) -> float:
+    """Pie reducido para páginas intermedias con aviso de continuación."""
+    margin_x = 9 * mm
+    bottom_y = 7 * mm
+    usable_w = page_w - 2 * margin_x
+
+    c.setStrokeColor(colors.HexColor("#475569"))
+    c.setLineWidth(0.6)
+    c.line(margin_x, bottom_y + 5.5 * mm, margin_x + usable_w, bottom_y + 5.5 * mm)
+
+    c.setFillColor(colors.HexColor("#475569"))
+    c.setFont(FONT_OBLIQUE, 6.5)
+    c.drawString(margin_x, bottom_y + 1.5 * mm, f"Continúa en página {next_page}")
+    c.drawRightString(
+        margin_x + usable_w,
+        bottom_y + 1.5 * mm,
+        "La impresión o copia de este documento constituye una Copia No Controlada.",
+    )
+    return bottom_y + 8 * mm
 
 
 def _draw_pdf_box(
@@ -330,26 +363,55 @@ def export_to_pdf(
     doc_meta: DocumentMeta,
     theme: CompanyTheme | None = None,
 ) -> bytes:
-    """Genera un PDF A4 Horizontal vectorial determinista con encabezado y pie SGC."""
+    """Genera un PDF A4 Horizontal vectorial multipágina con encabezado y pie SGC."""
     active_theme = theme or DEFAULT_COMPANY_THEME
     page_w, page_h = landscape(A4)
     buf = BytesIO()
     c = Canvas(buf, pagesize=(page_w, page_h))
 
-    header_bottom = _draw_sgc_header(c, doc_meta, page_w, page_h)
-    footer_top = _draw_sgc_footer(c, doc_meta, page_w)
-
+    pages = paginate_tree(org_tree)
+    total_pages = len(pages)
     margin_x = 9 * mm
     avail_w = page_w - 2 * margin_x
-    avail_h = max(40.0, header_bottom - footer_top - 6 * mm)
 
-    layout = compute_layout(org_tree)
-    vb = layout.view_box
-    scale = min(avail_w / vb.width, avail_h / vb.height)
-    origin_x = margin_x + (avail_w - vb.width * scale) / 2.0
-    origin_top_y = footer_top + 3 * mm + (avail_h + vb.height * scale) / 2.0
+    for page in pages:
+        page_num = page.page_number
+        header_bottom = _draw_sgc_header(
+            c, doc_meta, page_w, page_h, page_num, total_pages
+        )
+        if page_num == total_pages:
+            footer_top = _draw_sgc_footer(c, doc_meta, page_w)
+        else:
+            footer_top = _draw_continued_footer(c, page_w, page_num + 1)
 
-    _draw_pdf_tree(c, layout.root, active_theme, origin_x, origin_top_y, vb.x, scale)
-    c.showPage()
+        avail_h = max(40.0, header_bottom - footer_top - 6 * mm)
+        layouts = [compute_layout(root) for root in page.roots]
+        combined_width = sum(layout.view_box.width for layout in layouts)
+        if len(layouts) > 1:
+            combined_width += H_GAP * (len(layouts) - 1)
+        combined_height = max(layout.view_box.height for layout in layouts)
+
+        scale = min(avail_w / combined_width, avail_h / combined_height)
+        scaled_width = combined_width * scale
+        scaled_height = combined_height * scale
+        origin_x = margin_x + (avail_w - scaled_width) / 2.0
+        origin_top_y = footer_top + 3 * mm + (avail_h + scaled_height) / 2.0
+
+        cursor_x = origin_x
+        for layout in layouts:
+            vb = layout.view_box
+            _draw_pdf_tree(
+                c,
+                layout.root,
+                active_theme,
+                cursor_x,
+                origin_top_y,
+                vb.x,
+                scale,
+            )
+            cursor_x += (vb.width + H_GAP) * scale
+
+        c.showPage()
+
     c.save()
     return buf.getvalue()

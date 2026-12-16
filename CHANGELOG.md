@@ -14,11 +14,19 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Test de contrato de congelación OpenAPI (`tests/contract/test_openapi_freeze.py`).
 - Extra opcional `[e2e]` con Playwright y E2E portable (`SGC_E2E_ARTIFACTS`, detección Edge/Chrome/Chromium).
 - Módulos `ui/views/*` en Python (fachada `ui/pages.py` reducida de 715 a 126 líneas).
+- Exportación PDF multipágina A4 con numeración "Página X de N", pie de continuación y paginación determinista por subárboles (`layout/pagination.ts` y `layout/pagination.py`, fixture compartido `largeTree41`) en ambos stacks.
+- Buscador de cargos con Ctrl+F sin distinción de acentos, ruta jerárquica y selección/centrado en ambos stacks; navegación del organigrama por teclado con flechas y Enter en el SVG.
+- Menús accesibles Archivo / Exportar / Ver en la barra superior de ambas interfaces, conservando los controles existentes.
+- Tarjeta de onboarding descartable, aviso de estado vacío, indicador de páginas A4 e indicador "Guardado ✓" (con estados Guardando… / Error al guardar).
+- Auditoría de accesibilidad automatizada con axe-core en Web y etiquetas ARIA adicionales en diálogos, modales e inspector en ambos stacks.
+- Preferencias de UI en IndexedDB (versión 2) con almacén `preferences` para recordar el descarte del onboarding.
+- Pruebas nuevas Fase 2: Web 175 tests (~99 % líneas) y Python 95 tests (96.12 % statements), incluyendo paginación, búsqueda, onboarding, menús, estado de guardado y PDF multipágina.
 
 ### Cambiado
 - CI: `pytest -W error::ResourceWarning`, cubre 95 % en Python, verificación de congelación OpenAPI, job opcional de empaquetado Windows y E2E en `workflow_dispatch`.
 - Umbrales Web elevados a 90/88/90/90 (líneas/ramas/funciones/sentencias); eliminado ruido `Not implemented: navigation` en tests de exportadores.
-- E2E real sin rutas fijas de máquina; artefactos en carpeta temporal y puertos configurables.
+- E2E real sin rutas fijas de máquina; artefactos en carpeta temporal y puertos configurables, actualizado para abrir los menús desplegables.
+- Formulario de metadatos SGC en Python y Web con etiquetas ARIA en campos de versión y botones de eliminación.
 
 ## [2.0.0] - 2026-12-11
 

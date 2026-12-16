@@ -11,9 +11,13 @@ from .dialogs import (
     _open_rename_chart_dialog,
 )
 from .header import (
+    SAVE_STATUS_LABELS,
     _render_context_selectors,
     _render_header_actions,
+    _render_save_status,
     _request_delete_chart,
+    _update_save_status,
+    save_status_text,
 )
 from .inspector import (
     _on_svg_node_click,
@@ -31,6 +35,7 @@ __all__ = [
     "ALLOWED_UPLOAD_SUFFIXES",
     "MAX_EXCEL_UPLOAD_BYTES",
     "MAX_JSON_UPLOAD_BYTES",
+    "SAVE_STATUS_LABELS",
     "_add_version_draft",
     "_handle_upload",
     "_on_svg_node_click",
@@ -42,6 +47,9 @@ __all__ = [
     "_render_header_actions",
     "_render_hierarchy_controls",
     "_render_inspector_content",
+    "_render_save_status",
     "_request_delete_chart",
     "_run_refresh",
+    "_update_save_status",
+    "save_status_text",
 ]

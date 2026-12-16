@@ -36,6 +36,8 @@ import { HistoryManager } from './history.ts';
 
 export type StoreListener = (state: StoreSnapshot) => void;
 
+export type SaveStatus = 'saved' | 'saving' | 'error';
+
 export interface StoreSnapshot {
   readonly workspace: MultiCompanyWorkspace;
   readonly activeCompany: CompanyProfile;
@@ -43,6 +45,7 @@ export interface StoreSnapshot {
   readonly selectedNodeId: string;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
+  readonly saveStatus: SaveStatus;
 }
 
 export interface ActionFeedback {
@@ -64,6 +67,7 @@ export class WorkspaceStore {
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private saveQueue: Promise<void> = Promise.resolve();
   private saveErrorHandler: ((message: string) => void) | null = null;
+  private saveStatus: SaveStatus = 'saved';
 
   public constructor(initialWorkspace?: MultiCompanyWorkspace, storage: WorkspaceStorage | null = null) {
     this.workspace = initialWorkspace ?? createDefaultWorkspace();
@@ -115,6 +119,7 @@ export class WorkspaceStore {
       selectedNodeId: this.selectedNodeId,
       canUndo: this.history.canUndo(activeChart.chartId),
       canRedo: this.history.canRedo(activeChart.chartId),
+      saveStatus: this.saveStatus,
     };
   }
 
@@ -367,17 +372,23 @@ export class WorkspaceStore {
   }
 
   private commitAndNotify(): void {
-    this.scheduleSave();
-    this.notify();
+    const notifiedBySaveStatus = this.scheduleSave();
+    if (!notifiedBySaveStatus) this.notify();
   }
 
-  private scheduleSave(): void {
-    if (!this.storage) return;
+  private scheduleSave(): boolean {
+    if (!this.storage) return false;
     if (this.saveTimer !== null) clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => {
       this.saveTimer = null;
       this.enqueueSave();
     }, WorkspaceStore.SAVE_DEBOUNCE_MS);
+    if (this.saveStatus !== 'saving') {
+      this.saveStatus = 'saving';
+      this.notify();
+      return true;
+    }
+    return false;
   }
 
   private enqueueSave(): void {
@@ -386,12 +397,25 @@ export class WorkspaceStore {
     const snapshot = this.workspace;
     this.saveQueue = this.saveQueue
       .then(async () => {
+        this.setSaveStatus('saving');
         const warning = await storage.saveWorkspace(snapshot);
-        if (warning) this.saveErrorHandler?.(warning);
+        if (warning) {
+          this.saveErrorHandler?.(warning);
+          this.setSaveStatus('error');
+        } else {
+          this.setSaveStatus('saved');
+        }
       })
       .catch(() => {
         this.saveErrorHandler?.('No se pudo guardar el espacio de trabajo.');
+        this.setSaveStatus('error');
       });
+  }
+
+  private setSaveStatus(status: SaveStatus): void {
+    if (this.saveStatus === status) return;
+    this.saveStatus = status;
+    this.notify();
   }
 
   private notify(): void {

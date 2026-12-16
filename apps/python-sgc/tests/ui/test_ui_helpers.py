@@ -49,3 +49,31 @@ def test_build_a4_document_html_and_helpers() -> None:
     assert can_prev is True
     assert can_next is True
     assert get_sibling_move_state(chart.orgTree, "root") == (False, False)
+
+    assert "break-after: page" in A4_CSS
+    assert "page-break-after: always" in A4_CSS
+    assert ".page-indicator" in A4_CSS
+    assert 'id="pageIndicator"' in html_str
+    assert "El organigrama ocupa 1 página A4" in html_str
+    assert 'aria-label="Hoja A4 del organigrama SGC"' in html_str
+
+
+def test_build_a4_document_html_reports_multiple_pages() -> None:
+    import json
+    from pathlib import Path
+
+    from sgc_orgchart.domain import normalize_tree
+
+    golden_path = (
+        Path(__file__).resolve().parents[4] / "shared" / "schemas" / "golden-trees.json"
+    )
+    golden = json.loads(golden_path.read_text(encoding="utf-8"))
+    large_tree = normalize_tree(golden["largeTree41"])
+    assert large_tree is not None
+
+    ws = create_default_workspace()
+    company = get_active_company(ws)
+    chart = get_active_chart(ws)
+    html_str = build_a4_document_html(large_tree, chart.docMeta, "root", company.theme)
+    assert "páginas A4" in html_str
+    assert "El organigrama ocupa 1 página A4" not in html_str

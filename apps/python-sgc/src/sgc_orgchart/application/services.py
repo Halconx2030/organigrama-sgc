@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from threading import RLock
+from typing import Literal
 
 from sgc_orgchart.domain import (
     DEFAULT_META,
@@ -77,6 +78,7 @@ class OrgChartWorkspaceService:
         self._lock = lock or RLock()
         self._workspace = self._repo.load_workspace()
         self._selected_node_id = self._resolve_initial_selection()
+        self._save_status: Literal["saved", "saving", "error"] = "saved"
 
     @property
     def workspace(self) -> MultiCompanyWorkspace:
@@ -97,6 +99,11 @@ class OrgChartWorkspaceService:
     def selected_node_id(self) -> str:
         """Retorna el identificador del nodo actualmente seleccionado."""
         return self._selected_node_id
+
+    @property
+    def save_status(self) -> Literal["saved", "saving", "error"]:
+        """Retorna el último estado de persistencia del workspace."""
+        return self._save_status
 
     @property
     def can_undo(self) -> bool:
@@ -286,7 +293,7 @@ class OrgChartWorkspaceService:
                 theme=theme,
             )
             self._selected_node_id = self._resolve_initial_selection()
-            self._repo.save_workspace(self._workspace)
+            self._persist_workspace()
             return self.active_company
 
     def update_company_profile(
@@ -309,7 +316,7 @@ class OrgChartWorkspaceService:
                 default_logo_image=default_logo_image,
                 theme=theme,
             )
-            self._repo.save_workspace(self._workspace)
+            self._persist_workspace()
             return next(c for c in self._workspace.companies if c.companyId == company_id)
 
     def delete_company_profile(self, company_id: str) -> None:
@@ -320,14 +327,14 @@ class OrgChartWorkspaceService:
             for chart in company.charts:
                 self._history.clear_chart(chart.chartId)
             self._selected_node_id = self._resolve_initial_selection()
-            self._repo.save_workspace(self._workspace)
+            self._persist_workspace()
 
     def select_company(self, company_id: str) -> CompanyProfile:
         """Cambia la empresa activa."""
         with self._lock:
             self._workspace = switch_company(self._workspace, company_id)
             self._selected_node_id = self._resolve_initial_selection()
-            self._repo.save_workspace(self._workspace)
+            self._persist_workspace()
             return self.active_company
 
     def select_chart(self, chart_id: str) -> OrgChartEntry:
@@ -335,7 +342,7 @@ class OrgChartWorkspaceService:
         with self._lock:
             self._workspace = switch_chart(self._workspace, chart_id)
             self._selected_node_id = self._resolve_initial_selection()
-            self._repo.save_workspace(self._workspace)
+            self._persist_workspace()
             return self.active_chart
 
     def create_chart_entry(
@@ -350,7 +357,7 @@ class OrgChartWorkspaceService:
                 self._workspace, name, base_tree=base_tree, base_meta=base_meta
             )
             self._selected_node_id = self._resolve_initial_selection()
-            self._repo.save_workspace(self._workspace)
+            self._persist_workspace()
             return self.active_chart
 
     def duplicate_chart_entry(self, chart_id: str) -> OrgChartEntry:
@@ -358,14 +365,14 @@ class OrgChartWorkspaceService:
         with self._lock:
             self._workspace = duplicate_chart(self._workspace, chart_id)
             self._selected_node_id = self._resolve_initial_selection()
-            self._repo.save_workspace(self._workspace)
+            self._persist_workspace()
             return self.active_chart
 
     def rename_chart_entry(self, chart_id: str, new_name: str) -> OrgChartEntry:
         """Renombra un organigrama dentro de la empresa activa."""
         with self._lock:
             self._workspace = rename_chart(self._workspace, chart_id, new_name)
-            self._repo.save_workspace(self._workspace)
+            self._persist_workspace()
             return self.active_chart
 
     def delete_chart_entry(self, chart_id: str) -> None:
@@ -374,7 +381,7 @@ class OrgChartWorkspaceService:
             self._workspace = delete_chart(self._workspace, chart_id)
             self._history.clear_chart(chart_id)
             self._selected_node_id = self._resolve_initial_selection()
-            self._repo.save_workspace(self._workspace)
+            self._persist_workspace()
 
     def replace_workspace(self, next_workspace: MultiCompanyWorkspace) -> MultiCompanyWorkspace:
         """Reemplaza el workspace completo (ej. importación JSON v2/v1)."""
@@ -382,7 +389,7 @@ class OrgChartWorkspaceService:
             self._workspace = next_workspace
             self._history.clear_all()
             self._selected_node_id = self._resolve_initial_selection()
-            self._repo.save_workspace(self._workspace)
+            self._persist_workspace()
             return self._workspace
 
     def replace_active_chart(
@@ -394,6 +401,15 @@ class OrgChartWorkspaceService:
             self._push_snapshot()
             self._selected_node_id = org_tree.id
             return self._commit_chart_change(org_tree, doc_meta or current.docMeta)
+
+    def _persist_workspace(self) -> None:
+        self._save_status = "saving"
+        try:
+            self._repo.save_workspace(self._workspace)
+        except Exception:
+            self._save_status = "error"
+            raise
+        self._save_status = "saved"
 
     def _push_snapshot(self) -> None:
         chart = self.active_chart
@@ -408,7 +424,7 @@ class OrgChartWorkspaceService:
 
     def _commit_chart_change(self, org_tree: OrgNode, doc_meta: DocumentMeta) -> OrgChartEntry:
         self._workspace = update_active_chart_content(self._workspace, org_tree, doc_meta)
-        self._repo.save_workspace(self._workspace)
+        self._persist_workspace()
         return self.active_chart
 
     def _resolve_initial_selection(self) -> str:

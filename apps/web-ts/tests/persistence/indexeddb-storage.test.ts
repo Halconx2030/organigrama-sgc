@@ -41,12 +41,17 @@ interface MockDbBehavior {
   get?: () => unknown;
   put?: () => unknown;
   storeExists?: boolean;
+  existingStores?: string[];
 }
 
 async function loadWithMockDb(behavior: MockDbBehavior = {}) {
   vi.resetModules();
   const createObjectStore = vi.fn();
-  const contains = vi.fn(() => behavior.storeExists ?? false);
+  const contains = vi.fn((name: string) =>
+    behavior.existingStores
+      ? behavior.existingStores.includes(name)
+      : behavior.storeExists ?? false,
+  );
   const upgradeDb = { objectStoreNames: { contains }, createObjectStore };
   const get = vi.fn(() => Promise.resolve(behavior.get ? behavior.get() : undefined));
   const put = vi.fn(() => Promise.resolve(behavior.put ? behavior.put() : undefined));
@@ -72,16 +77,67 @@ describe('persistence/indexeddb-storage', () => {
     vi.unstubAllGlobals();
   });
 
-  it('crea el object store durante upgrade solo si no existe', async () => {
+  it('crea los object stores durante upgrade solo si no existen', async () => {
     const first = await loadWithMockDb({ storeExists: false });
     await new first.mod.IndexedDbWorkspaceStorage().saveWorkspace(createDefaultWorkspace());
-    expect(first.openDB).toHaveBeenCalledWith('sgc_orgchart_db', 1, expect.any(Object));
+    expect(first.openDB).toHaveBeenCalledWith('sgc_orgchart_db', 2, expect.any(Object));
     expect(first.contains).toHaveBeenCalledWith('workspaces');
+    expect(first.contains).toHaveBeenCalledWith('preferences');
     expect(first.createObjectStore).toHaveBeenCalledWith('workspaces');
+    expect(first.createObjectStore).toHaveBeenCalledWith('preferences');
 
     const second = await loadWithMockDb({ storeExists: true });
     await new second.mod.IndexedDbWorkspaceStorage().saveWorkspace(createDefaultWorkspace());
     expect(second.createObjectStore).not.toHaveBeenCalled();
+
+    const partial = await loadWithMockDb({ existingStores: ['workspaces'] });
+    await new partial.mod.IndexedDbWorkspaceStorage().saveWorkspace(createDefaultWorkspace());
+    expect(partial.createObjectStore).toHaveBeenCalledTimes(1);
+    expect(partial.createObjectStore).toHaveBeenCalledWith('preferences');
+  });
+
+  it('carga y guarda preferencias de UI en IndexedDB con tolerancia a fallos', async () => {
+    const stored = await loadWithMockDb({ get: () => ({ onboardingDismissed: true }) });
+    const storage = new stored.mod.IndexedDbWorkspaceStorage();
+    await expect(storage.loadPreferences()).resolves.toEqual({ onboardingDismissed: true });
+    expect(stored.get).toHaveBeenCalledWith('preferences', 'ui_preferences');
+
+    const empty = await loadWithMockDb({ get: () => null });
+    await expect(new empty.mod.IndexedDbWorkspaceStorage().loadPreferences()).resolves.toEqual({
+      onboardingDismissed: false,
+    });
+
+    const invalid = await loadWithMockDb({ get: () => ({ onboardingDismissed: 'yes' }) });
+    await expect(new invalid.mod.IndexedDbWorkspaceStorage().loadPreferences()).resolves.toEqual({
+      onboardingDismissed: false,
+    });
+
+    const failingRead = await loadWithMockDb({
+      get: () => {
+        throw new Error('IDB caído');
+      },
+    });
+    await expect(new failingRead.mod.IndexedDbWorkspaceStorage().loadPreferences()).resolves.toEqual({
+      onboardingDismissed: false,
+    });
+
+    const saved = await loadWithMockDb();
+    const saveStorage = new saved.mod.IndexedDbWorkspaceStorage();
+    await saveStorage.savePreferences({ onboardingDismissed: true });
+    expect(saved.put).toHaveBeenCalledWith(
+      'preferences',
+      { onboardingDismissed: true },
+      'ui_preferences',
+    );
+
+    const failingWrite = await loadWithMockDb({
+      put: () => {
+        throw new Error('IDB bloqueado');
+      },
+    });
+    await expect(
+      new failingWrite.mod.IndexedDbWorkspaceStorage().savePreferences({ onboardingDismissed: true }),
+    ).resolves.toBeUndefined();
   });
 
   it('carga un workspace válido almacenado en IndexedDB sin migrar', async () => {

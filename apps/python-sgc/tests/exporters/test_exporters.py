@@ -1,5 +1,6 @@
 """Pruebas unitarias de exportadores SVG, PNG, PDF A4 y Excel."""
 
+import json
 from io import BytesIO
 from pathlib import Path
 
@@ -7,7 +8,12 @@ import pytest
 from PIL import Image
 from reportlab.pdfbase import pdfmetrics
 
-from sgc_orgchart.domain import create_default_workspace, get_active_chart, get_active_company
+from sgc_orgchart.domain import (
+    create_default_workspace,
+    get_active_chart,
+    get_active_company,
+    normalize_tree,
+)
 from sgc_orgchart.exporters import (
     export_to_excel,
     export_to_pdf,
@@ -107,3 +113,29 @@ def test_register_pdf_fonts_falls_back_to_helvetica_without_ttf(
         "Helvetica-Bold",
         "Helvetica-Oblique",
     )
+
+
+def test_export_pdf_multipage_large_tree() -> None:
+    golden_path = (
+        Path(__file__).resolve().parents[4] / "shared" / "schemas" / "golden-trees.json"
+    )
+    golden = json.loads(golden_path.read_text(encoding="utf-8"))
+    large_tree = normalize_tree(golden["largeTree41"])
+    assert large_tree is not None
+
+    ws = create_default_workspace()
+    company = get_active_company(ws)
+    chart = get_active_chart(ws)
+
+    single_pdf = export_to_pdf(chart.orgTree, chart.docMeta, company.theme)
+    multi_pdf = export_to_pdf(large_tree, chart.docMeta, company.theme)
+    assert multi_pdf.startswith(b"%PDF-")
+    assert multi_pdf.rstrip().endswith(b"%%EOF")
+
+    import re
+
+    single_pages = re.findall(rb"/Type\s*/Page\b", single_pdf)
+    multi_pages = re.findall(rb"/Type\s*/Page\b", multi_pdf)
+    assert len(single_pages) == 1
+    assert len(multi_pages) >= 2
+    assert len(multi_pdf) > len(single_pdf)

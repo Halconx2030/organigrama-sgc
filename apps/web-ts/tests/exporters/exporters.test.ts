@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_META, DEFAULT_ORG_DATA } from '../../src/domain/index.ts';
+import goldenTrees from '../../../../shared/schemas/golden-trees.json' with { type: 'json' };
+import { DEFAULT_META, DEFAULT_ORG_DATA, type OrgNode } from '../../src/domain/index.ts';
+import { paginateTree } from '../../src/layout/index.ts';
 import {
   buildChartPdf,
   exportChartToPdf,
@@ -58,6 +60,9 @@ describe('exporters', () => {
     expect(content.startsWith('%PDF-1.4')).toBe(true);
     expect(content).toContain('%%EOF');
     expect(content).toContain('/Type /Page');
+    expect(content).toContain('/Type /Pages /Kids [5 0 R] /Count 1');
+    expect(content).toContain('(Página 1 de 1) Tj');
+    expect(content).not.toContain('Continúa en página');
 
     exportChartToPdf(DEFAULT_ORG_DATA, DEFAULT_META);
     expect(createMock).toHaveBeenCalledOnce();
@@ -110,6 +115,26 @@ describe('exporters', () => {
     exportChartToPdf(staffOnlyTree, DEFAULT_META, undefined, 'informe_especial.pdf');
     expect(anchorClickSpy).toHaveBeenCalledOnce();
     expect(clickedLinks[0]?.download).toBe('informe_especial.pdf');
+  });
+
+  it('genera un PDF multipágina con numeración y pie de continuación para árboles grandes', () => {
+    const largeTree = goldenTrees.largeTree41 as OrgNode;
+    const expectedPages = paginateTree(largeTree).length;
+    expect(expectedPages).toBeGreaterThanOrEqual(2);
+
+    const content = latin1(buildChartPdf(largeTree, DEFAULT_META));
+    expect(content.startsWith('%PDF-1.4')).toBe(true);
+    expect(content).toContain(`/Type /Pages /Kids [`);
+    expect(content).toContain(`/Count ${expectedPages}`);
+    expect(content.match(/\/Type \/Page\b/g)).toHaveLength(expectedPages);
+    expect(content.match(/\nstream\n/g)).toHaveLength(expectedPages);
+    expect(content).toContain(`(Página 1 de ${expectedPages}) Tj`);
+    expect(content).toContain(`(Página ${expectedPages} de ${expectedPages}) Tj`);
+    expect(content).toContain('Continúa en página');
+    expect(content).toContain(`(Continúa en página ${expectedPages}) Tj`);
+    expect(content).not.toContain(`(Continúa en página ${expectedPages + 1}) Tj`);
+    // El encabezado SGC se repite en cada página.
+    expect(content.match(/\(ORGANIGRAMA SGC\) Tj/g)).toHaveLength(expectedPages);
   });
 
   it('renderiza PNG vía Canvas cuando Image carga correctamente', async () => {

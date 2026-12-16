@@ -6,6 +6,8 @@ let toastTimer: ReturnType<typeof setTimeout> | undefined;
 export function showToast(msg: string): void {
   const toast = document.getElementById('toastMsg');
   if (!toast) return;
+  toast.setAttribute('role', 'status');
+  toast.setAttribute('aria-live', 'polite');
   toast.textContent = msg;
   toast.classList.remove('translate-y-20', 'opacity-0');
   if (toastTimer !== undefined) {

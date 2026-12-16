@@ -1,4 +1,4 @@
-import { findNodeAndParent, isDescendant } from '../domain/index.ts';
+import { findNodeAndParent, isDescendant, type OrgNode } from '../domain/index.ts';
 import type { WorkspaceStore } from '../state/index.ts';
 import { showToast } from './toast.ts';
 
@@ -49,10 +49,99 @@ function resolveDropTarget(
   }
 }
 
+function isEditableElement(element: EventTarget | null): boolean {
+  if (!(element instanceof Element)) return false;
+  const tag = element.tagName.toUpperCase();
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+function isReorderKey(key: string): boolean {
+  return key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight';
+}
+
+function focusInspectorFromKeyboard(event: KeyboardEvent): boolean {
+  const activeTag = document.activeElement?.tagName?.toUpperCase() ?? '';
+  const targetTag = event.target instanceof Element ? event.target.tagName.toUpperCase() : '';
+  if (activeTag === 'BUTTON' || activeTag === 'A' || targetTag === 'BUTTON' || targetTag === 'A') {
+    return false;
+  }
+  const inputTitle = document.getElementById('inputTitle');
+  if (!inputTitle) return false;
+  event.preventDefault();
+  inputTitle.focus();
+  return true;
+}
+
+function findNavigationDestination(
+  key: string,
+  node: OrgNode,
+  parent: OrgNode | null,
+): string | undefined {
+  if (key === 'ArrowUp') return parent?.id;
+  if (key === 'ArrowDown') {
+    const firstLineChild = node.children.find((child) => child.type !== 'staff');
+    return (firstLineChild ?? node.children[0])?.id;
+  }
+  if (!parent) return undefined;
+  const siblings = parent.children;
+  const index = siblings.findIndex((child) => child.id === node.id);
+  if (index < 0) return undefined;
+  const nextIndex = key === 'ArrowLeft' ? index - 1 : index + 1;
+  return siblings[nextIndex]?.id;
+}
+
+function handleGlobalKeyboardNavigation(store: WorkspaceStore, event: KeyboardEvent): void {
+  if (event.ctrlKey || event.altKey || event.metaKey) return;
+  if (isEditableElement(document.activeElement) || isEditableElement(event.target)) return;
+
+  const snapshot = store.getSnapshot();
+  const tree = snapshot.activeChart.orgTree;
+  const found = findNodeAndParent(snapshot.selectedNodeId, tree);
+  if (!found) return;
+
+  if (event.key === 'Enter') {
+    focusInspectorFromKeyboard(event);
+    return;
+  }
+  if (!isReorderKey(event.key)) return;
+
+  const destinationId = findNavigationDestination(event.key, found.node, found.parent);
+  if (!destinationId) return;
+  event.preventDefault();
+  store.selectNode(destinationId);
+}
+
+function handleSvgKeydown(store: WorkspaceStore, event: KeyboardEvent): void {
+  const group = (event.target as Element | null)?.closest('.node-group');
+  const nodeId = group?.getAttribute('data-node-id');
+  if (!nodeId) return;
+
+  // Alternativa accesible al arrastre: Alt+flechas reordena entre cargos hermanos.
+  if (event.altKey && isReorderKey(event.key)) {
+    event.preventDefault();
+    store.selectNode(nodeId);
+    const direction = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1;
+    const res = store.moveSelectedSibling(direction);
+    if (res.message) showToast(res.message);
+    return;
+  }
+
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  event.preventDefault();
+  store.selectNode(nodeId);
+}
+
+let activeGlobalKeyHandler: ((event: KeyboardEvent) => void) | null = null;
+
 /**
  * Configura selección, drag & drop con pointer y navegación por teclado sobre el SVG.
  */
 export function setupSvgInteractions(store: WorkspaceStore): void {
+  if (activeGlobalKeyHandler) {
+    window.removeEventListener('keydown', activeGlobalKeyHandler);
+    activeGlobalKeyHandler = null;
+  }
+
   const svg = document.getElementById('orgSvg');
   const ghost = document.getElementById('dragGhost');
   if (!svg || !ghost) return;
@@ -102,22 +191,13 @@ export function setupSvgInteractions(store: WorkspaceStore): void {
   window.addEventListener('pointerup', finishDrag);
   window.addEventListener('pointercancel', finishDrag);
 
-  svg.addEventListener('keydown', (e) => {
-    const group = (e.target as Element | null)?.closest('.node-group');
-    const nodeId = group?.getAttribute('data-node-id');
-    if (!nodeId) return;
+  svg.addEventListener('keydown', (event) => handleSvgKeydown(store, event));
 
-    // Alternativa accesible al arrastre: Alt+flechas reordena entre cargos hermanos.
-    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-      e.preventDefault();
-      store.selectNode(nodeId);
-      const res = store.moveSelectedSibling(e.key === 'ArrowUp' ? -1 : 1);
-      if (res.message) showToast(res.message);
-      return;
-    }
+  // Navegación global por teclado cuando hay un nodo seleccionado.
+  const handleGlobalKeydown = (event: KeyboardEvent): void => {
+    handleGlobalKeyboardNavigation(store, event);
+  };
 
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    e.preventDefault();
-    store.selectNode(nodeId);
-  });
+  activeGlobalKeyHandler = handleGlobalKeydown;
+  window.addEventListener('keydown', handleGlobalKeydown);
 }

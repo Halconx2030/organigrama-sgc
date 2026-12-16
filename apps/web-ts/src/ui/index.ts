@@ -6,3 +6,7 @@ export * from './inspector.ts';
 export * from './meta-modal.ts';
 export * from './company-switcher.ts';
 export * from './drag-drop.ts';
+export * from './search-box.ts';
+export * from './toolbar-menus.ts';
+export * from './save-status.ts';
+export * from './onboarding.ts';

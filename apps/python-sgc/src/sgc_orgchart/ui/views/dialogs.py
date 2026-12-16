@@ -14,7 +14,7 @@ from .actions import _run_refresh
 
 
 def _open_confirm_dialog(title: str, message: str, on_confirm: Callable[[], object]) -> None:
-    with ui.dialog() as dlg, ui.card().classes("w-[400px]"):
+    with ui.dialog().props(f'aria-label="{title}"') as dlg, ui.card().classes("w-[400px]"):
         ui.label(title).classes("text-base font-bold text-slate-800")
         ui.label(message).classes("text-xs text-slate-600")
 
@@ -33,9 +33,15 @@ def _open_rename_chart_dialog(
     on_refresh: Callable[[], None],
 ) -> None:
     current = service.active_chart
-    with ui.dialog() as dlg, ui.card().classes("w-[420px]"):
+    with ui.dialog().props('aria-label="Renombrar Organigrama"') as dlg, ui.card().classes(
+        "w-[420px]"
+    ):
         ui.label("Renombrar Organigrama").classes("text-base font-bold text-slate-800")
-        name_in = ui.input("Nombre del Organigrama", value=current.name).classes("w-full")
+        name_in = (
+            ui.input("Nombre del Organigrama", value=current.name)
+            .props('aria-label="Nombre del Organigrama"')
+            .classes("w-full")
+        )
 
         def save_name() -> None:
             next_name = (name_in.value or "").strip()
@@ -61,12 +67,16 @@ def _open_company_dialog(
     service: OrgChartWorkspaceService,
     on_refresh: Callable[[], None],
 ) -> None:
-    with ui.dialog() as dlg, ui.card().classes("w-[520px] max-h-[85vh] overflow-auto"):
+    with ui.dialog().props('aria-label="Gestión Multi-Empresa"') as dlg, ui.card().classes(
+        "w-[520px] max-h-[85vh] overflow-auto"
+    ):
         ui.label("Gestión Multi-Empresa").classes("text-base font-bold text-slate-800")
-        name_in = ui.input("Razón Social", placeholder="Constructora Austral S.A.").classes(
-            "w-full"
+        name_in = (
+            ui.input("Razón Social", placeholder="Constructora Austral S.A.")
+            .props('aria-label="Razón Social"')
+            .classes("w-full")
         )
-        tax_in = ui.input("ID Fiscal / RUT").classes("w-full")
+        tax_in = ui.input("ID Fiscal / RUT").props('aria-label="ID Fiscal / RUT"').classes("w-full")
         with ui.row().classes("w-full gap-2"):
             p_col = ui.color_input("Color Estándar", value="#bce3fa")
             h_col = ui.color_input("Color Destacado", value="#60a5fa")
@@ -142,7 +152,9 @@ def _open_meta_dialog(
     meta = service.active_chart.docMeta
     draft_versions: list[dict[str, str]] = [v.model_dump() for v in meta.versions]
 
-    with ui.dialog() as dlg, ui.card().classes("w-[660px] max-h-[85vh] overflow-auto"):
+    with ui.dialog().props('aria-label="Datos del Documento SGC"') as dlg, ui.card().classes(
+        "w-[660px] max-h-[85vh] overflow-auto"
+    ):
         ui.label("Datos del Documento SGC").classes("text-base font-bold text-slate-800")
         with ui.grid(columns=3).classes("w-full gap-2"):
             logo_in = ui.input("Logo Texto", value=meta.logo)
@@ -178,25 +190,25 @@ def _open_meta_dialog(
                             on_change=lambda e, i=idx: draft_versions[i].update(
                                 {"ver": str(e.value or "")}
                             ),
-                        ).props("dense").classes("w-16")
+                        ).props('dense aria-label="Versión"').classes("w-16")
                         ui.input(
                             value=item["desc"],
                             on_change=lambda e, i=idx: draft_versions[i].update(
                                 {"desc": str(e.value or "")}
                             ),
-                        ).props("dense").classes("flex-1")
+                        ).props('dense aria-label="Cambios realizados"').classes("flex-1")
                         ui.input(
                             value=item["resp"],
                             on_change=lambda e, i=idx: draft_versions[i].update(
                                 {"resp": str(e.value or "")}
                             ),
-                        ).props("dense").classes("w-28")
+                        ).props('dense aria-label="Responsable"').classes("w-28")
                         ui.input(
                             value=item["date"],
                             on_change=lambda e, i=idx: draft_versions[i].update(
                                 {"date": str(e.value or "")}
                             ),
-                        ).props("dense").classes("w-24")
+                        ).props('dense aria-label="Fecha"').classes("w-24")
 
         versions_box()
 

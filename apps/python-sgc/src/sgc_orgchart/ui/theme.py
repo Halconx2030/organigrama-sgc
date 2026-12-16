@@ -14,6 +14,13 @@ A4_CSS = """
   box-sizing: border-box;
   transform-origin: top center;
   transition: transform 0.2s ease;
+  color: #0f172a;
+}
+.page-indicator {
+  font-size: 8pt;
+  color: #334155;
+  text-align: right;
+  margin-bottom: 2px;
 }
 .sgc-table {
   width: 100%;
@@ -47,7 +54,14 @@ A4_CSS = """
 @media print {
   @page { size: A4 landscape; margin: 0; }
   .no-print { display: none !important; }
-  .a4-sheet { box-shadow: none !important; margin: 0 !important; transform: scale(1) !important; }
+  .a4-sheet {
+    box-shadow: none !important;
+    margin: 0 !important;
+    transform: scale(1) !important;
+    break-after: page;
+    page-break-after: always;
+  }
+  .page-indicator { display: none !important; }
   .selection-ring { display: none !important; }
 }
 """

@@ -3,8 +3,10 @@ name: CI — Editor de Organigrama SGC (Dual Stack)
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   web-ts:
@@ -44,8 +46,45 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
+          cache: "pip"
+          cache-dependency-path: apps/python-sgc/pyproject.toml
       - run: python -m pip install --upgrade pip
       - run: pip install -e ".[dev]"
       - run: ruff check src tests
       - run: mypy src
-      - run: pytest --cov=sgc_orgchart --cov-fail-under=85
+      - run: python scripts/check_openapi_freeze.py
+      - run: pytest --cov=sgc_orgchart --cov-fail-under=85 -W error::ResourceWarning
+
+  package-windows:
+    name: Empaquetado Windows (manual / tags v*)
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: apps/web-ts/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: "pip"
+          cache-dependency-path: apps/python-sgc/pyproject.toml
+      - name: Instalar y compilar Web-TS
+        working-directory: apps/web-ts
+        run: |
+          npm ci
+          powershell -ExecutionPolicy Bypass -File scripts/build_executable.ps1
+      - name: Instalar y compilar Python-SGC
+        working-directory: apps/python-sgc
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install --upgrade pip
+          .\.venv\Scripts\pip.exe install -e ".[dev]"
+          powershell -ExecutionPolicy Bypass -File scripts/build_executable.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: organigrama-sgc-windows
+          path: releases/
+          if-no-files-found: error

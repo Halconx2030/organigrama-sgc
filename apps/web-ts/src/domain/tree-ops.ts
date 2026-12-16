@@ -164,6 +164,92 @@ export interface NodePatch {
   readonly title?: string;
   readonly style?: NodeStyle;
   readonly type?: RelationType;
+  readonly holder?: string | null;
+  readonly positions?: number | null;
+  readonly vacancies?: number | null;
+}
+
+type PatchResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: string };
+
+function resolveHolderPatch(
+  patch: NodePatch,
+  current: string | undefined,
+): PatchResult<string | undefined> {
+  if (!('holder' in patch)) return { ok: true, value: current };
+  if (patch.holder === null || patch.holder === undefined) return { ok: true, value: undefined };
+  const clean = patch.holder.trim();
+  if (clean.length > 120) {
+    return { ok: false, reason: 'El titular no puede superar 120 caracteres.' };
+  }
+  return { ok: true, value: clean || undefined };
+}
+
+function resolveIntPatch(
+  value: number | null | undefined,
+  current: number | undefined,
+  errorReason: string,
+): PatchResult<number | undefined> {
+  if (value === null || value === undefined) return { ok: true, value: undefined };
+  if (!Number.isFinite(value) || !Number.isInteger(value) || value < 0) {
+    return { ok: false, reason: errorReason };
+  }
+  return { ok: true, value: value === current ? current : value };
+}
+
+function buildPatchedNode(
+  node: OrgNode,
+  fields: { title: string; style: NodeStyle; type: RelationType },
+  staffing: {
+    holder: string | undefined;
+    positions: number | undefined;
+    vacancies: number | undefined;
+  },
+): OrgNode {
+  return {
+    id: node.id,
+    title: fields.title,
+    style: fields.style,
+    type: fields.type,
+    ...(staffing.holder !== undefined ? { holder: staffing.holder } : {}),
+    ...(staffing.positions !== undefined ? { positions: staffing.positions } : {}),
+    ...(staffing.vacancies !== undefined ? { vacancies: staffing.vacancies } : {}),
+    children: node.children,
+  };
+}
+
+interface StaffingPatchValues {
+  readonly holder: string | undefined;
+  readonly positions: number | undefined;
+  readonly vacancies: number | undefined;
+}
+
+function resolveStaffingPatch(node: OrgNode, patch: NodePatch): PatchResult<StaffingPatchValues> {
+  const holder = resolveHolderPatch(patch, node.holder);
+  if (!holder.ok) return holder;
+  const positions = resolveIntPatch(
+    'positions' in patch ? patch.positions : node.positions,
+    node.positions,
+    'La dotación debe ser un entero mayor o igual a 0.',
+  );
+  if (!positions.ok) return positions;
+  const vacancies = resolveIntPatch(
+    'vacancies' in patch ? patch.vacancies : node.vacancies,
+    node.vacancies,
+    'Las vacantes deben ser un entero mayor o igual a 0.',
+  );
+  if (!vacancies.ok) return vacancies;
+  if (vacancies.value !== undefined) {
+    if (positions.value === undefined) {
+      return { ok: false, reason: 'Las vacantes requieren una dotación definida.' };
+    }
+    if (vacancies.value > positions.value) {
+      return { ok: false, reason: 'Las vacantes no pueden superar la dotación.' };
+    }
+  }
+  return {
+    ok: true,
+    value: { holder: holder.value, positions: positions.value, vacancies: vacancies.value },
+  };
 }
 
 /**
@@ -183,14 +269,18 @@ export function updateNode(tree: OrgNode, nodeId: string, patch: NodePatch): Tre
     }
   }
 
-  const nextTitle = patch.title !== undefined ? patch.title || 'SIN NOMBRE' : found.node.title;
-  const nextStyle = patch.style ?? found.node.style;
-  const nextType = patch.type ?? found.node.type;
+  const staffing = resolveStaffingPatch(found.node, patch);
+  if (!staffing.ok) return staffing;
 
-  const nextTree = mapTree(tree, (current) =>
-    current.id === nodeId
-      ? { ...current, title: nextTitle, style: nextStyle, type: nextType }
-      : current,
+  const nextNode = buildPatchedNode(
+    found.node,
+    {
+      title: patch.title !== undefined ? patch.title || 'SIN NOMBRE' : found.node.title,
+      style: patch.style ?? found.node.style,
+      type: patch.type ?? found.node.type,
+    },
+    staffing.value,
   );
+  const nextTree = mapTree(tree, (current) => (current.id === nodeId ? nextNode : current));
   return { ok: true, tree: nextTree, affectedNodeId: nodeId };
 }

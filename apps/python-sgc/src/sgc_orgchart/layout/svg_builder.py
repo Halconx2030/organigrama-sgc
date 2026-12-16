@@ -57,8 +57,35 @@ def _build_svg_defs(theme: CompanyTheme) -> str:
         ".org-label { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; "
         "font-weight: 700; fill: #0f172a; text-anchor: middle; "
         "dominant-baseline: central; pointer-events: none; }"
+        ".org-subtitle { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; "
+        "font-weight: 500; fill: #334155; text-anchor: middle; "
+        "dominant-baseline: central; pointer-events: none; }"
+        ".org-subtitle-vacancy { fill: #b91c1c; font-weight: 700; }"
+        ".org-badge { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; "
+        "font-weight: 700; fill: #0f172a; text-anchor: end; "
+        "dominant-baseline: central; pointer-events: none; }"
+        ".node-vacancy .node-rect { stroke: #b91c1c; stroke-width: 1.2; }"
         "</style>"
     )
+
+
+def _staffing_texts(node: PositionedNode) -> tuple[str, str, bool]:
+    """Devuelve (subtítulo, badge, es_vacante) para la tarjeta SVG."""
+    holder = (node.holder or "").strip()
+    vacancies = node.vacancies or 0
+    if holder:
+        subtitle = holder
+    elif vacancies > 0:
+        subtitle = "Vacante"
+    else:
+        subtitle = ""
+    if len(subtitle) > 16:
+        subtitle = subtitle[:15] + "…"
+    badge = ""
+    if node.positions is not None:
+        occupied = max(node.positions - vacancies, 0)
+        badge = f"{occupied}/{node.positions}"
+    return subtitle, badge, vacancies > 0
 
 
 def _create_node_box_svg(
@@ -82,16 +109,36 @@ def _create_node_box_svg(
 
     max_chars = 15 if is_staff else 18
     lines = wrap_text_lines(node.title, max_chars)
+    subtitle, badge, is_vacancy = _staffing_texts(node)
+    has_extra = bool(subtitle or badge)
     font_size = compute_adaptive_font_size(lines, node.width, node.height, is_staff)
     line_height = font_size + 2.2
     total_text_height = (len(lines) - 1) * line_height
     start_y = y + (node.height / 2.0) - (total_text_height / 2.0)
+    if has_extra:
+        start_y -= 6.0
 
     text_tags = "".join(
         f'<text class="org-label" x="{node.x}" y="{start_y + idx * line_height}" '
         f'font-size="{font_size:.2f}px">{escape_xml(line)}</text>'
         for idx, line in enumerate(lines)
     )
+    if subtitle:
+        subtitle_cls = (
+            "org-subtitle org-subtitle-vacancy" if subtitle == "Vacante" else "org-subtitle"
+        )
+        subtitle_x = node.x - (6.0 if badge else 0.0)
+        subtitle_y = y + node.height - 10.0
+        text_tags += (
+            f'<text class="{subtitle_cls}" x="{subtitle_x}" y="{subtitle_y}" '
+            f'font-size="5.40px">{escape_xml(subtitle)}</text>'
+        )
+    if badge:
+        badge_y = y + node.height - 10.0
+        text_tags += (
+            f'<text class="org-badge" x="{x + node.width - 4.0}" y="{badge_y}" '
+            f'font-size="5.40px">{escape_xml(badge)}</text>'
+        )
 
     selection_ring = (
         f'<rect class="selection-ring" x="{x - 2}" y="{y - 2}" '
@@ -102,14 +149,21 @@ def _create_node_box_svg(
     )
 
     selected_cls = " node-selected" if is_selected else ""
+    vacancy_cls = " node-vacancy" if is_vacancy else ""
+    aria_parts = [node.title]
+    if subtitle:
+        aria_parts.append(subtitle)
+    if badge:
+        aria_parts.append(f"{badge} ocupados")
+    aria_label = " · ".join(aria_parts)
     onclick_attr = (
         "onclick=\"emitEvent('sgc_select_node', this.getAttribute('data-node-id'))\" "
         if interactive
         else ""
     )
     return (
-        f'<g class="node-group{selected_cls}" data-node-id="{escape_xml(node.id)}" '
-        f'{onclick_attr}tabindex="0" role="button" aria-label="{escape_xml(node.title)}">'
+        f'<g class="node-group{selected_cls}{vacancy_cls}" data-node-id="{escape_xml(node.id)}" '
+        f'{onclick_attr}tabindex="0" role="button" aria-label="{escape_xml(aria_label)}">'
         f'<rect class="node-rect" x="{x}" y="{y}" width="{node.width}" height="{node.height}" '
         f'rx="6" ry="6" fill="{fill_url}" {stroke_attr} />'
         f"{selection_ring}{text_tags}</g>"

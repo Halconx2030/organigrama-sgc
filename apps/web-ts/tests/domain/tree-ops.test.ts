@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_ORG_DATA,
+  type OrgNode,
   addChildNode,
   deleteNode,
   findNodeAndParent,
@@ -63,6 +64,80 @@ describe('domain/tree-ops', () => {
     expect(deleted.ok).toBe(true);
     if (!deleted.ok) return;
     expect(findNodeAndParent('nuevo-staff', deleted.tree)).toBeNull();
+  });
+
+  function patchedTree(tree: OrgNode, patch: Parameters<typeof updateNode>[2]): OrgNode {
+    const res = updateNode(tree, 'asist-com', patch);
+    if (!res.ok) throw new Error(res.reason);
+    return res.tree;
+  }
+
+  function nodeAt(tree: OrgNode): OrgNode {
+    const found = findNodeAndParent('asist-com', tree);
+    if (!found) throw new Error('nodo no encontrado');
+    return found.node;
+  }
+
+  it('actualiza, preserva y limpia titular, dotación y vacantes', () => {
+    const updatedTree = patchedTree(DEFAULT_ORG_DATA, {
+      holder: '  Ana Pérez  ',
+      positions: 3,
+      vacancies: 1,
+    });
+    expect(nodeAt(updatedTree)).toMatchObject({
+      holder: 'Ana Pérez',
+      positions: 3,
+      vacancies: 1,
+    });
+
+    const renamedTree = patchedTree(updatedTree, { title: 'NUEVO CARGO' });
+    expect(nodeAt(renamedTree)).toMatchObject({
+      holder: 'Ana Pérez',
+      positions: 3,
+      vacancies: 1,
+    });
+
+    const clearedTree = patchedTree(updatedTree, {
+      holder: null,
+      positions: null,
+      vacancies: null,
+    });
+    const clearedNode = nodeAt(clearedTree);
+    expect(Object.keys(clearedNode)).not.toContain('holder');
+    expect(Object.keys(clearedNode)).not.toContain('positions');
+    expect(Object.keys(clearedNode)).not.toContain('vacancies');
+
+    const blankTree = patchedTree(updatedTree, { holder: '   ' });
+    expect(Object.keys(nodeAt(blankTree))).not.toContain('holder');
+  });
+
+  it('rechaza titular, dotación y vacantes inválidas en updateNode', () => {
+    expect(updateNode(DEFAULT_ORG_DATA, 'asist-com', { holder: 'x'.repeat(121) })).toEqual({
+      ok: false,
+      reason: 'El titular no puede superar 120 caracteres.',
+    });
+    expect(updateNode(DEFAULT_ORG_DATA, 'asist-com', { positions: -1 }).ok).toBe(false);
+    expect(updateNode(DEFAULT_ORG_DATA, 'asist-com', { positions: 1.5 }).ok).toBe(false);
+    expect(updateNode(DEFAULT_ORG_DATA, 'asist-com', { vacancies: -1 }).ok).toBe(false);
+    expect(updateNode(DEFAULT_ORG_DATA, 'asist-com', { vacancies: 1 })).toEqual({
+      ok: false,
+      reason: 'Las vacantes requieren una dotación definida.',
+    });
+    expect(
+      updateNode(DEFAULT_ORG_DATA, 'asist-com', { positions: 1, vacancies: 2 }),
+    ).toEqual({
+      ok: false,
+      reason: 'Las vacantes no pueden superar la dotación.',
+    });
+    const positioned = updateNode(DEFAULT_ORG_DATA, 'asist-com', { positions: 2, vacancies: 1 });
+    expect(positioned.ok).toBe(true);
+    if (positioned.ok) {
+      expect(updateNode(positioned.tree, 'asist-com', { positions: null })).toEqual({
+        ok: false,
+        reason: 'Las vacantes requieren una dotación definida.',
+      });
+    }
+    expect(updateNode(DEFAULT_ORG_DATA, 'no-existe', { title: 'X' }).ok).toBe(false);
   });
 
   it('impide convertir a staff un nodo con hijos o la raíz', () => {

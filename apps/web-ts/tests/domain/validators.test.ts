@@ -101,6 +101,57 @@ describe('domain/validators', () => {
     expect(defaults.logoImage).toBe('');
   });
 
+  it('sanea titular, dotación y vacantes con clamp y omite propiedades ausentes', () => {
+    const tree = normalizeTree({
+      id: 'r',
+      title: 'Raíz',
+      holder: '  María José Muñoz  ',
+      positions: 3,
+      vacancies: 5,
+      children: [
+        {
+          id: 'staff',
+          title: 'ANALISTA',
+          type: 'staff',
+          holder: 123,
+          positions: -1,
+          vacancies: 2,
+        },
+      ],
+    });
+    expect(tree).not.toBeNull();
+    if (!tree) return;
+    expect(tree.holder).toBe('María José Muñoz');
+    expect(tree.positions).toBe(3);
+    expect(tree.vacancies).toBe(3);
+    const staff = tree.children[0]!;
+    expect(staff.holder).toBeUndefined();
+    expect(staff.positions).toBeUndefined();
+    expect(staff.vacancies).toBeUndefined();
+    expect(Object.keys(staff)).not.toContain('holder');
+    expect(Object.keys(staff)).not.toContain('positions');
+    expect(Object.keys(staff)).not.toContain('vacancies');
+  });
+
+  it('trunca titular largo y descarta números inválidos en normalizeTree', () => {
+    const longHolder = normalizeTree({ title: 'X', holder: 'x'.repeat(130) })!;
+    expect(longHolder.holder).toBe('x'.repeat(120));
+
+    const invalidNumbers = normalizeTree({
+      title: 'X',
+      holder: '   ',
+      positions: 1.5,
+      vacancies: 2,
+    })!;
+    expect(invalidNumbers.holder).toBeUndefined();
+    expect(invalidNumbers.positions).toBeUndefined();
+    expect(invalidNumbers.vacancies).toBeUndefined();
+
+    const nonNumeric = normalizeTree({ title: 'X', positions: '3', vacancies: '2' })!;
+    expect(nonNumeric.positions).toBeUndefined();
+    expect(nonNumeric.vacancies).toBeUndefined();
+  });
+
   it('sanea IDs vacíos, tipos/estilos inválidos e hijos nulos', () => {
     const tree = normalizeTree({
       id: '   ',

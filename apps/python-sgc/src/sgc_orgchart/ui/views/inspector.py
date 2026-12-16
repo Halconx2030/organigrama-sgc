@@ -7,7 +7,14 @@ from collections.abc import Callable
 from nicegui import events, ui
 
 from sgc_orgchart.application.services import OrgChartWorkspaceService
-from sgc_orgchart.domain import DomainError, NodeStyle, OrgNode, RelationType, find_node_and_parent
+from sgc_orgchart.domain import (
+    DomainError,
+    NodeStyle,
+    OrgNode,
+    RelationType,
+    ValidationError,
+    find_node_and_parent,
+)
 from sgc_orgchart.infrastructure.json_io import export_chart_v1_json, export_workspace_json
 
 from ..inspector_helpers import (
@@ -57,11 +64,21 @@ def _render_inspector_content(
             options={"primary": "Estándar", "highlight": "Destacado", "soft": "Operativo"},
             value=node.style,
         ).classes("w-full")
+        holder_in, positions_in, vacancies_in = _render_staffing_fields(node)
 
         def apply_node_edit() -> None:
             try:
                 val_style: NodeStyle = style_in.value or "primary"
-                service.update_selected_node(title=title_in.value, style=val_style)
+                next_holder = (holder_in.value or "").strip() or None
+                next_positions = _parse_optional_int(positions_in.value, "La dotación")
+                next_vacancies = _parse_optional_int(vacancies_in.value, "Las vacantes")
+                service.update_selected_node(
+                    title=title_in.value,
+                    style=val_style,
+                    holder=next_holder,
+                    positions=next_positions,
+                    vacancies=next_vacancies,
+                )
                 on_refresh()
             except DomainError as exc:
                 ui.notify(str(exc), type="negative")
@@ -119,6 +136,69 @@ def _render_inspector_content(
             on_upload=lambda e: _handle_upload(e, service, on_refresh),
             auto_upload=True,
         ).props('data-import-upload aria-label="Importar JSON / Excel"').classes("w-full")
+
+
+def _render_staffing_fields(
+    node: OrgNode,
+) -> tuple[ui.input, ui.number, ui.number]:
+    """Renderiza titular, dotación y vacantes con validación en vivo."""
+    holder_in = (
+        ui.input(label="Titular", value=node.holder or "")
+        .props('maxlength=120 aria-label="Titular"')
+        .classes("w-full")
+    )
+    positions_in = (
+        ui.number(label="Dotación", value=node.positions, min=0, step=1)
+        .props('aria-label="Dotación"')
+        .classes("w-full")
+    )
+    vacancies_in = (
+        ui.number(label="Vacantes", value=node.vacancies, min=0, step=1)
+        .props('aria-label="Vacantes"')
+        .classes("w-full")
+    )
+    staffing_error = ui.label("").props('id=staffingError role=alert').classes(
+        "text-xs text-rose-700"
+    )
+    staffing_error.set_visibility(False)
+
+    def validate_staffing() -> None:
+        try:
+            next_positions = _parse_optional_int(positions_in.value, "La dotación")
+            next_vacancies = _parse_optional_int(vacancies_in.value, "Las vacantes")
+            if next_vacancies is not None and next_positions is None:
+                raise ValidationError("Las vacantes requieren una dotación definida.")
+            if (
+                next_vacancies is not None
+                and next_positions is not None
+                and next_vacancies > next_positions
+            ):
+                raise ValidationError("Las vacantes no pueden superar la dotación.")
+        except DomainError as exc:
+            staffing_error.text = str(exc)
+            staffing_error.set_visibility(True)
+            return
+        staffing_error.text = ""
+        staffing_error.set_visibility(False)
+
+    positions_in.on_value_change(lambda _: validate_staffing())
+    vacancies_in.on_value_change(lambda _: validate_staffing())
+    return holder_in, positions_in, vacancies_in
+
+
+def _parse_optional_int(raw: object, label: str) -> int | None:
+    """Convierte el valor de un input numérico opcional a entero no negativo."""
+    if raw is None or raw == "":
+        return None
+    if isinstance(raw, bool) or not isinstance(raw, int | float | str):
+        raise ValidationError(f"{label} debe ser un entero mayor o igual a 0.")
+    try:
+        numeric = float(raw)
+    except ValueError as exc:
+        raise ValidationError(f"{label} debe ser un entero mayor o igual a 0.") from exc
+    if not numeric.is_integer() or numeric < 0:
+        raise ValidationError(f"{label} debe ser un entero mayor o igual a 0.")
+    return int(numeric)
 
 
 def _render_hierarchy_controls(

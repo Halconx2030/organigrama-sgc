@@ -24,6 +24,7 @@ interface GoldenFixtures {
   readonly defaultTree: unknown;
   readonly defaultMeta: unknown;
   readonly stressTree5Levels: unknown;
+  readonly staffingTree: unknown;
   readonly legacyV1Doc: Record<string, unknown>;
   readonly malformedTree: unknown;
 }
@@ -53,6 +54,7 @@ describe('contrato compartido sgc-workspace.schema.json', () => {
   it('los árboles golden cumplen la definición OrgNode', () => {
     expect(validateDefinition('OrgNode', golden.defaultTree)).toBe(true);
     expect(validateDefinition('OrgNode', golden.stressTree5Levels)).toBe(true);
+    expect(validateDefinition('OrgNode', golden.staffingTree)).toBe(true);
   });
 
   it('los metadatos golden cumplen la definición DocumentMeta', () => {

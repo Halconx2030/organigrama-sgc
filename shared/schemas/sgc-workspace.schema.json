@@ -45,6 +45,9 @@
         "title": { "type": "string", "minLength": 1 },
         "style": { "$ref": "#/$defs/NodeStyle" },
         "type": { "$ref": "#/$defs/RelationType" },
+        "holder": { "type": "string", "maxLength": 120 },
+        "positions": { "type": "integer", "minimum": 0 },
+        "vacancies": { "type": "integer", "minimum": 0 },
         "children": {
           "type": "array",
           "items": { "$ref": "#/$defs/OrgNode" }

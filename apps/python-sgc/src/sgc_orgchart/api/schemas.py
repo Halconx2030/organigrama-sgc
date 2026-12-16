@@ -79,6 +79,9 @@ class UpdateNodeRequest(BaseModel):
     title: str | None = None
     style: NodeStyle | None = None
     type: RelationType | None = None
+    holder: str | None = Field(default=None, max_length=120)
+    positions: int | None = Field(default=None, ge=0)
+    vacancies: int | None = Field(default=None, ge=0)
 
 
 class ReparentNodeRequest(BaseModel):

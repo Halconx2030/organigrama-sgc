@@ -16,6 +16,13 @@ from .exceptions import (
 from .models import NodeStyle, OrgNode, RelationType
 
 
+class UnsetType:
+    """Centinela para distinguir campos no enviados de campos limpiados."""
+
+
+UNSET = UnsetType()
+
+
 @dataclass(frozen=True)
 class NodeLookupResult:
     """Resultado de búsqueda de un nodo y su superior inmediato."""
@@ -163,6 +170,9 @@ def update_node(
     title: str | None = None,
     style: NodeStyle | None = None,
     relation_type: RelationType | None = None,
+    holder: str | None | UnsetType = UNSET,
+    positions: int | None | UnsetType = UNSET,
+    vacancies: int | None | UnsetType = UNSET,
 ) -> OrgNode:
     """Actualiza propiedades de un nodo respetando las reglas del dominio."""
     found = find_node_and_parent(node_id, tree)
@@ -180,12 +190,63 @@ def update_node(
     next_title = (title.strip() or "SIN NOMBRE") if title is not None else found.node.title
     next_style = style if style is not None else found.node.style
     next_type = relation_type if relation_type is not None else found.node.type
+    next_holder, next_positions, next_vacancies = _resolve_staffing_update(
+        found.node, holder, positions, vacancies
+    )
 
+    update_values: dict[str, object] = {
+        "title": next_title,
+        "style": next_style,
+        "type": next_type,
+        "holder": next_holder,
+        "positions": next_positions,
+        "vacancies": next_vacancies,
+    }
     return _map_tree(
         tree,
         lambda curr: (
-            curr.model_copy(update={"title": next_title, "style": next_style, "type": next_type})
-            if curr.id == node_id
-            else curr
+            curr.model_copy(update=update_values) if curr.id == node_id else curr
         ),
     )
+
+
+def _resolve_staffing_update(
+    current: OrgNode,
+    holder: str | None | UnsetType,
+    positions: int | None | UnsetType,
+    vacancies: int | None | UnsetType,
+) -> tuple[str | None, int | None, int | None]:
+    """Resuelve y valida titular, dotación y vacantes contra los valores actuales."""
+    if isinstance(holder, UnsetType):
+        next_holder = current.holder
+    elif holder is None:
+        next_holder = None
+    else:
+        cleaned_holder = holder.strip()
+        if len(cleaned_holder) > 120:
+            raise ValidationError("El titular no puede superar 120 caracteres.")
+        next_holder = cleaned_holder or None
+
+    next_positions = _resolve_int_update(positions, current.positions, "La dotación")
+    next_vacancies = _resolve_int_update(vacancies, current.vacancies, "Las vacantes")
+    if next_vacancies is not None:
+        if next_positions is None:
+            raise ValidationError("Las vacantes requieren una dotación definida.")
+        if next_vacancies > next_positions:
+            raise ValidationError("Las vacantes no pueden superar la dotación.")
+    return next_holder, next_positions, next_vacancies
+
+
+def _resolve_int_update(
+    incoming: int | None | UnsetType,
+    current: int | None,
+    field_label: str,
+) -> int | None:
+    """Preserva, limpia o valida un entero no negativo de dotación/vacantes."""
+    if isinstance(incoming, UnsetType):
+        return current
+    if incoming is None:
+        return None
+    if isinstance(incoming, bool) or incoming < 0:
+        raise ValidationError(f"{field_label} debe ser un entero mayor o igual a 0.")
+    return incoming

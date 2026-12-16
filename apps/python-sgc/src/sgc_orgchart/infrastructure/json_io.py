@@ -19,7 +19,7 @@ from sgc_orgchart.domain import (
 
 def export_workspace_json(workspace: MultiCompanyWorkspace) -> str:
     """Serializa todo el espacio multi-empresa en formato schemaVersion=2."""
-    return workspace.model_dump_json(indent=2)
+    return workspace.model_dump_json(indent=2, exclude_none=True)
 
 
 def export_chart_v1_json(org_tree: OrgNode, doc_meta: DocumentMeta) -> str:
@@ -30,7 +30,7 @@ def export_chart_v1_json(org_tree: OrgNode, doc_meta: DocumentMeta) -> str:
         orgTree=org_tree,
         docMeta=doc_meta,
     )
-    return doc.model_dump_json(indent=2)
+    return doc.model_dump_json(indent=2, exclude_none=True)
 
 
 def parse_imported_json(

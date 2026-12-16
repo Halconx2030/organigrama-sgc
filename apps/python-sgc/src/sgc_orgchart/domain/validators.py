@@ -78,6 +78,25 @@ def normalize_meta(raw: object) -> DocumentMeta:
     )
 
 
+def _safe_holder(raw: object) -> str | None:
+    if isinstance(raw, str):
+        value = raw.strip()[:120]
+        return value or None
+    return None
+
+
+def _safe_non_negative_int(raw: object) -> int | None:
+    if isinstance(raw, bool):
+        return None
+    if isinstance(raw, int):
+        return raw if raw >= 0 else None
+    if isinstance(raw, float):
+        return int(raw) if raw.is_integer() and raw >= 0 else None
+    if isinstance(raw, str) and raw.strip().isdigit():
+        return int(raw.strip())
+    return None
+
+
 def _sanitize_node(raw: object, is_root: bool, seen_ids: set[str]) -> OrgNode | None:
     if not isinstance(raw, Mapping):
         return None
@@ -123,12 +142,21 @@ def _sanitize_node(raw: object, is_root: bool, seen_ids: set[str]) -> OrgNode | 
             if (child := _sanitize_node(item, False, seen_ids)) is not None
         )
 
+    safe_holder = _safe_holder(raw.get("holder"))
+    safe_positions = _safe_non_negative_int(raw.get("positions"))
+    safe_vacancies = _safe_non_negative_int(raw.get("vacancies"))
+    if safe_vacancies is not None:
+        safe_vacancies = min(safe_vacancies, safe_positions) if safe_positions is not None else None
+
     return OrgNode(
         id=safe_id,
         title=safe_title,
         style=safe_style,
         type=safe_type,
         children=safe_children,
+        holder=safe_holder,
+        positions=safe_positions,
+        vacancies=safe_vacancies,
     )
 
 

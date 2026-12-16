@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 NodeStyle = Literal["primary", "highlight", "soft"]
 RelationType = Literal["line", "staff"]
@@ -20,6 +20,19 @@ class OrgNode(BaseModel):
     style: NodeStyle = "primary"
     type: RelationType = "line"
     children: tuple[OrgNode, ...] = ()
+    holder: str | None = Field(default=None, max_length=120)
+    positions: int | None = Field(default=None, ge=0)
+    vacancies: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def _validate_staffing(self) -> OrgNode:
+        """Valida coherencia entre dotación y vacantes declaradas."""
+        if self.vacancies is not None:
+            if self.positions is None:
+                raise ValueError("vacancies requiere positions")
+            if self.vacancies > self.positions:
+                raise ValueError("vacancies no puede superar positions")
+        return self
 
 
 class VersionEntry(BaseModel):

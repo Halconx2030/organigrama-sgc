@@ -45,7 +45,9 @@ from .models import (
     VersionEntry,
 )
 from .tree_ops import (
+    UNSET,
     NodeLookupResult,
+    UnsetType,
     add_child_node,
     delete_node,
     find_node_and_parent,
@@ -78,6 +80,8 @@ __all__ = [
     "RelationType",
     "RootNodeError",
     "StaffCannotHaveChildrenError",
+    "UNSET",
+    "UnsetType",
     "ValidationError",
     "VersionEntry",
     "add_child_node",

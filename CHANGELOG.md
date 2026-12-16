@@ -21,6 +21,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Auditoría de accesibilidad automatizada con axe-core en Web y etiquetas ARIA adicionales en diálogos, modales e inspector en ambos stacks.
 - Preferencias de UI en IndexedDB (versión 2) con almacén `preferences` para recordar el descarte del onboarding.
 - Pruebas nuevas Fase 2: Web 175 tests (~99 % líneas) y Python 95 tests (96.12 % statements), incluyendo paginación, búsqueda, onboarding, menús, estado de guardado y PDF multipágina.
+- Campos opcionales de titular (`holder`, máx. 120), dotación (`positions`) y vacantes (`vacancies`) en `OrgNode` (schema v2 retrocompatible, validación `vacancies <= positions`) en ambos stacks: sección "Titular y dotación" con validación en vivo en el inspector, subtítulo/badge/estado vacante en tarjetas SVG, columnas nuevas en Excel Python (import retrocompatible con libros de 6 columnas), exportación JSON con `exclude_none`, fixture compartido `staffingTree` y OpenAPI regenerado.
+- Pruebas P-03: Web 182 tests (99.38 % líneas / 96.86 % ramas) y Python 109 tests (96.58 % statements), cubriendo dominio, validadores, layout/SVG, inspector, Excel y contrato compartido.
 
 ### Cambiado
 - CI: `pytest -W error::ResourceWarning`, cubre 95 % en Python, verificación de congelación OpenAPI, job opcional de empaquetado Windows y E2E en `workflow_dispatch`.

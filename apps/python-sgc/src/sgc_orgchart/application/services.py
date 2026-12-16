@@ -8,6 +8,7 @@ from typing import Literal
 from sgc_orgchart.domain import (
     DEFAULT_META,
     DEFAULT_ORG_DATA,
+    UNSET,
     CompanyProfile,
     CompanyTheme,
     DocumentMeta,
@@ -16,6 +17,7 @@ from sgc_orgchart.domain import (
     OrgChartEntry,
     OrgNode,
     RelationType,
+    UnsetType,
     add_child_node,
     create_chart,
     create_company,
@@ -157,6 +159,9 @@ class OrgChartWorkspaceService:
         style: NodeStyle | None = None,
         relation_type: RelationType | None = None,
         record_undo: bool = True,
+        holder: str | None | UnsetType = UNSET,
+        positions: int | None | UnsetType = UNSET,
+        vacancies: int | None | UnsetType = UNSET,
     ) -> OrgChartEntry:
         """Actualiza el nodo seleccionado y persiste el cambio."""
         with self._lock:
@@ -167,6 +172,9 @@ class OrgChartWorkspaceService:
                 title=title,
                 style=style,
                 relation_type=relation_type,
+                holder=holder,
+                positions=positions,
+                vacancies=vacancies,
             )
             if record_undo:
                 self._push_snapshot()

@@ -57,7 +57,59 @@ function buildSvgDefs(theme: CompanyTheme): string {
   <style>
     .org-line { stroke: #1e293b; stroke-width: 1.5; fill: none; stroke-linecap: round; }
     .org-label { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-weight: 700; fill: #0f172a; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+    .org-subtitle { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; fill: #334155; font-weight: 500; text-anchor: middle; pointer-events: none; }
+    .org-subtitle-vacancy { fill: #b91c1c; font-weight: 700; }
+    .org-badge { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; fill: #0f172a; font-weight: 700; text-anchor: end; pointer-events: none; }
+    .node-vacancy .node-rect { stroke: #b91c1c; stroke-width: 1.2; }
   </style>`;
+}
+
+interface StaffingTexts {
+  readonly subtitle: string;
+  readonly badge: string;
+  readonly isVacancy: boolean;
+}
+
+function staffingTexts(node: PositionedNode): StaffingTexts {
+  const holder = node.holder?.trim() ?? '';
+  const vacancies = node.vacancies ?? 0;
+  const isVacancy = vacancies > 0;
+  const rawSubtitle = holder || (isVacancy ? 'Vacante' : '');
+  const subtitle = rawSubtitle.length > 16 ? `${rawSubtitle.slice(0, 15)}…` : rawSubtitle;
+  const badge =
+    node.positions === undefined ? '' : `${Math.max(node.positions - vacancies, 0)}/${node.positions}`;
+  return { subtitle, badge, isVacancy };
+}
+
+interface NodePaint {
+  readonly fillUrl: string;
+  readonly strokeAttr: string;
+}
+
+function resolveNodePaint(node: PositionedNode, highlightColor: string): NodePaint {
+  if (node.style === 'soft') return { fillUrl: 'url(#gradSoft)', strokeAttr: '' };
+  if (node.style === 'highlight') {
+    return {
+      fillUrl: 'url(#gradHighlight)',
+      strokeAttr: `stroke="${highlightColor}" stroke-width="1.5"`,
+    };
+  }
+  return { fillUrl: 'url(#gradPrimary)', strokeAttr: '' };
+}
+
+function buildStaffingTags(
+  node: PositionedNode,
+  x: number,
+  y: number,
+  staffing: StaffingTexts,
+): { readonly subtitleTag: string; readonly badgeTag: string } {
+  const subtitleTag = staffing.subtitle
+    ? `<text class="${staffing.subtitle === 'Vacante' ? 'org-subtitle org-subtitle-vacancy' : 'org-subtitle'}" x="${node.x - (staffing.badge ? 6 : 0)}" y="${y + node.height - 10}" font-size="5.40px">${escapeXml(staffing.subtitle)}</text>`
+    : '';
+  const badgeTag = staffing.badge
+    ? `<text class="org-badge" x="${x + node.width - 4}" y="${y + node.height - 10}" font-size="5.40px">${escapeXml(staffing.badge)}</text>`
+    : '';
+  return { subtitleTag, badgeTag };
 }
 
 function createNodeBoxSvg(
@@ -69,22 +121,16 @@ function createNodeBoxSvg(
   const x = node.x - node.width / 2;
   const y = node.y;
   const isSelected = selectedNodeId !== null && node.id === selectedNodeId;
-
-  let fillUrl = 'url(#gradPrimary)';
-  let strokeAttr = '';
-  if (node.style === 'soft') {
-    fillUrl = 'url(#gradSoft)';
-  } else if (node.style === 'highlight') {
-    fillUrl = 'url(#gradHighlight)';
-    strokeAttr = `stroke="${highlightColor}" stroke-width="1.5"`;
-  }
+  const staffing = staffingTexts(node);
+  const hasExtra = Boolean(staffing.subtitle || staffing.badge);
+  const { fillUrl, strokeAttr } = resolveNodePaint(node, highlightColor);
 
   const maxChars = isStaff ? 15 : 18;
   const lines = wrapTextLines(node.title, maxChars);
   const fontSize = computeAdaptiveFontSize(lines, node.width, node.height, isStaff);
   const lineHeight = fontSize + 2.2;
   const totalTextHeight = (lines.length - 1) * lineHeight;
-  const startY = y + node.height / 2 - totalTextHeight / 2;
+  const startY = y + node.height / 2 - totalTextHeight / 2 - (hasExtra ? 6 : 0);
 
   const textTags = lines
     .map(
@@ -92,15 +138,30 @@ function createNodeBoxSvg(
         `<text class="org-label" x="${node.x}" y="${startY + idx * lineHeight}" font-size="${fontSize.toFixed(2)}px">${escapeXml(line)}</text>`,
     )
     .join('');
+  const { subtitleTag, badgeTag } = buildStaffingTags(node, x, y, staffing);
 
   const selectionRing = isSelected
     ? `<rect class="selection-ring" x="${x - 2}" y="${y - 2}" width="${node.width + 4}" height="${node.height + 4}" rx="8" ry="8" fill="none" stroke="#0369a1" stroke-width="2.5" />`
     : '';
 
-  return `<g class="node-group ${isSelected ? 'node-selected' : ''}" data-node-id="${escapeXml(node.id)}" tabindex="0" role="button" aria-label="${escapeXml(`${node.title}. Flechas para navegar, Enter para editar, Alt+flechas para reordenar`)}">
+  const ariaParts = [
+    node.title,
+    staffing.subtitle,
+    staffing.badge ? `${staffing.badge} ocupados` : '',
+    'Flechas para navegar, Enter para editar, Alt+flechas para reordenar',
+  ].filter(Boolean);
+  const nodeClasses = [
+    'node-group',
+    isSelected ? 'node-selected' : '',
+    staffing.isVacancy ? 'node-vacancy' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return `<g class="${nodeClasses}" data-node-id="${escapeXml(node.id)}" tabindex="0" role="button" aria-label="${escapeXml(ariaParts.join(' · '))}">
     <rect class="node-rect" x="${x}" y="${y}" width="${node.width}" height="${node.height}" rx="6" ry="6" fill="${fillUrl}" ${strokeAttr} />
     ${selectionRing}
-    ${textTags}
+    ${textTags}${subtitleTag}${badgeTag}
   </g>`;
 }
 

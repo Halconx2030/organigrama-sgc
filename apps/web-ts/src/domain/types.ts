@@ -10,6 +10,9 @@ export interface OrgNode {
   readonly title: string;
   readonly style: NodeStyle;
   readonly type: RelationType;
+  readonly holder?: string;
+  readonly positions?: number;
+  readonly vacancies?: number;
   readonly children: readonly OrgNode[];
 }
 

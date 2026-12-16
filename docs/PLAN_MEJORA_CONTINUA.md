@@ -54,7 +54,7 @@
 | U-01 | Reorganizar la barra superior en menús desplegables | Media | S | 2 | Hecho: menús accesibles Archivo/Exportar/Ver en ambos stacks manteniendo IDs y textos existentes |
 | U-02 | Estados vacíos/onboarding e indicador "Guardado ✓" | Media | S | 2 | Hecho: `ui/onboarding.ts` / `ui/onboarding.py`, `ui/save-status.ts`, estado de guardado en store/servicio, preferencias IndexedDB v2 |
 | U-03 | Auditoría de accesibilidad automatizada (axe-core) y correcciones | Media | S | 2 | Hecho: `tests/ui/a11y.test.ts` con axe-core (0 violaciones), aria-labels de diálogos/inputs/modales y avisos accesibles |
-| P-03 | Titulares, dotación y vacantes por cargo (capa de dominio + UI + exportaciones) | Alta | L | 3 | Pendiente |
+| P-03 | Titulares, dotación y vacantes por cargo (capa de dominio + UI + exportaciones) | Alta | L | 3 | Hecho |
 | P-04 | Colapsar/expandir ramas con badge de descendientes ocultos | Media | M | 3 | Pendiente |
 | P-05 | Comparador visual de versiones (diff estructural) | Media | L | 3 | Pendiente |
 | P-06 | Plantillas de industria y duplicar organigrama/empresa | Media | M | 3 | Pendiente |

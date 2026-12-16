@@ -228,6 +228,89 @@ describe('ui/inspector', () => {
     );
   });
 
+  it('edita titular, dotación y vacantes con validación en vivo y errores accesibles', () => {
+    const { store } = setup();
+    store.selectNode('asist-com');
+    const holder = document.getElementById('inputHolder') as HTMLInputElement;
+    const positions = document.getElementById('inputPositions') as HTMLInputElement;
+    const vacancies = document.getElementById('inputVacancies') as HTMLInputElement;
+    const error = document.getElementById('staffingError') as HTMLElement;
+    expect(error.classList.contains('hidden')).toBe(true);
+
+    const fire = (el: HTMLElement, type: string): void => {
+      el.dispatchEvent(new Event(type, { bubbles: true }));
+    };
+    const selected = () =>
+      store.getSnapshot().activeChart.orgTree.children
+        .flatMap((child) => child.children)
+        .find((node) => node.id === 'asist-com');
+
+    holder.value = 'x'.repeat(121);
+    fire(holder, 'input');
+    expect(error.textContent).toBe('El titular no puede superar 120 caracteres.');
+    expect(error.classList.contains('hidden')).toBe(false);
+    expect(holder.getAttribute('aria-invalid')).toBe('true');
+
+    holder.value = '  Ana Pérez  ';
+    fire(holder, 'input');
+    expect(error.classList.contains('hidden')).toBe(true);
+    expect(holder.hasAttribute('aria-invalid')).toBe(false);
+
+    positions.value = '1.5';
+    fire(positions, 'input');
+    expect(error.textContent).toBe('La dotación debe ser un entero mayor o igual a 0.');
+    expect(positions.getAttribute('aria-invalid')).toBe('true');
+
+    positions.value = '2';
+    vacancies.value = '-1';
+    fire(vacancies, 'input');
+    expect(error.textContent).toBe('Las vacantes deben ser un entero mayor o igual a 0.');
+    expect(vacancies.getAttribute('aria-invalid')).toBe('true');
+
+    positions.value = '';
+    vacancies.value = '2';
+    fire(vacancies, 'input');
+    expect(error.textContent).toBe('Las vacantes requieren una dotación definida.');
+
+    positions.value = '2';
+    vacancies.value = '5';
+    fire(vacancies, 'input');
+    expect(error.textContent).toBe('Las vacantes no pueden superar la dotación.');
+    // Con error en vivo, change no debe persistir cambios.
+    fire(vacancies, 'change');
+    expect(selected()?.positions).toBeUndefined();
+
+    positions.value = '3';
+    vacancies.value = '1';
+    fire(vacancies, 'change');
+    expect(selected()?.holder).toBe('Ana Pérez');
+    expect(selected()?.positions).toBe(3);
+    expect(selected()?.vacancies).toBe(1);
+
+    // render sincroniza los inputs y limpia el error visible.
+    positions.value = '2';
+    vacancies.value = '9';
+    fire(vacancies, 'input');
+    expect(error.classList.contains('hidden')).toBe(false);
+    store.updateSelectedNode({ holder: 'Luis Soto', positions: 2, vacancies: 0 });
+    expect(holder.value).toBe('Luis Soto');
+    expect(positions.value).toBe('2');
+    expect(vacancies.value).toBe('0');
+    expect(error.classList.contains('hidden')).toBe(true);
+    expect(vacancies.hasAttribute('aria-invalid')).toBe(false);
+
+    // Limpiar los campos envía null y elimina las propiedades del nodo.
+    holder.value = '';
+    positions.value = '';
+    vacancies.value = '';
+    fire(holder, 'change');
+    const cleared = selected();
+    expect(cleared?.holder).toBeUndefined();
+    expect(cleared?.positions).toBeUndefined();
+    expect(cleared?.vacancies).toBeUndefined();
+    expect(cleared !== undefined && 'holder' in cleared).toBe(false);
+  });
+
   it('no sobrescribe el título mientras está enfocado y tolera nodos o controles ausentes', () => {
     const { store, inspector } = setup();
     store.selectNode('asist-com');
@@ -247,6 +330,10 @@ describe('ui/inspector', () => {
       'inputTitle',
       'inputStyle',
       'inputRelation',
+      'inputHolder',
+      'inputPositions',
+      'inputVacancies',
+      'staffingError',
       'inputParent',
       'nodeBadge',
       'btnMovePrev',

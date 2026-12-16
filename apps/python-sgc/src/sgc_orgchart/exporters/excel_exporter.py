@@ -38,13 +38,29 @@ def _validate_xlsx_package(xlsx_bytes: bytes) -> None:
         raise ValueError("El archivo no es un libro .xlsx válido.") from exc
 
 
+NodeRow = tuple[str, str, str, str, str, int, str, int | None, int | None]
+ImportRow = tuple[str, str, str, str, str, str, object, object]
+
+
 def _flatten_nodes(
     node: OrgNode,
     parent_id: str | None,
     level: int,
-    rows: list[tuple[str, str, str, str, str, int]],
+    rows: list[NodeRow],
 ) -> None:
-    rows.append((node.id, parent_id or "", node.title, node.type, node.style, level))
+    rows.append(
+        (
+            node.id,
+            parent_id or "",
+            node.title,
+            node.type,
+            node.style,
+            level,
+            node.holder or "",
+            node.positions,
+            node.vacancies,
+        )
+    )
     for child in node.children:
         _flatten_nodes(child, node.id, level + 1, rows)
 
@@ -56,8 +72,10 @@ def export_to_excel(company: CompanyProfile, chart: OrgChartEntry) -> bytes:
     ws_nodes = wb.active
     assert ws_nodes is not None
     ws_nodes.title = "Cargos"
-    ws_nodes.append(["id", "parent_id", "title", "type", "style", "level"])
-    node_rows: list[tuple[str, str, str, str, str, int]] = []
+    ws_nodes.append(
+        ["id", "parent_id", "title", "type", "style", "level", "holder", "positions", "vacancies"]
+    )
+    node_rows: list[NodeRow] = []
     _flatten_nodes(chart.orgTree, None, 0, node_rows)
     for row in node_rows:
         ws_nodes.append(list(row))
@@ -90,20 +108,23 @@ def export_to_excel(company: CompanyProfile, chart: OrgChartEntry) -> bytes:
     return buf.getvalue()
 
 
-def _build_tree_from_rows(rows: list[tuple[str, str, str, str, str]]) -> OrgNode | None:
+def _build_tree_from_rows(rows: list[ImportRow]) -> OrgNode | None:
     if not rows:
         return None
     children_map: dict[str, list[dict[str, object]]] = {}
     nodes_by_id: dict[str, dict[str, object]] = {}
     root_id: str | None = None
 
-    for node_id, parent_id, title, rtype, style in rows:
+    for node_id, parent_id, title, rtype, style, holder, positions, vacancies in rows:
         node_dict: dict[str, object] = {
             "id": node_id,
             "title": title,
             "type": rtype,
             "style": style,
             "children": [],
+            "holder": holder,
+            "positions": positions,
+            "vacancies": vacancies,
         }
         nodes_by_id[node_id] = node_dict
         if not parent_id:
@@ -121,13 +142,16 @@ def _build_tree_from_rows(rows: list[tuple[str, str, str, str, str]]) -> OrgNode
     return normalize_tree(nodes_by_id[root_id])
 
 
-def _read_node_rows(ws_nodes: Worksheet) -> list[tuple[str, str, str, str, str]]:
-    raw_rows: list[tuple[str, str, str, str, str]] = []
+def _read_node_rows(ws_nodes: Worksheet) -> list[ImportRow]:
+    raw_rows: list[ImportRow] = []
     for row in ws_nodes.iter_rows(min_row=2, values_only=True):
         if not row or not row[0]:
             continue
         if len(raw_rows) >= MAX_XLSX_ROWS:
             raise ValueError("El archivo Excel supera el número máximo de filas.")
+        holder = str(row[6]).strip() if len(row) > 6 and row[6] is not None else ""
+        positions = row[7] if len(row) > 7 else None
+        vacancies = row[8] if len(row) > 8 else None
         raw_rows.append(
             (
                 str(row[0]).strip(),
@@ -135,6 +159,9 @@ def _read_node_rows(ws_nodes: Worksheet) -> list[tuple[str, str, str, str, str]]
                 str(row[2] or "SIN NOMBRE").strip(),
                 str(row[3] or "line").strip(),
                 str(row[4] or "primary").strip(),
+                holder,
+                positions,
+                vacancies,
             )
         )
     return raw_rows

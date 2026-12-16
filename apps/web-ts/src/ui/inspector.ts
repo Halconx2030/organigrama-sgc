@@ -14,6 +14,114 @@ function setDisplay(id: string, visible: boolean): void {
   if (el) el.style.display = visible ? 'block' : 'none';
 }
 
+type ParsedOptionalInt = number | null | 'invalid';
+
+function parseOptionalInt(raw: string): ParsedOptionalInt {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || !Number.isInteger(value) || value < 0) return 'invalid';
+  return value;
+}
+
+function setStaffingError(message: string | null, invalidId: string | null): void {
+  const error = document.getElementById('staffingError');
+  if (error) {
+    error.textContent = message ?? '';
+    error.classList.toggle('hidden', message === null);
+  }
+  for (const id of ['inputHolder', 'inputPositions', 'inputVacancies']) {
+    const field = document.getElementById(id);
+    if (!field) continue;
+    if (id === invalidId) field.setAttribute('aria-invalid', 'true');
+    else field.removeAttribute('aria-invalid');
+  }
+}
+
+function readStaffingInputs(): {
+  holder: string;
+  positions: ParsedOptionalInt;
+  vacancies: ParsedOptionalInt;
+} {
+  const holder = (document.getElementById('inputHolder') as HTMLInputElement | null)?.value ?? '';
+  const positionsRaw =
+    (document.getElementById('inputPositions') as HTMLInputElement | null)?.value ?? '';
+  const vacanciesRaw =
+    (document.getElementById('inputVacancies') as HTMLInputElement | null)?.value ?? '';
+  return {
+    holder,
+    positions: parseOptionalInt(positionsRaw),
+    vacancies: parseOptionalInt(vacanciesRaw),
+  };
+}
+
+function validateStaffingInputs(): string | null {
+  const { holder, positions, vacancies } = readStaffingInputs();
+  let message: string | null = null;
+  let invalidId: string | null = null;
+  if (holder.trim().length > 120) {
+    message = 'El titular no puede superar 120 caracteres.';
+    invalidId = 'inputHolder';
+  } else if (positions === 'invalid') {
+    message = 'La dotación debe ser un entero mayor o igual a 0.';
+    invalidId = 'inputPositions';
+  } else if (vacancies === 'invalid') {
+    message = 'Las vacantes deben ser un entero mayor o igual a 0.';
+    invalidId = 'inputVacancies';
+  } else if (vacancies !== null && positions === null) {
+    message = 'Las vacantes requieren una dotación definida.';
+    invalidId = 'inputVacancies';
+  } else if (positions !== null && vacancies !== null && vacancies > positions) {
+    message = 'Las vacantes no pueden superar la dotación.';
+    invalidId = 'inputVacancies';
+  }
+  setStaffingError(message, invalidId);
+  return message;
+}
+
+function bindStaffingEvents(store: WorkspaceStore): void {
+  const staffingIds = ['inputHolder', 'inputPositions', 'inputVacancies'] as const;
+  for (const id of staffingIds) {
+    const input = document.getElementById(id) as HTMLInputElement | null;
+    input?.addEventListener('input', () => {
+      validateStaffingInputs();
+    });
+    input?.addEventListener('change', () => {
+      if (validateStaffingInputs() !== null) return;
+      const { holder, positions, vacancies } = readStaffingInputs();
+      const res = store.updateSelectedNode({
+        holder: holder.trim() || null,
+        positions: positions === 'invalid' ? null : positions,
+        vacancies: vacancies === 'invalid' ? null : vacancies,
+      });
+      if (!res.ok && res.message) showToast(res.message);
+    });
+  }
+}
+
+function setFieldValue(id: string, value: string): void {
+  const input = document.getElementById(id) as HTMLInputElement | null;
+  if (input && document.activeElement !== input) input.value = value;
+}
+
+function renderStaffingInputs(node: OrgNode): void {
+  setFieldValue('inputHolder', node.holder ?? '');
+  setFieldValue('inputPositions', node.positions === undefined ? '' : String(node.positions));
+  setFieldValue('inputVacancies', node.vacancies === undefined ? '' : String(node.vacancies));
+  setStaffingError(null, null);
+}
+
+function renderBasicInputs(node: OrgNode): void {
+  const inputTitle = document.getElementById('inputTitle') as HTMLTextAreaElement | null;
+  if (inputTitle && document.activeElement !== inputTitle) {
+    inputTitle.value = node.title;
+  }
+  const inputStyle = document.getElementById('inputStyle') as HTMLSelectElement | null;
+  if (inputStyle) inputStyle.value = node.style;
+  const inputRelation = document.getElementById('inputRelation') as HTMLSelectElement | null;
+  if (inputRelation) inputRelation.value = node.type;
+}
+
 function collectEligibleParents(
   select: HTMLSelectElement,
   candidate: OrgNode,
@@ -76,6 +184,8 @@ export class InspectorController {
       }
     });
 
+    bindStaffingEvents(this.store);
+
     document.getElementById('btnMovePrev')?.addEventListener('click', () => {
       const res = this.store.moveSelectedSibling(-1);
       if (res.message) showToast(res.message);
@@ -111,14 +221,8 @@ export class InspectorController {
     if (!found) return;
     const { node, parent } = found;
 
-    const inputTitle = document.getElementById('inputTitle') as HTMLTextAreaElement | null;
-    if (inputTitle && document.activeElement !== inputTitle) {
-      inputTitle.value = node.title;
-    }
-    const inputStyle = document.getElementById('inputStyle') as HTMLSelectElement | null;
-    if (inputStyle) inputStyle.value = node.style;
-    const inputRelation = document.getElementById('inputRelation') as HTMLSelectElement | null;
-    if (inputRelation) inputRelation.value = node.type;
+    renderBasicInputs(node);
+    renderStaffingInputs(node);
 
     const isRoot = !parent;
     const isStaff = node.type === 'staff';

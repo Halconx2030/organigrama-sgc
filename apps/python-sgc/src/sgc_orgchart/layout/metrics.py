@@ -53,6 +53,9 @@ class PositionedNode:
     height: float
     line_children: tuple[PositionedNode, ...]
     staff_children: tuple[PositionedNode, ...]
+    holder: str | None = None
+    positions: int | None = None
+    vacancies: int | None = None
 
 
 @dataclass(frozen=True)
@@ -150,6 +153,9 @@ def assign_coordinates(
             height=STAFF_H,
             line_children=(),
             staff_children=(),
+            holder=staff.holder,
+            positions=staff.positions,
+            vacancies=staff.vacancies,
         )
         for idx, staff in enumerate(metrics.staff_children)
     )
@@ -165,6 +171,9 @@ def assign_coordinates(
         height=BOX_H,
         line_children=tuple(positioned_line),
         staff_children=positioned_staff,
+        holder=metrics.source.holder,
+        positions=metrics.source.positions,
+        vacancies=metrics.source.vacancies,
     )
 
 

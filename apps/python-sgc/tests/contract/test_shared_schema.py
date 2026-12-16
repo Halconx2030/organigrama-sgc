@@ -35,7 +35,7 @@ def _definition_validator(name: str) -> Draft202012Validator:
 
 def test_shared_schema_is_valid_and_default_workspace_conforms() -> None:
     Draft202012Validator.check_schema(SCHEMA)
-    workspace = create_default_workspace().model_dump(mode="json")
+    workspace = create_default_workspace().model_dump(mode="json", exclude_none=True)
     Draft202012Validator(SCHEMA).validate(workspace)
 
 
@@ -43,6 +43,7 @@ def test_default_and_stress_trees_conform_to_org_node_definition() -> None:
     validator = _definition_validator("OrgNode")
     validator.validate(GOLDEN["defaultTree"])
     validator.validate(GOLDEN["stressTree5Levels"])
+    validator.validate(GOLDEN["staffingTree"])
     assert GOLDEN["defaultTree"]["id"] == "root"
 
 
@@ -62,12 +63,15 @@ def test_legacy_v1_golden_imports_to_a_valid_v2_workspace() -> None:
     assert kind == "chart-v1"
     assert isinstance(payload, tuple)
     tree, meta = payload
-    _definition_validator("OrgNode").validate(tree.model_dump(mode="json"))
+    _definition_validator("OrgNode").validate(tree.model_dump(mode="json", exclude_none=True))
     workspace = migrate_v1_to_workspace(
-        {"orgTree": tree.model_dump(mode="json"), "docMeta": meta.model_dump(mode="json")}
+        {
+            "orgTree": tree.model_dump(mode="json", exclude_none=True),
+            "docMeta": meta.model_dump(mode="json", exclude_none=True),
+        }
     )
     assert workspace is not None
-    Draft202012Validator(SCHEMA).validate(workspace.model_dump(mode="json"))
+    Draft202012Validator(SCHEMA).validate(workspace.model_dump(mode="json", exclude_none=True))
 
 
 def test_loose_golden_tree_imports_to_a_normalized_tree() -> None:
@@ -77,4 +81,4 @@ def test_loose_golden_tree_imports_to_a_normalized_tree() -> None:
     assert kind == "chart-v1"
     assert isinstance(payload, tuple)
     tree, _meta = payload
-    _definition_validator("OrgNode").validate(tree.model_dump(mode="json"))
+    _definition_validator("OrgNode").validate(tree.model_dump(mode="json", exclude_none=True))

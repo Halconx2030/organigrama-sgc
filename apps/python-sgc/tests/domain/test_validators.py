@@ -18,8 +18,10 @@ GOLDEN = json.loads(GOLDEN_PATH.read_text(encoding="utf-8"))
 
 
 def test_default_parity_with_golden_trees() -> None:
-    assert json.loads(DEFAULT_ORG_DATA.model_dump_json()) == GOLDEN["defaultTree"]
-    assert json.loads(DEFAULT_META.model_dump_json()) == GOLDEN["defaultMeta"]
+    assert (
+        json.loads(DEFAULT_ORG_DATA.model_dump_json(exclude_none=True)) == GOLDEN["defaultTree"]
+    )
+    assert json.loads(DEFAULT_META.model_dump_json(exclude_none=True)) == GOLDEN["defaultMeta"]
 
 
 def test_normalize_meta_legacy_keys_and_sanitizes_logo_image() -> None:

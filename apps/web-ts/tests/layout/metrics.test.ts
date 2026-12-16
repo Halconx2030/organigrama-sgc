@@ -68,6 +68,24 @@ describe('layout/metrics', () => {
     expect(layout.viewBox.height).toBeGreaterThanOrEqual(420);
   });
 
+  it('propaga titular, dotación y vacantes al layout de raíz, línea y staff', () => {
+    const staffingTree = normalizeTree(goldenTrees.staffingTree);
+    expect(staffingTree).not.toBeNull();
+    const layout = computeLayout(staffingTree!);
+    expect(layout.root.holder).toBe('María José Muñoz');
+    expect(layout.root.positions).toBe(1);
+    expect(layout.root.vacancies).toBe(0);
+    const lineChild = layout.root.lineChildren[0];
+    expect(lineChild?.holder).toBe('Andrés Peña');
+    expect(lineChild?.positions).toBe(2);
+    expect(lineChild?.vacancies).toBe(1);
+    const staffChild = layout.root.staffChildren[0];
+    expect(staffChild?.id).toBe('staff-analista');
+    expect(staffChild?.holder).toBeUndefined();
+    expect(staffChild?.positions).toBe(2);
+    expect(staffChild?.vacancies).toBe(2);
+  });
+
   it('posiciona árbol de estrés de 5 niveles con staff sin solapamientos', () => {
     const stressTree = normalizeTree(goldenTrees.stressTree5Levels);
     expect(stressTree).not.toBeNull();

@@ -33,6 +33,9 @@ export interface PositionedNode {
   readonly title: string;
   readonly style: OrgNode['style'];
   readonly type: OrgNode['type'];
+  readonly holder?: string;
+  readonly positions?: number;
+  readonly vacancies?: number;
   readonly x: number;
   readonly y: number;
   readonly width: number;
@@ -129,6 +132,9 @@ export function assignCoordinates(
     title: staff.title,
     style: staff.style,
     type: staff.type,
+    ...(staff.holder !== undefined ? { holder: staff.holder } : {}),
+    ...(staff.positions !== undefined ? { positions: staff.positions } : {}),
+    ...(staff.vacancies !== undefined ? { vacancies: staff.vacancies } : {}),
     x: x + STAFF_GAP + STAFF_W / 2,
     y: topY + BOX_H + STAFF_TOP_OFFSET + idx * STAFF_V_STEP,
     width: STAFF_W,
@@ -142,6 +148,9 @@ export function assignCoordinates(
     title: metrics.source.title,
     style: metrics.source.style,
     type: metrics.source.type,
+    ...(metrics.source.holder !== undefined ? { holder: metrics.source.holder } : {}),
+    ...(metrics.source.positions !== undefined ? { positions: metrics.source.positions } : {}),
+    ...(metrics.source.vacancies !== undefined ? { vacancies: metrics.source.vacancies } : {}),
     x,
     y,
     width: BOX_W,

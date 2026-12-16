@@ -95,6 +95,19 @@ function resolveNodeStyle(rawStyle: unknown): NodeStyle {
   return 'primary';
 }
 
+function resolveHolder(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const clean = raw.trim().slice(0, 120);
+  return clean || undefined;
+}
+
+function resolveNonNegativeInt(raw: unknown): number | undefined {
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || !Number.isInteger(raw) || raw < 0) {
+    return undefined;
+  }
+  return raw;
+}
+
 function sanitizeNode(raw: unknown, isRoot: boolean, seenIds: Set<string>): OrgNode | null {
   if (!isRecord(raw)) return null;
 
@@ -103,6 +116,14 @@ function sanitizeNode(raw: unknown, isRoot: boolean, seenIds: Set<string>): OrgN
   const safeStyle = resolveNodeStyle(raw['style']);
   const rawTitle = typeof raw['title'] === 'string' ? raw['title'].trim() : '';
   const safeTitle = rawTitle || 'SIN NOMBRE';
+
+  const holder = resolveHolder(raw['holder']);
+  const positions = resolveNonNegativeInt(raw['positions']);
+  const rawVacancies = resolveNonNegativeInt(raw['vacancies']);
+  const vacancies =
+    positions === undefined || rawVacancies === undefined
+      ? undefined
+      : Math.min(rawVacancies, positions);
 
   // Los nodos staff son hojas de apoyo y no admiten sub-áreas dependientes
   const rawChildren = Array.isArray(raw['children']) ? raw['children'] : [];
@@ -118,6 +139,9 @@ function sanitizeNode(raw: unknown, isRoot: boolean, seenIds: Set<string>): OrgN
     title: safeTitle,
     style: safeStyle,
     type: safeType,
+    ...(holder !== undefined ? { holder } : {}),
+    ...(positions !== undefined ? { positions } : {}),
+    ...(vacancies !== undefined ? { vacancies } : {}),
     children: safeChildren,
   };
 }

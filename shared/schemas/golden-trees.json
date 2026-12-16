@@ -720,5 +720,35 @@
         ]
       }
     ]
+  },
+  "staffingTree": {
+    "id": "staff-root",
+    "title": "GERENTE GENERAL",
+    "style": "primary",
+    "type": "line",
+    "holder": "María José Muñoz",
+    "positions": 1,
+    "vacancies": 0,
+    "children": [
+      {
+        "id": "staff-finanzas",
+        "title": "JEFA DE FINANZAS",
+        "style": "primary",
+        "type": "line",
+        "holder": "Andrés Peña",
+        "positions": 2,
+        "vacancies": 1,
+        "children": []
+      },
+      {
+        "id": "staff-analista",
+        "title": "ANALISTA DE GESTIÓN",
+        "style": "soft",
+        "type": "staff",
+        "positions": 2,
+        "vacancies": 2,
+        "children": []
+      }
+    ]
   }
 }

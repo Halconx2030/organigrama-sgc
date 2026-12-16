@@ -34,7 +34,7 @@ cd apps/web-ts
 npm install
 npm run dev              # Servidor local de desarrollo
 npm run build:singlefile # Genera dist-singlefile/index.html 100% offline (doble clic)
-npm run test:coverage    # Pruebas Vitest con cobertura >= 85%
+npm run test:coverage    # Pruebas Vitest con cobertura (umbrales 90 % líneas/sentencias/funciones, 88 % ramas)
 ```
 
 #### Opción 2: Python Moderno (`apps/python-sgc`)
@@ -43,7 +43,12 @@ cd apps/python-sgc
 python -m venv .venv
 .\.venv\Scripts\pip.exe install -e ".[dev]"
 .\.venv\Scripts\python.exe -m sgc_orgchart.ui.main --mode web
-.\.venv\Scripts\pytest.exe --cov=sgc_orgchart --cov-fail-under=85
+.\.venv\Scripts\pytest.exe                # Cobertura mínima 95 % statements
+.\.venv\Scripts\python.exe scripts\freeze_openapi.py        # Regenera openapi.json + openapi-freeze.json
+.\.venv\Scripts\python.exe scripts\check_openapi_freeze.py  # Verifica congelación OpenAPI 3.1
+.\.venv\Scripts\pip.exe install -e ".[dev,e2e]"             # Extra E2E (Playwright)
+.\.venv\Scripts\python.exe -m playwright install chromium   # Navegador portable para E2E
+.\.venv\Scripts\python.exe scripts\run_real_e2e.py          # E2E real (artefactos en %TEMP%\sgc-e2e)
 ```
 
 ### Estado de Implementación y Límites Conocidos
@@ -55,7 +60,8 @@ Tras la revisión técnica de los 17 hallazgos (ver [REPORTE_REVISION_PROYECTO.h
 - **Concurrencia controlada:** la API crea un servicio por petición y NiceGUI uno por cliente, compartiendo historial y un candado de exclusión mutua.
 - **Persistencia incremental:** el guardado actualiza empresas/organigramas y agrega solo revisiones nuevas, preservando el historial de cambios existente.
 - **Límites de carga:** 16 MB por cuerpo HTTP, 10 MB por Excel y 5 MB por JSON en la UI; se valida extensión y estructura del paquete `.xlsx`.
-- **Cobertura honesta:** Web exige ≥85% en líneas, ramas, funciones y sentencias; Python incluye `ui/main.py` y `ui/pages.py` en la medición.
+- **Cobertura honesta:** Web exige umbrales de cobertura en líneas, ramas, funciones y sentencias (90/88/90/90); Python exige ≥95 % de sentencias y mide `ui/main.py`, `ui/pages.py` y los módulos `ui/views/*`.
+- **E2E portable:** `scripts/run_real_e2e.py` usa por defecto `%TEMP%/sgc-e2e` (configurable con `SGC_E2E_ARTIFACTS`), detecta Edge/Chrome/Chromium y Playwright quedó como extra opcional `[e2e]`.
 - **Contrato verificado:** los fixtures de `shared/schemas/` se validan con JSON Schema 2020-12 en Vitest (Ajv) y pytest (`jsonschema`).
 
 Límites vigentes: cada PDF/PNG exporta un organigrama y una página A4 (el árbol se escala para caber); la impresión Web ajusta la altura para evitar recortes; la calidad Unicode del PDF Python depende de las fuentes del sistema (Arial/DejaVu, con reserva Helvetica); el almacenamiento es local por equipo, sin sincronización multiusuario.
@@ -89,7 +95,12 @@ cd apps/python-sgc
 python -m venv .venv
 .\.venv\Scripts\pip.exe install -e ".[dev]"
 .\.venv\Scripts\python.exe -m sgc_orgchart.ui.main --mode web
-.\.venv\Scripts\pytest.exe --cov=sgc_orgchart --cov-fail-under=85
+.\.venv\Scripts\pytest.exe                # Minimum coverage 95 % statements
+.\.venv\Scripts\python.exe scripts\freeze_openapi.py        # Regenerate openapi.json + openapi-freeze.json
+.\.venv\Scripts\python.exe scripts\check_openapi_freeze.py  # Verify OpenAPI 3.1 freeze
+.\.venv\Scripts\pip.exe install -e ".[dev,e2e]"             # Optional E2E extra (Playwright)
+.\.venv\Scripts\python.exe -m playwright install chromium   # Portable browser for E2E
+.\.venv\Scripts\python.exe scripts\run_real_e2e.py          # Real E2E (artifacts in %TEMP%\sgc-e2e)
 ```
 
 ### Implementation Status and Known Limits
@@ -101,7 +112,8 @@ After the technical review of 17 findings (see [REPORTE_REVISION_PROYECTO.html](
 - **Controlled concurrency:** the API creates one service per request and NiceGUI one per client, sharing history and a mutual-exclusion lock.
 - **Incremental persistence:** saving upserts companies/charts and appends only new revisions, preserving the existing change history.
 - **Upload limits:** 16 MB per HTTP body, 10 MB per Excel file and 5 MB per UI JSON file; `.xlsx` extension and package structure are validated.
-- **Honest coverage:** Web enforces ≥85% for lines, branches, functions and statements; Python measures `ui/main.py` and `ui/pages.py` too.
+- **Honest coverage:** Web enforces coverage thresholds across lines, branches, functions and statements (90/88/90/90); Python requires ≥95 % statements and measures `ui/main.py`, `ui/pages.py` and `ui/views/*`.
+- **Portable E2E:** `scripts/run_real_e2e.py` defaults to `%TEMP%/sgc-e2e` (override with `SGC_E2E_ARTIFACTS`), detects Edge/Chrome/Chromium, and Playwright is an optional `[e2e]` extra.
 - **Verified contract:** `shared/schemas/` fixtures are validated with JSON Schema 2020-12 in Vitest (Ajv) and pytest (`jsonschema`).
 
 Current limits: each PDF/PNG export covers one chart on a single A4 page (the tree is scaled to fit); Web printing expands height to avoid clipping; Python PDF Unicode quality depends on system fonts (Arial/DejaVu, Helvetica fallback); storage is local per machine, with no multi-user synchronization.

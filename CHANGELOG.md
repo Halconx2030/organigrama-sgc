@@ -10,9 +10,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Hito `M6` (corrección de los 17 hallazgos) y `M7` (mejora continua) en `MILESTONES.json`.
 - `.gitattributes` para normalizar finales de línea (LF en el repo, CRLF en scripts Windows).
 - `CHANGELOG.md`.
+- Pruebas de cobertura ampliadas: Web 129 tests (99.12 % líneas / 97.20 % ramas) y Python 76 tests (95.63 % statements).
+- Test de contrato de congelación OpenAPI (`tests/contract/test_openapi_freeze.py`).
+- Extra opcional `[e2e]` con Playwright y E2E portable (`SGC_E2E_ARTIFACTS`, detección Edge/Chrome/Chromium).
+- Módulos `ui/views/*` en Python (fachada `ui/pages.py` reducida de 715 a 126 líneas).
 
 ### Cambiado
-- CI: `pytest -W error::ResourceWarning`, verificación de congelación OpenAPI y job opcional de empaquetado Windows.
+- CI: `pytest -W error::ResourceWarning`, cubre 95 % en Python, verificación de congelación OpenAPI, job opcional de empaquetado Windows y E2E en `workflow_dispatch`.
+- Umbrales Web elevados a 90/88/90/90 (líneas/ramas/funciones/sentencias); eliminado ruido `Not implemented: navigation` en tests de exportadores.
+- E2E real sin rutas fijas de máquina; artefactos en carpeta temporal y puertos configurables.
 
 ## [2.0.0] - 2026-12-11
 

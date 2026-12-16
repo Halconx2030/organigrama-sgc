@@ -40,15 +40,15 @@
 
 | ID | Mejora | Prioridad | Esfuerzo | Fase | Estado |
 |---|---|---|---|---|---|
-| H-01 | `.gitattributes` para normalizar LF/CRLF | Alta | XS | 0 | Pendiente |
-| H-02 | `LICENSE`, `CHANGELOG.md` y tags de versión | Alta | XS | 0 | Pendiente |
-| H-03 | Actualizar `MILESTONES.json` y backlog Fase 2.1 en `MASTER_PLAN.md` | Alta | XS | 0 | Pendiente |
-| H-04 | CI: `-W error::ResourceWarning`, caché pip, verificación de freeze OpenAPI y job de empaquetado | Alta | S | 0 | Pendiente |
-| H-05 | Dividir `apps/python-sgc/src/sgc_orgchart/ui/pages.py` (715 líneas) en módulos | Media | M | 0 | Pendiente |
-| Q-01 | Cerrar huecos de cobertura Web (por archivo) | Alta | M | 1 | Pendiente |
-| Q-02 | Cerrar huecos de cobertura Python (`routes_charts`, `routes_exports`, etc.) | Alta | M | 1 | Pendiente |
-| Q-03 | Test automático de congelación OpenAPI (hash vs `openapi-freeze.json`) | Alta | S | 1 | Pendiente |
-| Q-04 | Test E2E real parametrizado y portable (Playwright) integrable en CI | Media | M | 1 | Pendiente |
+| H-01 | `.gitattributes` para normalizar LF/CRLF | Alta | XS | 0 | Hecho (`ea6bc72`) |
+| H-02 | `LICENSE`, `CHANGELOG.md` y tags de versión | Alta | XS | 0 | Parcial: `CHANGELOG.md` hecho (`5ae3d6e`); `LICENSE` pendiente de decisión del usuario |
+| H-03 | Actualizar `MILESTONES.json` y backlog Fase 2.1 en `MASTER_PLAN.md` | Alta | XS | 0 | Hecho (`5ae3d6e`) |
+| H-04 | CI: `-W error::ResourceWarning`, caché pip, verificación de freeze OpenAPI y job de empaquetado | Alta | S | 0 | Hecho (`3e4d94a`, `e07000d`) |
+| H-05 | Dividir `apps/python-sgc/src/sgc_orgchart/ui/pages.py` (715 líneas) en módulos | Media | M | 0 | Hecho (`f8c5aae`; fachada de 126 líneas por restricción de módulos NiceGUI) |
+| Q-01 | Cerrar huecos de cobertura Web (por archivo) | Alta | M | 1 | Hecho (`3d0ce5c`; 99.12 % líneas / 97.20 % ramas; umbrales 90/88/90/90) |
+| Q-02 | Cerrar huecos de cobertura Python (`routes_charts`, `routes_exports`, etc.) | Alta | M | 1 | Hecho (`e07000d`; 95.63 % statements; umbral 95 %) |
+| Q-03 | Test automático de congelación OpenAPI (hash vs `openapi-freeze.json`) | Alta | S | 1 | Hecho (`e07000d`) |
+| Q-04 | Test E2E real parametrizado y portable (Playwright) integrable en CI | Media | M | 1 | Hecho (`e07000d`; `ALL_E2E_PASSED` local; paso CI opcional en `workflow_dispatch`) |
 | P-01 | Exportación multipágina A4 con "Página X de N" | Alta | L | 2 | Pendiente |
 | P-02 | Buscador de cargos (Ctrl+F, sin acentos) y navegación por teclado en el SVG | Alta | M | 2 | Pendiente |
 | U-01 | Reorganizar la barra superior en menús desplegables | Media | S | 2 | Pendiente |
@@ -124,6 +124,7 @@ Leyenda de esfuerzo: XS ≤ 1 h · S ≤ 4 h · M 1–2 días · L 3–5 días (
   2. Mantener `_run_refresh` en un helper compartido (`ui/actions.py`).
   3. Ejecutar tests UI existentes sin modificarlos salvo imports.
 - **Aceptación:** `pages.py` ≤ 80 líneas; cobertura se mantiene ≥ 93 %; ruff/mypy/pytest verdes.
+- **Estado:** Hecho en `f8c5aae`. `pages.py` quedó en 126 líneas (no ≤ 80) porque `index_page` debe seguir definido en el módulo `sgc_orgchart.ui.pages` para que NiceGUI y los tests puedan parchear `sgc_orgchart.ui.pages.ui.notify`; el resto de la lógica vive en `ui/views/{actions,dialogs,header,inspector,uploads}.py`. Cobertura resultante 93.26 % y 61 tests verdes en ese commit.
 
 ---
 

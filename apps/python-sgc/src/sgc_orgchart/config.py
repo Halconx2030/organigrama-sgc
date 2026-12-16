@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./data/sgc_orgcharts.db"
     log_level: str = "INFO"
     default_company_name: str = "Mi Empresa"
+    api_token: str = ""
+    backup_dir: str = ""
 
 
 def get_settings() -> Settings:

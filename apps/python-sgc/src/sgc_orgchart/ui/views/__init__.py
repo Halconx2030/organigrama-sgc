@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .actions import _run_refresh
+from .backups import _open_backups_dialog
 from .dialogs import (
     _add_version_draft,
     _open_company_dialog,
@@ -43,6 +44,7 @@ __all__ = [
     "_handle_upload",
     "_on_svg_node_click",
     "_on_svg_toggle_collapse",
+    "_open_backups_dialog",
     "_open_company_dialog",
     "_open_confirm_dialog",
     "_open_meta_dialog",

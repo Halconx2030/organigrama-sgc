@@ -1,6 +1,6 @@
 {
   "planId": "mp-sgc-orgchart-dual-2026",
-  "lastUpdated": "2026-12-16T12:00:00-03:00",
+  "lastUpdated": "2026-12-16T18:00:00-03:00",
   "milestones": [
     {
       "id": "M0",
@@ -24,7 +24,9 @@
       "phase": "PARALLEL_EXECUTION",
       "title": "Capa de Dominio Pura y Multi-Empresa (TS y Python)",
       "owner": "central-orchestrator",
-      "dependsOn": ["M0"],
+      "dependsOn": [
+        "M0"
+      ],
       "status": "completed",
       "requiredDeliverables": [
         "apps/web-ts/src/domain/",
@@ -37,7 +39,9 @@
       "phase": "PARALLEL_EXECUTION",
       "title": "Motor de Layout SVG Puro y Verificación Geométrica",
       "owner": "central-orchestrator",
-      "dependsOn": ["M1"],
+      "dependsOn": [
+        "M1"
+      ],
       "status": "completed",
       "requiredDeliverables": [
         "apps/web-ts/src/layout/",
@@ -50,7 +54,9 @@
       "phase": "PARALLEL_EXECUTION",
       "title": "Estado, Undo/Redo y Persistencia Multi-Empresa",
       "owner": "central-orchestrator",
-      "dependsOn": ["M2"],
+      "dependsOn": [
+        "M2"
+      ],
       "status": "completed",
       "requiredDeliverables": [
         "apps/web-ts/src/state/",
@@ -65,7 +71,9 @@
       "phase": "PARALLEL_EXECUTION",
       "title": "Exportadores Profesionales SGC (SVG, PNG, PDF, Excel)",
       "owner": "central-orchestrator",
-      "dependsOn": ["M3"],
+      "dependsOn": [
+        "M3"
+      ],
       "status": "completed",
       "requiredDeliverables": [
         "apps/web-ts/src/exporters/",
@@ -78,7 +86,9 @@
       "phase": "QA_AND_PACKAGING",
       "title": "UI Completa, API OpenAPI 3.1 Congelada, Offline Build y CI/CD",
       "owner": "central-orchestrator",
-      "dependsOn": ["M4"],
+      "dependsOn": [
+        "M4"
+      ],
       "status": "completed",
       "requiredDeliverables": [
         "apps/web-ts/src/ui/",
@@ -94,7 +104,9 @@
       "phase": "CORRECTIONS",
       "title": "Corrección de 17 Hallazgos de Revisión Técnica (Web-TS y Python)",
       "owner": "central-orchestrator",
-      "dependsOn": ["M5"],
+      "dependsOn": [
+        "M5"
+      ],
       "status": "completed",
       "requiredDeliverables": [
         "REPORTE_REVISION_PROYECTO.html",
@@ -107,12 +119,19 @@
       "phase": "CONTINUOUS_IMPROVEMENT",
       "title": "Mejora Continua: Calidad, Producto, UX y Plataforma",
       "owner": "central-orchestrator",
-      "dependsOn": ["M6"],
-      "status": "in_progress",
+      "dependsOn": [
+        "M6"
+      ],
+      "status": "completed",
       "requiredDeliverables": [
         "docs/PLAN_MEJORA_CONTINUA.md",
         "shared/schemas/sgc-workspace.schema.json",
-        "shared/templates/"
+        "shared/templates/",
+        "docs/RENDIMIENTO.md",
+        "docs/CHANGELOG.md",
+        "shared/schemas/diff-fixtures.json",
+        "tests/bench/",
+        "apps/web-ts/tests/bench/layout-perf.test.ts"
       ],
       "retryCount": 0
     }

@@ -13,14 +13,14 @@
 
 | Indicador | Web-TS | Python |
 |---|---|---|
-| Tests | 219 (36 archivos) | 140 |
-| Cobertura líneas/statements | ~99 % | 96.96 % |
+| Tests | 232 (40 archivos) | 150 |
+| Cobertura líneas/statements | ~99 % | 97.06 % |
 | Cobertura ramas | ~97 % | — (no aplica al gate) |
 | Cobertura funciones | ~99 % | — |
 | Umbral exigido | 90/88/90/90 (líneas/ramas/funciones/sentencias) | 95 % statements |
 | Lint / Tipado | ESLint OK · `tsc --noEmit` OK | Ruff OK · mypy `--strict` OK (55 archivos) |
 | Contrato | `shared/schemas` validado con Ajv 2020-12 | validado con `jsonschema` |
-| OpenAPI | — | SHA-256 `cce6c674…bfd19` = `openapi-freeze.json` |
+| OpenAPI | — | SHA-256 `ecd97952260085c2a45bd53d6d8d12bd1544aca3467c6729f69de450a29221e8` = `openapi-freeze.json` |
 | Ejecutables | `releases/web-ts/` (16-dic 10:16) | `releases/python-sgc/` (16-dic 10:18) |
 
 ---
@@ -57,10 +57,10 @@
 | P-03 | Titulares, dotación y vacantes por cargo (capa de dominio + UI + exportaciones) | Alta | L | 3 | Hecho |
 | P-04 | Colapsar/expandir ramas con badge de descendientes ocultos | Media | M | 3 | Hecho: estado de vista no persistido (`collapsedNodeIds` / `frozenset`), layout/SVG con badge `+N` y descendientes ocultos, menú Ver (Colapsar rama / Expandir todo / Colapsar todo), doble clic y tecla C, exports siempre completos |
 | P-05 | Comparador visual de versiones (diff estructural) | Media | L | 3 | Hecho: `diffTrees`/`diff_trees` con fixture compartido `diff-fixtures.json`, snapshots persistidos en `chart_revisions` (migración 0002) y endpoints GET de solo lectura `/revisions` y `/revisions/{revision_id}` (OpenAPI regenerado `ecd97952…`), IndexedDB versión 3 con almacén `revisions` y poda de 30 por organigrama, modal "Comparar versiones" con resumen coloreado y "Restaurar esta versión" con confirmación, 210 tests Web / 131 Python |
-| P-06 | Plantillas de industria y duplicar organigrama/empresa | Media | M | 3 | Hecho: 4 plantillas compartidas en `shared/templates/` (Manufactura, Salud, Retail, Servicios), clonado profundo con IDs nuevos (`cloneTreeWithNewIds` / `clone_tree_with_new_ids`), crear organigrama desde plantilla en modal Nuevo organigrama, duplicar organigrama (`Copia de ...`) y empresa completa con IDs nuevos, botones Duplicar y feedback en ambos stacks; pruebas Web 219 (36 archivos) y Python 140 (96.96 % statements) |
-| E-01 | Benchmarks de rendimiento (300–500 nodos) y optimizaciones | Baja | S | 4 | Pendiente |
-| E-02 | Endurecimiento de la API local (validación de `Origin`, token local opcional, CORS explícito) | Baja | S | 4 | Pendiente |
-| E-03 | Respaldo automático rotativo antes de operaciones destructivas | Baja | S | 4 | Pendiente |
+| P-06 | Plantillas de industria y duplicar organigrama/empresa | Media | M | 3 | Hecho: 4 plantillas compartidas en `shared/templates/` (Manufactura, Salud, Retail, Servicios), clonado profundo con IDs nuevos (`cloneTreeWithNewIds` / `clone_tree_with_new_ids`), crear organigrama desde plantilla en modal Nuevo organigrama, duplicar organigrama (`Copia de ...`) y empresa completa con IDs nuevos, botones Duplicar y feedback en ambos stacks; pruebas Web 232 (40 archivos) y Python 150 (97.06 % statements) |
+| E-01 | Benchmarks de rendimiento (300–500 nodos) y optimizaciones | Baja | S | 4 | Hecho: benchmark Web 301 nodos (layout 0.6 ms, render 3.0 ms; presupuestos <100 ms/<300 ms) y benchmark Python lento (layout 2.7 ms, paginación 5.4 ms, PDF 152 ms / 79 páginas); resultados en `docs/RENDIMIENTO.md` |
+| E-02 | Endurecimiento de la API local (validación de `Origin`, token local opcional, CORS explícito) | Baja | S | 4 | Hecho: middleware rechaza orígenes externos y `Referer` desconocidos con 403, CORS restringido a loopback local, token opcional `SGC_API_TOKEN` (`X-SGC-Token`) en mutaciones con 401, pruebas de seguridad API y documentación en README |
+| E-03 | Respaldo automático rotativo antes de operaciones destructivas | Baja | S | 4 | Hecho: Web IndexedDB v4 `auto_backups` (máx. 5) antes de Restaurar Base/importar/reemplazar, Python `data/backups` con `BackupManager` (máx. 5) antes de reset/importar/reemplazar/restaurar, modal «Respaldos automáticos» con descarga y restauración confirmada en ambos stacks, pruebas de rotación y restauración |
 
 Leyenda de esfuerzo: XS ≤ 1 h · S ≤ 4 h · M 1–2 días · L 3–5 días (estimación orientativa de un desarrollador asistido).
 
@@ -341,6 +341,13 @@ Leyenda de esfuerzo: XS ≤ 1 h · S ≤ 4 h · M 1–2 días · L 3–5 días (
 - **Aceptación:** operación destructiva siempre deja respaldo restaurable; tests de rotación y restauración.
 
 ---
+
+
+### Nota de implementación (Fase 4 completada)
+- **E-01:** benchmarks documentados en `docs/RENDIMIENTO.md` (Web 301 nodos: layout 0.6 ms, render 3.0 ms; Python 301 nodos: layout 2.7 ms, paginación 5.4 ms, PDF 152 ms, 79 páginas).
+- **E-02:** API Python valida `Origin`/`Referer` locales (403 fuera de loopback), CORS explícito local y token opcional `SGC_API_TOKEN` en mutaciones (401 si falta o no coincide).
+- **E-03:** respaldos automáticos rotativos (últimos 5) antes de operaciones destructivas en Web (IndexedDB v4 `auto_backups`) y Python (`data/backups`), con modal «Respaldos automáticos» para descargar y restaurar.
+- **Verificación final:** Web 232 tests (40 archivos, ~99 % líneas/ramas, umbral 90/88/90/90); Python 150 tests (97.06 % statements, `ruff`/`mypy --strict` OK, 59 archivos); OpenAPI sin cambios (`ecd97952…a29221e8`); ejecutables y E2E revalidados.
 
 ## 9. Criterios de aceptación globales (por fase)
 

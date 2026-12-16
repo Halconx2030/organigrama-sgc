@@ -35,7 +35,9 @@ import {
   type UpdateCompanyInput,
 } from '../domain/index.ts';
 import type {
+  BackupStorage,
   RevisionStorage,
+  StoredAutoBackup,
   WorkspaceStorage,
 } from '../persistence/indexeddb-storage.ts';
 import { HistoryManager } from './history.ts';
@@ -107,6 +109,10 @@ function isRevisionStorage(
   return typeof (storage as Partial<RevisionStorage>).addRevision === 'function';
 }
 
+function isBackupStorage(storage: WorkspaceStorage): storage is WorkspaceStorage & BackupStorage {
+  return typeof (storage as Partial<BackupStorage>).saveAutoBackup === 'function';
+}
+
 function revisionMetadata(docMeta: DocumentMeta): {
   readonly version: string;
   readonly description: string;
@@ -138,6 +144,10 @@ export class WorkspaceStore {
   private saveErrorHandler: ((message: string) => void) | null = null;
   private saveStatus: SaveStatus = 'saved';
   private collapsedNodeIds: ReadonlySet<string> = new Set<string>();
+  private pendingAutoBackups: Array<{
+    readonly reason: string;
+    readonly workspace: MultiCompanyWorkspace;
+  }> = [];
 
   public constructor(initialWorkspace?: MultiCompanyWorkspace, storage: WorkspaceStorage | null = null) {
     this.workspace = initialWorkspace ?? createDefaultWorkspace();
@@ -178,6 +188,33 @@ export class WorkspaceStore {
     }
     if (hadPending) this.enqueueSave();
     await this.saveQueue;
+  }
+
+  public async listAutoBackups(): Promise<StoredAutoBackup[]> {
+    const storage = this.storage;
+    if (!storage || !isBackupStorage(storage)) return [];
+    try {
+      return await storage.listAutoBackups();
+    } catch {
+      return [];
+    }
+  }
+
+  public async getAutoBackup(backupId: string): Promise<StoredAutoBackup | null> {
+    const storage = this.storage;
+    if (!storage || !isBackupStorage(storage)) return null;
+    try {
+      return await storage.getAutoBackup(backupId);
+    } catch {
+      return null;
+    }
+  }
+
+  public async restoreAutoBackup(backupId: string): Promise<ActionFeedback> {
+    const backup = await this.getAutoBackup(backupId);
+    if (!backup) return { ok: false, message: 'Respaldo no encontrado.' };
+    this.replaceWorkspace(cloneDeep(backup.workspace));
+    return { ok: true, message: 'Respaldo restaurado' };
   }
 
   public getSnapshot(): StoreSnapshot {
@@ -329,6 +366,7 @@ export class WorkspaceStore {
   }
 
   public resetActiveChartToDefault(): void {
+    this.queueAutoBackup('before-reset');
     const company = getActiveCompany(this.workspace);
     this.pushCurrentSnapshot();
     const resetMeta: DocumentMeta = {
@@ -347,6 +385,7 @@ export class WorkspaceStore {
   }
 
   public replaceActiveChart(orgTree: OrgNode, docMeta?: DocumentMeta): void {
+    this.queueAutoBackup('before-replace');
     const current = getActiveChart(this.workspace);
     this.pushCurrentSnapshot();
     this.workspace = updateActiveChartContent(
@@ -359,6 +398,7 @@ export class WorkspaceStore {
   }
 
   public replaceWorkspace(nextWorkspace: MultiCompanyWorkspace): void {
+    this.queueAutoBackup('before-import');
     this.history.clearAll();
     this.workspace = nextWorkspace;
     this.ensureValidSelection();
@@ -531,6 +571,7 @@ export class WorkspaceStore {
     this.saveQueue = this.saveQueue
       .then(async () => {
         this.setSaveStatus('saving');
+        await this.persistPendingAutoBackups(storage);
         const warning = await storage.saveWorkspace(snapshot);
         if (warning) {
           this.saveErrorHandler?.(warning);
@@ -544,6 +585,26 @@ export class WorkspaceStore {
         this.saveErrorHandler?.('No se pudo guardar el espacio de trabajo.');
         this.setSaveStatus('error');
       });
+  }
+
+  private queueAutoBackup(reason: string): void {
+    if (!this.storage || !isBackupStorage(this.storage)) return;
+    this.pendingAutoBackups.push({ reason, workspace: cloneDeep(this.workspace) });
+  }
+
+  private async persistPendingAutoBackups(storage: WorkspaceStorage): Promise<void> {
+    if (!isBackupStorage(storage)) {
+      this.pendingAutoBackups = [];
+      return;
+    }
+    const pending = this.pendingAutoBackups.splice(0);
+    for (const item of pending) {
+      try {
+        await storage.saveAutoBackup(item.reason, item.workspace);
+      } catch {
+        // Los respaldos automáticos son auxiliares: un fallo no bloquea el guardado.
+      }
+    }
   }
 
   private async recordRevisions(

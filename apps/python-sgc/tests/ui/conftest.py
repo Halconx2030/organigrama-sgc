@@ -11,6 +11,7 @@ from nicegui.testing.user import User
 from sgc_orgchart.application.services import WorkspaceServiceContext
 from sgc_orgchart.config import Settings
 from sgc_orgchart.infrastructure import (
+    BackupManager,
     SqlAlchemyWorkspaceRepository,
     create_db_engine,
     create_session_factory,
@@ -27,7 +28,7 @@ def ui_context(tmp_path) -> Iterator[WorkspaceServiceContext]:
     repo = SqlAlchemyWorkspaceRepository(session_factory)
     repo.ensure_schema()
     try:
-        yield WorkspaceServiceContext(repo)
+        yield WorkspaceServiceContext(repo, backups=BackupManager(tmp_path / "backups"))
     finally:
         repo.dispose()
         engine.dispose()

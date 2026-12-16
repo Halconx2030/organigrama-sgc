@@ -13,6 +13,7 @@ from sgc_orgchart.infrastructure.json_io import export_chart_v1_json, export_wor
 
 from ..search import focus_search_input
 from .actions import _run_refresh
+from .backups import _open_backups_dialog
 from .dialogs import (
     _open_company_dialog,
     _open_confirm_dialog,
@@ -153,6 +154,12 @@ def _render_archive_menu(
             ui.button(
                 "Respaldo Multi",
                 on_click=_menu_action(archivo_menu, lambda: _download_workspace_json(service)),
+            ).props("dense flat no-caps align=left").classes("w-full")
+            ui.button(
+                "Respaldos automáticos",
+                on_click=_menu_action(
+                    archivo_menu, lambda: _open_backups_dialog(service, on_refresh)
+                ),
             ).props("dense flat no-caps align=left").classes("w-full")
             ui.button(
                 "Restaurar Base",

@@ -37,6 +37,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Creación de organigramas desde plantilla en el modal "Nuevo organigrama" (selector de plantilla y nombre opcional) y botones "Duplicar" para organigrama y empresa con feedback en ambos stacks.
 - Pruebas P-06: Web 219 tests (36 archivos, ~99 % líneas/ramas) y Python 140 tests (96.96 % statements), cubriendo plantillas contra el esquema compartido, clonado de IDs, duplicados, diálogos y feedback UI; E2E portable actualizado a los nuevos modales.
 
+- Benchmarks de rendimiento (E-01): `tests/bench/layout-perf.test.ts` en Web (301 nodos: layout 0.6 ms, render 3.0 ms; presupuestos <100/<300 ms) y `tests/bench/test_layout_perf.py` marcado `slow` en Python (301 nodos: layout 2.7 ms, paginación 5.4 ms, PDF 152 ms en 79 páginas); resultados y comandos en `docs/RENDIMIENTO.md`.
+- Endurecimiento de la API local (E-02): validación de `Origin`/`Referer` locales (403 para orígenes externos), CORS restringido a loopback y token opcional `SGC_API_TOKEN` (`X-SGC-Token`, 401 en mutaciones si no coincide), con pruebas de seguridad.
+- Respaldos automáticos rotativos (E-03): Web guarda copias en IndexedDB v4 (`auto_backups`, máximo 5) antes de Restaurar Base/importar/reemplazar; Python usa `BackupManager` en `data/backups` (máximo 5) antes de reset/importar/reemplazar/restaurar; ambos stacks exponen el modal «Respaldos automáticos» para descargar y restaurar con confirmación.
+- Pruebas Fase 4: Web 232 tests (40 archivos, ~99 % líneas/ramas, umbral 90/88/90/90) y Python 150 tests (97.06 % statements, `ruff`/`mypy --strict` OK, 59 archivos); OpenAPI congelado sin cambios (`ecd97952…a29221e8`).
+
 ### Cambiado
 - CI: `pytest -W error::ResourceWarning`, cubre 95 % en Python, verificación de congelación OpenAPI, job opcional de empaquetado Windows y E2E en `workflow_dispatch`.
 - Umbrales Web elevados a 90/88/90/90 (líneas/ramas/funciones/sentencias); eliminado ruido `Not implemented: navigation` en tests de exportadores.

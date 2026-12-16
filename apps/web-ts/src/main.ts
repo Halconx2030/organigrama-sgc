@@ -14,6 +14,7 @@ import {
 } from './persistence/index.ts';
 import { WorkspaceStore, type ActionFeedback, type StoreSnapshot } from './state/index.ts';
 import {
+  BackupsModalController,
   CompanySwitcherController,
   ConfirmModalController,
   InspectorController,
@@ -167,6 +168,7 @@ function bindGlobalShortcuts(
   metaModal: MetaModalController,
   companySwitcher: CompanySwitcherController,
   revisionsModal: RevisionsModalController,
+  backupsModal: BackupsModalController,
 ): void {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
@@ -175,6 +177,7 @@ function bindGlobalShortcuts(
       companySwitcher.closeModal();
       companySwitcher.closeRenameModal();
       revisionsModal.close();
+      backupsModal.close();
       return;
     }
     if (isEditableElementFocused()) return;
@@ -197,6 +200,7 @@ async function bootstrap(): Promise<void> {
   const searchBox = new SearchBoxController(store);
   const onboarding = new OnboardingController(storage);
   const revisionsModal = new RevisionsModalController(store, storage, confirmModal);
+  const backupsModal = new BackupsModalController(store, confirmModal);
 
   confirmModal.bindEvents();
   zoomControls.bindEvents();
@@ -206,9 +210,17 @@ async function bootstrap(): Promise<void> {
   searchBox.bindEvents();
   onboarding.bindEvents();
   revisionsModal.bindEvents();
+  backupsModal.bindEvents();
   setupToolbarMenus();
   bindTopBarActions(store, confirmModal);
-  bindGlobalShortcuts(store, confirmModal, metaModal, companySwitcher, revisionsModal);
+  bindGlobalShortcuts(
+    store,
+    confirmModal,
+    metaModal,
+    companySwitcher,
+    revisionsModal,
+    backupsModal,
+  );
   setupSvgInteractions(store);
 
   store.subscribe((state) => {

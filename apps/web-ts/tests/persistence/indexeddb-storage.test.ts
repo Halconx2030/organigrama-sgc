@@ -84,13 +84,15 @@ describe('persistence/indexeddb-storage', () => {
   it('crea los object stores durante upgrade solo si no existen', async () => {
     const first = await loadWithMockDb({ storeExists: false });
     await new first.mod.IndexedDbWorkspaceStorage().saveWorkspace(createDefaultWorkspace());
-    expect(first.openDB).toHaveBeenCalledWith('sgc_orgchart_db', 3, expect.any(Object));
+    expect(first.openDB).toHaveBeenCalledWith('sgc_orgchart_db', 4, expect.any(Object));
     expect(first.contains).toHaveBeenCalledWith('workspaces');
     expect(first.contains).toHaveBeenCalledWith('preferences');
     expect(first.contains).toHaveBeenCalledWith('revisions');
+    expect(first.contains).toHaveBeenCalledWith('auto_backups');
     expect(first.createObjectStore).toHaveBeenCalledWith('workspaces');
     expect(first.createObjectStore).toHaveBeenCalledWith('preferences');
     expect(first.createObjectStore).toHaveBeenCalledWith('revisions');
+    expect(first.createObjectStore).toHaveBeenCalledWith('auto_backups');
 
     const second = await loadWithMockDb({ storeExists: true });
     await new second.mod.IndexedDbWorkspaceStorage().saveWorkspace(createDefaultWorkspace());
@@ -98,9 +100,10 @@ describe('persistence/indexeddb-storage', () => {
 
     const partial = await loadWithMockDb({ existingStores: ['workspaces'] });
     await new partial.mod.IndexedDbWorkspaceStorage().saveWorkspace(createDefaultWorkspace());
-    expect(partial.createObjectStore).toHaveBeenCalledTimes(2);
+    expect(partial.createObjectStore).toHaveBeenCalledTimes(3);
     expect(partial.createObjectStore).toHaveBeenCalledWith('preferences');
     expect(partial.createObjectStore).toHaveBeenCalledWith('revisions');
+    expect(partial.createObjectStore).toHaveBeenCalledWith('auto_backups');
   });
 
   it('lista revisiones válidas ordenadas por gráfico y tolera datos dañados', async () => {

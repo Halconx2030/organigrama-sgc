@@ -62,9 +62,10 @@ plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--cov=sgc_orgchart --cov-report=term-missing --cov-fail-under=95"
+addopts = "--cov=sgc_orgchart --cov-report=term-missing --cov-fail-under=95 -m 'not slow'"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+markers = ["slow: benchmarks de rendimiento (no se ejecutan en CI normal)"]
 
 [tool.coverage.run]
 source = ["src/sgc_orgchart"]

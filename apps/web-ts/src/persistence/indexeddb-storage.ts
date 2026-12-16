@@ -12,11 +12,13 @@ import {
 } from '../domain/index.ts';
 
 const DB_NAME = 'sgc_orgchart_db';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const STORE_NAME = 'workspaces';
 const PREFERENCES_STORE = 'preferences';
 const REVISIONS_STORE = 'revisions';
+const AUTO_BACKUPS_STORE = 'auto_backups';
 export const MAX_CHART_REVISIONS = 30;
+export const MAX_AUTO_BACKUPS = 5;
 const ACTIVE_KEY = 'active_workspace';
 const PREFERENCES_KEY = 'ui_preferences';
 const LEGACY_STORAGE_KEY = 'sgc_orgchart_v1';
@@ -69,7 +71,36 @@ export interface RevisionStorage {
   listRevisions(chartId: string): Promise<StoredChartRevision[]>;
 }
 
+export interface StoredAutoBackup {
+  readonly backupId: string;
+  readonly createdAt: string;
+  readonly reason: string;
+  readonly workspace: MultiCompanyWorkspace;
+}
+
+export interface BackupStorage {
+  saveAutoBackup(reason: string, workspace: MultiCompanyWorkspace): Promise<StoredAutoBackup | null>;
+  listAutoBackups(): Promise<StoredAutoBackup[]>;
+  getAutoBackup(backupId: string): Promise<StoredAutoBackup | null>;
+}
+
 let revisionSequence = 0;
+let backupSequence = 0;
+
+function compareAutoBackups(left: StoredAutoBackup, right: StoredAutoBackup): number {
+  if (left.createdAt !== right.createdAt) return left.createdAt.localeCompare(right.createdAt);
+  return left.backupId.localeCompare(right.backupId);
+}
+
+function sanitizeStoredAutoBackup(raw: unknown): StoredAutoBackup | null {
+  if (!isRecord(raw)) return null;
+  const backupId = typeof raw['backupId'] === 'string' ? raw['backupId'] : '';
+  const createdAt = typeof raw['createdAt'] === 'string' ? raw['createdAt'] : '';
+  const reason = typeof raw['reason'] === 'string' && raw['reason'].trim() ? raw['reason'] : 'manual';
+  const workspace = normalizeWorkspaceV2(raw['workspace']);
+  if (!backupId || !createdAt || !workspace) return null;
+  return { backupId, createdAt, reason, workspace };
+}
 
 function compareRevisions(left: StoredChartRevision, right: StoredChartRevision): number {
   if (left.createdAt !== right.createdAt) return left.createdAt.localeCompare(right.createdAt);
@@ -219,7 +250,7 @@ export function normalizeWorkspaceV2(raw: unknown): MultiCompanyWorkspace | null
  * Persistencia offline en IndexedDB con migración automática desde localStorage v1.
  */
 export class IndexedDbWorkspaceStorage
-  implements WorkspaceStorage, PreferencesStorage, RevisionStorage
+  implements WorkspaceStorage, PreferencesStorage, RevisionStorage, BackupStorage
 {
   private async getDb(): Promise<IDBPDatabase> {
     return openDB(DB_NAME, DB_VERSION, {
@@ -233,8 +264,66 @@ export class IndexedDbWorkspaceStorage
         if (!db.objectStoreNames.contains(REVISIONS_STORE)) {
           db.createObjectStore(REVISIONS_STORE);
         }
+        if (!db.objectStoreNames.contains(AUTO_BACKUPS_STORE)) {
+          db.createObjectStore(AUTO_BACKUPS_STORE);
+        }
       },
     });
+  }
+
+  private async readAllAutoBackups(db: IDBPDatabase): Promise<StoredAutoBackup[]> {
+    const rows: unknown[] = await db.getAll(AUTO_BACKUPS_STORE);
+    return rows
+      .map(sanitizeStoredAutoBackup)
+      .filter((backup): backup is StoredAutoBackup => backup !== null)
+      .sort(compareAutoBackups);
+  }
+
+  public async saveAutoBackup(
+    reason: string,
+    workspace: MultiCompanyWorkspace,
+  ): Promise<StoredAutoBackup | null> {
+    try {
+      const db = await this.getDb();
+      const existing = await this.readAllAutoBackups(db);
+      const now = Date.now();
+      backupSequence += 1;
+      const backupId = `backup-${String(now).padStart(13, '0')}-${String(backupSequence).padStart(4, '0')}`;
+      const entry: StoredAutoBackup = {
+        backupId,
+        createdAt: new Date(now).toISOString(),
+        reason: reason.trim() || 'manual',
+        workspace,
+      };
+      await db.put(AUTO_BACKUPS_STORE, entry, backupId);
+      const all = [...existing, entry];
+      const excess = Math.max(0, all.length - MAX_AUTO_BACKUPS);
+      for (const old of all.slice(0, excess)) {
+        await db.delete(AUTO_BACKUPS_STORE, old.backupId);
+      }
+      return entry;
+    } catch {
+      return null;
+    }
+  }
+
+  public async listAutoBackups(): Promise<StoredAutoBackup[]> {
+    try {
+      const db = await this.getDb();
+      return await this.readAllAutoBackups(db);
+    } catch {
+      return [];
+    }
+  }
+
+  public async getAutoBackup(backupId: string): Promise<StoredAutoBackup | null> {
+    try {
+      const db = await this.getDb();
+      const backups = await this.readAllAutoBackups(db);
+      return backups.find((backup) => backup.backupId === backupId) ?? null;
+    } catch {
+      return null;
+    }
   }
 
   private async readAllRevisions(db: IDBPDatabase): Promise<StoredChartRevision[]> {

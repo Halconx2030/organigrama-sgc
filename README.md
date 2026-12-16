@@ -63,8 +63,9 @@ Tras la revisión técnica de los 17 hallazgos (ver [REPORTE_REVISION_PROYECTO.h
 - **Cobertura honesta:** Web exige umbrales de cobertura en líneas, ramas, funciones y sentencias (90/88/90/90); Python exige ≥95 % de sentencias y mide `ui/main.py`, `ui/pages.py` y los módulos `ui/views/*`.
 - **E2E portable:** `scripts/run_real_e2e.py` usa por defecto `%TEMP%/sgc-e2e` (configurable con `SGC_E2E_ARTIFACTS`), detecta Edge/Chrome/Chromium y Playwright quedó como extra opcional `[e2e]`.
 - **Contrato verificado:** los fixtures de `shared/schemas/` se validan con JSON Schema 2020-12 en Vitest (Ajv) y pytest (`jsonschema`).
+- **Fase 4 completada:** benchmarks en `docs/RENDIMIENTO.md`, seguridad de API local (Origin/Referer/CORS + `SGC_API_TOKEN`), respaldos automáticos rotativos y modal «Respaldos automáticos». Estado verificado: Web 232 tests (40 archivos, ~99 % líneas/ramas) y Python 150 tests (97.06 % statements); OpenAPI congelado `ecd97952…a29221e8`.
 
-Límites vigentes: cada PDF/PNG exporta un organigrama y una página A4 (el árbol se escala para caber); la impresión Web ajusta la altura para evitar recortes; la calidad Unicode del PDF Python depende de las fuentes del sistema (Arial/DejaVu, con reserva Helvetica); el almacenamiento es local por equipo, sin sincronización multiusuario.
+Límites vigentes: la exportación PDF es multipágina A4 («Página X de N»); PNG y SVG exportan un organigrama por archivo. El almacenamiento es local por máquina (IndexedDB en Web, SQLite en Python). La API local valida `Origin`/`Referer` y CORS solo para loopback, admite token opcional `SGC_API_TOKEN` en mutaciones y los respaldos automáticos rotan los últimos 5 (Web `auto_backups`, Python `data/backups`). La licencia del proyecto está pendiente de decisión del usuario.
 
 
 
@@ -115,5 +116,6 @@ After the technical review of 17 findings (see [REPORTE_REVISION_PROYECTO.html](
 - **Honest coverage:** Web enforces coverage thresholds across lines, branches, functions and statements (90/88/90/90); Python requires ≥95 % statements and measures `ui/main.py`, `ui/pages.py` and `ui/views/*`.
 - **Portable E2E:** `scripts/run_real_e2e.py` defaults to `%TEMP%/sgc-e2e` (override with `SGC_E2E_ARTIFACTS`), detects Edge/Chrome/Chromium, and Playwright is an optional `[e2e]` extra.
 - **Verified contract:** `shared/schemas/` fixtures are validated with JSON Schema 2020-12 in Vitest (Ajv) and pytest (`jsonschema`).
+- **Phase 4 completed:** benchmarks in `docs/RENDIMIENTO.md`, local API hardening (Origin/Referer/CORS + `SGC_API_TOKEN`), rotating automatic backups and the "Automatic backups" modal. Verified state: Web 232 tests (40 files, ~99% lines/branches) and Python 150 tests (97.06% statements); frozen OpenAPI `ecd97952…a29221e8`.
 
-Current limits: each PDF/PNG export covers one chart on a single A4 page (the tree is scaled to fit); Web printing expands height to avoid clipping; Python PDF Unicode quality depends on system fonts (Arial/DejaVu, Helvetica fallback); storage is local per machine, with no multi-user synchronization.
+Current limits: PDF export is multi-page A4 ("Page X of N"); PNG and SVG export one chart per file. Storage is local per machine (IndexedDB on Web, SQLite on Python). The local API validates `Origin`/`Referer` and CORS for loopback only, supports an optional `SGC_API_TOKEN` for mutations, and automatic backups rotate the latest 5 (Web `auto_backups`, Python `data/backups`). Project licensing is pending the user's decision.

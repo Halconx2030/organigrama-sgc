@@ -41,6 +41,7 @@ from sgc_orgchart.domain import (
     update_node,
 )
 from sgc_orgchart.domain.exceptions import EntityNotFoundError
+from sgc_orgchart.infrastructure.backups import BackupEntry, BackupManager
 
 from .history import HistoryManager, HistorySnapshot
 from .ports import WorkspaceRepository
@@ -54,10 +55,15 @@ class WorkspaceServiceContext:
     solicitudes y serializar escrituras concurrentes sobre el repositorio.
     """
 
-    def __init__(self, repository: WorkspaceRepository) -> None:
+    def __init__(
+        self,
+        repository: WorkspaceRepository,
+        backups: BackupManager | None = None,
+    ) -> None:
         self.repository = repository
         self.lock = RLock()
         self.history = HistoryManager()
+        self.backups = backups
 
     def create_service(self) -> OrgChartWorkspaceService:
         """Crea una instancia de servicio cargada desde el repositorio."""
@@ -65,6 +71,7 @@ class WorkspaceServiceContext:
             self.repository,
             history=self.history,
             lock=self.lock,
+            backups=self.backups,
         )
 
 
@@ -77,10 +84,12 @@ class OrgChartWorkspaceService:
         *,
         history: HistoryManager | None = None,
         lock: RLock | None = None,
+        backups: BackupManager | None = None,
     ) -> None:
         self._repo = repository
         self._history = history or HistoryManager()
         self._lock = lock or RLock()
+        self._backups = backups
         self._workspace = self._repo.load_workspace()
         self._selected_node_id = self._resolve_initial_selection()
         self._save_status: Literal["saved", "saving", "error"] = "saved"
@@ -229,6 +238,7 @@ class OrgChartWorkspaceService:
         """Restaura el organigrama activo a la estructura SGC base conservando branding."""
         with self._lock:
             company = self.active_company
+            self._create_backup("before-reset")
             self._push_snapshot()
             reset_meta = DEFAULT_META.model_copy(
                 update={
@@ -415,6 +425,7 @@ class OrgChartWorkspaceService:
     def replace_workspace(self, next_workspace: MultiCompanyWorkspace) -> MultiCompanyWorkspace:
         """Reemplaza el workspace completo (ej. importación JSON v2/v1)."""
         with self._lock:
+            self._create_backup("before-import")
             self._workspace = next_workspace
             self._history.clear_all()
             self._selected_node_id = self._resolve_initial_selection()
@@ -447,9 +458,41 @@ class OrgChartWorkspaceService:
         """Reemplaza el contenido del organigrama activo."""
         with self._lock:
             current = self.active_chart
+            self._create_backup("before-replace")
             self._push_snapshot()
             self._selected_node_id = org_tree.id
             return self._commit_chart_change(org_tree, doc_meta or current.docMeta)
+
+    def _create_backup(self, reason: str) -> None:
+        if self._backups is None:
+            return
+        try:
+            self._backups.create_backup(self._workspace, reason)
+        except OSError:
+            return
+
+    def list_backups(self) -> tuple[BackupEntry, ...]:
+        """Lista los respaldos automáticos disponibles del espacio actual."""
+        return self._backups.list_backups() if self._backups is not None else ()
+
+    def read_backup(self, backup_id: str) -> bytes | None:
+        """Lee los bytes crudos de un respaldo para descarga."""
+        return self._backups.read_backup(backup_id) if self._backups is not None else None
+
+    def restore_backup(self, backup_id: str) -> MultiCompanyWorkspace:
+        """Restaura un respaldo automático rotativo conservando una copia previa."""
+        with self._lock:
+            if self._backups is None:
+                raise EntityNotFoundError("Respaldo no encontrado.")
+            workspace = self._backups.load_workspace(backup_id)
+            if workspace is None:
+                raise EntityNotFoundError("Respaldo no encontrado.")
+            self._create_backup("before-restore")
+            self._workspace = workspace
+            self._history.clear_all()
+            self._selected_node_id = self._resolve_initial_selection()
+            self._persist_workspace()
+            return self._workspace
 
     def _persist_workspace(self) -> None:
         self._save_status = "saving"

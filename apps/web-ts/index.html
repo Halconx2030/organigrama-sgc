@@ -37,6 +37,7 @@
         <div id="menuArchivoPanel" class="toolbar-menu-panel hidden absolute left-0 mt-1 w-52 bg-slate-800 border border-slate-700 rounded-lg shadow-xl p-1 space-y-0.5 z-50" role="menu" aria-labelledby="menuArchivoBtn">
           <button id="btnImportJson" type="button" role="menuitem" class="w-full text-left bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded text-xs font-medium transition">Importar JSON</button>
           <button id="btnExportJson" type="button" role="menuitem" class="w-full text-left bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded text-xs font-medium transition">Guardar JSON</button>
+          <button id="btnOpenBackups" type="button" role="menuitem" class="w-full text-left bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded text-xs font-medium transition" title="Ver y restaurar respaldos automáticos">Respaldos automáticos</button>
           <button id="btnExportWorkspace" type="button" role="menuitem" class="w-full text-left bg-slate-800 hover:bg-slate-700 text-sky-300 px-2.5 py-1.5 rounded text-xs font-medium transition" title="Exportar todas las empresas">Respaldo Multi</button>
           <button id="btnResetDefault" type="button" role="menuitem" class="w-full text-left bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 px-2.5 py-1.5 rounded text-xs font-medium transition">Restaurar Base</button>
         </div>
@@ -423,6 +424,23 @@
   </div>
 
   <!-- MODAL DE CONFIRMACIÓN -->
+  <!-- MODAL RESPALDOS AUTOMÁTICOS -->
+  <div id="modal-backups" class="no-print fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50" role="dialog" aria-modal="true" aria-labelledby="backupsTitle">
+    <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-800 text-white flex justify-between items-center">
+        <h2 id="backupsTitle" class="font-bold text-sm">Respaldos automáticos</h2>
+        <button id="btnCloseBackupsX" type="button" class="text-slate-400 hover:text-white text-lg font-bold" aria-label="Cerrar">&times;</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-2 text-xs">
+        <p class="text-[11px] text-slate-500">Se guardan automáticamente hasta 5 copias antes de restaurar la base o importar datos.</p>
+        <div id="backupsList" class="space-y-2" role="region" aria-live="polite"></div>
+      </div>
+      <div class="px-5 py-3 bg-slate-100 border-t flex justify-end gap-2">
+        <button id="btnCancelBackups" type="button" class="px-4 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-200">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
   <div id="modal-confirm" class="no-print fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
     <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden">
       <div class="px-5 py-3.5 bg-slate-800 text-white flex justify-between items-center">

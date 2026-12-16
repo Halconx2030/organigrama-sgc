@@ -58,6 +58,7 @@ describe('state/store', () => {
     const fresh = createDefaultWorkspace();
     store.replaceWorkspace(fresh);
     store.replaceActiveChart(fresh.companies[0]!.charts[0]!.orgTree);
+    await store.flush();
     expect(storage.saved?.companies).toHaveLength(1);
   });
 });

@@ -1,3 +1,5 @@
+import { closeDialog, openDialog, trapDialogFocus } from './dialog-a11y.ts';
+
 /**
  * Controlador reutilizable para el modal de confirmación de acciones destructivas.
  */
@@ -16,6 +18,7 @@ export class ConfirmModalController {
     modalEl?.addEventListener('click', (e) => {
       if (e.target === modalEl) this.close();
     });
+    modalEl?.addEventListener('keydown', (e) => trapDialogFocus(modalEl, e));
   }
 
   public open(title: string, message: string, onConfirm: () => void): void {
@@ -25,14 +28,15 @@ export class ConfirmModalController {
     if (titleEl) titleEl.textContent = title;
     if (msgEl) msgEl.textContent = message;
     this.pendingAction = onConfirm;
-    modal?.classList.remove('hidden');
-    modal?.classList.add('flex');
+    // En acciones destructivas el foco comienza en Cancelar para evitar confirmaciones accidentales.
+    openDialog(modal, {
+      labelledBy: 'confirmTitle',
+      initialFocus: document.getElementById('btnConfirmCancel'),
+    });
   }
 
   public close(): void {
-    const modal = document.getElementById('modal-confirm');
-    modal?.classList.add('hidden');
-    modal?.classList.remove('flex');
+    closeDialog(document.getElementById('modal-confirm'));
     this.pendingAction = null;
   }
 }

@@ -55,6 +55,7 @@ describe('domain/validators', () => {
   it('valida colores hexadecimales y normaliza temas', () => {
     expect(isValidHexColor('#12abEF')).toBe(true);
     expect(isValidHexColor('red')).toBe(false);
+    expect(isValidHexColor(123)).toBe(false);
     expect(normalizeTheme(null)).toEqual(DEFAULT_COMPANY_THEME);
     expect(
       normalizeTheme({ primaryColor: '#112233', highlightColor: 'bad', softColor: '#445566' }),
@@ -63,5 +64,57 @@ describe('domain/validators', () => {
       highlightColor: DEFAULT_COMPANY_THEME.highlightColor,
       softColor: '#445566',
     });
+    expect(
+      normalizeTheme({ primaryColor: '#112233', highlightColor: '#223344', softColor: '#445566' }),
+    ).toEqual({ primaryColor: '#112233', highlightColor: '#223344', softColor: '#445566' });
+  });
+
+  it('normaliza metadatos con claves legadas, versiones mixtas y logo seguro', () => {
+    const meta = normalizeMeta({
+      logo: 'Legado',
+      logoImage: 'data:image/png;base64,AAA',
+      elaborado: 'Ana',
+      cargoElab: 'Jefa',
+      revisado: 'Luis',
+      cargoRev: 'Revisor',
+      aprobado: 'Eva',
+      cargoApr: 'Directora',
+      versions: [
+        { ver: 3, desc: 'Cambio', resp: 'Ana', date: '2026-01-01' },
+        { ver: {}, desc: 9, resp: null, date: 42 },
+        'invalida',
+      ],
+    });
+    expect(meta.logo).toBe('Legado');
+    expect(meta.logoImage).toBe('data:image/png;base64,AAA');
+    expect(meta.preparedBy).toBe('Ana');
+    expect(meta.preparedRole).toBe('Jefa');
+    expect(meta.reviewedBy).toBe('Luis');
+    expect(meta.reviewedRole).toBe('Revisor');
+    expect(meta.approvedBy).toBe('Eva');
+    expect(meta.approvedRole).toBe('Directora');
+    expect(meta.versions).toHaveLength(2);
+    expect(meta.versions[0]?.ver).toBe('3');
+
+    const defaults = normalizeMeta({ versions: 'no-es-array', logoImage: 'https://peligro' });
+    expect(defaults.versions).toEqual(DEFAULT_META.versions);
+    expect(defaults.logoImage).toBe('');
+  });
+
+  it('sanea IDs vacíos, tipos/estilos inválidos e hijos nulos', () => {
+    const tree = normalizeTree({
+      id: '   ',
+      title: '  ',
+      type: 'desconocido',
+      style: 'desconocido',
+      children: [null, 42, { id: 'hijo', title: 'HIJO', type: 'desconocido', style: 'soft' }],
+    });
+    expect(tree?.id).toBe('node-1');
+    expect(tree?.title).toBe('SIN NOMBRE');
+    expect(tree?.type).toBe('line');
+    expect(tree?.style).toBe('primary');
+    expect(tree?.children).toHaveLength(1);
+    expect(tree?.children[0]?.id).toBe('hijo');
+    expect(tree?.children[0]?.style).toBe('soft');
   });
 });

@@ -17,10 +17,10 @@ Evolucionar el prototipo monolítico [editor_de_organigrama_sgc.html](./editor_d
 
 ### 1.2 En Alcance (In-Scope)
 - [x] Paridad funcional 100% con el prototipo SGC A4 Horizontal (encabezado, firmas, control de cambios, motor SVG asimétrico sin solapamientos, drag & drop, undo/redo de 40 pasos).
-- [ ] Soporte **Multi-Empresa** aislado (`CompanyProfile`, `CompanyTheme`, múltiples organigramas por empresa).
-- [ ] Operación **100% Offline** sin dependencias de CDNs externos.
-- [ ] Contrato de intercambio compartido `schemaVersion: 2` (con migración automática desde `v1`).
-- [ ] Cobertura de pruebas `>= 85%`, complejidad cognitiva `<= 12` y CI/CD en GitHub Actions.
+- [x] Soporte **Multi-Empresa** aislado (`CompanyProfile`, `CompanyTheme`, múltiples organigramas por empresa).
+- [x] Operación **100% Offline** sin dependencias de CDNs externos.
+- [x] Contrato de intercambio compartido `schemaVersion: 2` (con migración automática desde `v1`).
+- [x] Cobertura de pruebas `>= 85%`, complejidad cognitiva `<= 12` y CI/CD en GitHub Actions.
 
 ### 1.3 Fuera de Alcance (Out-of-Scope - Fase 2.1)
 - Cargos con titulares y dotación/headcount.
@@ -32,9 +32,11 @@ Evolucionar el prototipo monolítico [editor_de_organigrama_sgc.html](./editor_d
 ## 2. 🏗️ Decisiones de Arquitectura Global (ADRs)
 
 - **Patrón Arquitectónico:** Monorepo con contrato compartido (`shared/schemas/`) y separación estricta de capas (`domain`, `layout`, `state`/`application`, `persistence`/`infrastructure`, `exporters`, `ui`/`api`).
-- **ADR-01 (Contrato Compartido v2):** Ambas aplicaciones validan e intercambian archivos JSON bajo `shared/schemas/sgc-workspace.schema.json` (`schemaVersion: 2`) y mantienen retrocompatibilidad con respaldos `schemaVersion: 1`.
-- **ADR-02 (Paridad Geométrica Verificada):** El motor de layout SVG en TypeScript y en Python implementa exactamente las mismas constantes y fórmulas asimétricas, validadas contra `shared/schemas/golden-trees.json`.
-- **ADR-03 (Exportación PDF/PNG Multiplataforma en Python):** `pdf_exporter.py` y `png_exporter.py` utilizan `WeasyPrint` / `resvg-py` cuando sus dependencias nativas están disponibles, y cuentan con motores vectoriales/raster puros en `ReportLab` y `Pillow` para garantizar ejecución determinista en Windows sin GTK.
+- **ADR-01 (Contrato Compartido v2):** Ambas aplicaciones validan e intercambian archivos JSON bajo `shared/schemas/sgc-workspace.schema.json` (`schemaVersion: 2`) y mantienen retrocompatibilidad con respaldos `schemaVersion: 1`. El contrato y los fixtures de `golden-trees.json` se validan automáticamente con JSON Schema 2020-12 en Vitest (Ajv) y pytest (`jsonschema`).
+- **ADR-02 (Paridad Geométrica Verificada):** El motor de layout SVG en TypeScript y en Python implementa exactamente las mismas constantes y fórmulas asimétricas, validadas contra `shared/schemas/golden-trees.json` en ambas suites de pruebas.
+- **ADR-03 (Exportación PDF/PNG Multiplataforma en Python):** `pdf_exporter.py` usa ReportLab (A4 horizontal vectorial) y `png_exporter.py` usa Pillow para rasterizar el SVG, sin dependencias nativas de GTK, WeasyPrint ni resvg. El PDF registra una familia Unicode del sistema (Arial/DejaVu) cuando existe y recurre a Helvetica; los textos largos se recortan con elipsis midiendo el ancho real.
+- **ADR-04 (API sin efectos en lecturas):** Los endpoints GET son de solo lectura: no cambian la empresa/organigrama activo ni persisten estado. Las mutaciones de contexto solo ocurren en POST/PUT/PATCH/DELETE.
+- **ADR-05 (Concurrencia y auditoría):** La API crea un servicio por petición y NiceGUI uno por cliente, compartiendo un `RLock` y el historial. El repositorio guarda de forma incremental y preserva las revisiones existentes en lugar de reescribir toda la base.
 
 ---
 
@@ -58,3 +60,21 @@ graph TD
 3. Complejidad cognitiva `<= 12` (ESLint `complexity` y Ruff `C901`).
 4. Cobertura de pruebas `>= 85%` en ambas aplicaciones (`vitest --coverage` y `pytest --cov-fail-under=85`).
 5. Contrato OpenAPI 3.1 (`apps/python-sgc/openapi.json`) congelado con hash SHA-256 verificado en `openapi-freeze.json`.
+
+---
+
+## 5. ✅ Estado de Corrección (Revisión 2026-12)
+
+Se ejecutó el plan [docs/PLAN_CORRECCION_17_HALLAZGOS.md](./docs/PLAN_CORRECCION_17_HALLAZGOS.md) sobre los 17 hallazgos del [REPORTE_REVISION_PROYECTO.html](./REPORTE_REVISION_PROYECTO.html):
+
+| Área | Estado implementado |
+|---|---|
+| API Python | GET de solo lectura; servicio por petición/cliente con `RLock` e historial compartido; cierre ordenado de motor/repositorio. |
+| Persistencia Python | Guardado incremental por empresa/organigrama; revisiones existentes preservadas; sin `DELETE` global de tablas. |
+| Persistencia Web | Autoguardado con debounce y `flush()`; historial limpio al reemplazar/eliminar empresas; IDs UUID; respaldo de payload corrupto de IndexedDB con advertencia. |
+| Exportación Web | PDF A4 horizontal generado localmente (sin `window.print()`); límite de dimensiones/memoria para PNG 2×. |
+| UI/A11y | Modales con `role=dialog`, `aria-modal`, foco atrapado/restaurado; alternativa de teclado (`Alt+↑/↓`) al arrastre; impresión sin recorte silencioso. |
+| Seguridad | Límite de cuerpo HTTP (16 MB), Excel 10 MB, JSON UI 5 MB; validación de extensión y protección zip-bomb/paquete `.xlsx`. |
+| Calidad | Cobertura Web ≥85% en las cuatro métricas; Python mide también `ui/main.py` y `ui/pages.py`; contrato compartido validado en ambos stacks. |
+
+Límites conocidos: exportación de un organigrama por archivo y una página A4 (escalado automático), PDF Python dependiente de fuentes Unicode del sistema (reserva Helvetica), y persistencia local sin sincronización multiusuario.

@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import base64
+import os
 from io import BytesIO
+from pathlib import Path
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
 from sgc_orgchart.domain.defaults import DEFAULT_COMPANY_THEME
@@ -16,6 +20,63 @@ from sgc_orgchart.domain.models import CompanyTheme, DocumentMeta, OrgNode
 from sgc_orgchart.layout.constants import BOX_H, BUS_OFFSET, STAFF_H, STAFF_W
 from sgc_orgchart.layout.metrics import PositionedNode, compute_layout
 from sgc_orgchart.layout.text_fit import compute_adaptive_font_size, wrap_text_lines
+
+
+def _font_candidates() -> tuple[list[Path], list[Path], list[Path]]:
+    """Devuelve fuentes Unicode habituales por sistema, sin dependencias externas."""
+    windir = Path(os.environ.get("WINDIR", "C:/Windows"))
+    regular = [
+        windir / "Fonts" / "arial.ttf",
+        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+        Path("/Library/Fonts/Arial.ttf"),
+    ]
+    bold = [
+        windir / "Fonts" / "arialbd.ttf",
+        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"),
+        Path("/Library/Fonts/Arial Bold.ttf"),
+    ]
+    oblique = [
+        windir / "Fonts" / "ariali.ttf",
+        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans-Oblique.ttf"),
+        Path("/Library/Fonts/Arial Italic.ttf"),
+    ]
+    return regular, bold, oblique
+
+
+def _register_pdf_fonts() -> tuple[str, str, str]:
+    """Registra una familia Unicode si existe; si no, usa Helvetica."""
+    regular, bold, oblique = _font_candidates()
+    regular_path = next((path for path in regular if path.exists()), None)
+    if regular_path is None:
+        return "Helvetica", "Helvetica-Bold", "Helvetica-Oblique"
+
+    try:
+        pdfmetrics.registerFont(TTFont("SGCUnicode", str(regular_path)))
+        bold_path = next((path for path in bold if path.exists()), regular_path)
+        oblique_path = next((path for path in oblique if path.exists()), regular_path)
+        pdfmetrics.registerFont(TTFont("SGCUnicode-Bold", str(bold_path)))
+        pdfmetrics.registerFont(TTFont("SGCUnicode-Oblique", str(oblique_path)))
+        return "SGCUnicode", "SGCUnicode-Bold", "SGCUnicode-Oblique"
+    except Exception:  # noqa: BLE001 - la fuente es una mejora opcional
+        return "Helvetica", "Helvetica-Bold", "Helvetica-Oblique"
+
+
+FONT_REGULAR, FONT_BOLD, FONT_OBLIQUE = _register_pdf_fonts()
+
+
+def _clip_text(text: str, font_name: str, font_size: float, max_width: float) -> str:
+    """Recorta texto con elipsis según el ancho real disponible en el PDF."""
+    if max_width <= 0:
+        return ""
+    if pdfmetrics.stringWidth(text, font_name, font_size) <= max_width:
+        return text
+    ellipsis = "..."
+    candidate = text
+    while candidate and (
+        pdfmetrics.stringWidth(candidate + ellipsis, font_name, font_size) > max_width
+    ):
+        candidate = candidate[:-1]
+    return candidate.rstrip() + ellipsis
 
 
 def _rl_color(hex_str: str) -> colors.Color:
@@ -71,24 +132,28 @@ def _draw_sgc_header(c: Canvas, meta: DocumentMeta, page_w: float, page_h: float
         )
     else:
         c.setFillColor(colors.HexColor("#0369a1"))
-        c.setFont("Helvetica-Bold", 11)
-        c.drawCentredString(margin_x + col_logo_w / 2.0, bottom_y + header_h * 0.43, meta.logo[:20])
+        c.setFont(FONT_BOLD, 11)
+        c.drawCentredString(
+            margin_x + col_logo_w / 2.0,
+            bottom_y + header_h * 0.43,
+            _clip_text(meta.logo, FONT_BOLD, 11, col_logo_w - 4 * mm),
+        )
 
     # Título central
     c.setFillColor(colors.HexColor("#0f172a"))
-    c.setFont("Helvetica-Bold", 8.5)
+    c.setFont(FONT_BOLD, 8.5)
     c.drawCentredString(
         margin_x + col_logo_w + col_title_w / 2.0,
         bottom_y + header_h * 0.62,
         "SISTEMA DE GESTIÓN DE CALIDAD",
     )
-    c.setFont("Helvetica-Bold", 11)
+    c.setFont(FONT_BOLD, 11)
     c.drawCentredString(
         margin_x + col_logo_w + col_title_w / 2.0, bottom_y + header_h * 0.26, "ORGANIGRAMA"
     )
 
     # Versión, fecha y página
-    c.setFont("Helvetica", 7)
+    c.setFont(FONT_REGULAR, 7)
     c.drawString(col_right_x + 2 * mm, mid_y + 5.5 * mm, f"VERSIÓN: {meta.version}")
     c.drawString(col_right_x + 2 * mm, mid_y + 2 * mm, f"FECHA: {meta.date}")
     c.drawString(col_right_x + col_ver_w + 2 * mm, mid_y + 4 * mm, "PÁGINA: 1 de 1")
@@ -104,11 +169,20 @@ def _draw_sgc_header(c: Canvas, meta: DocumentMeta, page_w: float, page_h: float
         sx = col_right_x + idx * sig_w
         if idx > 0:
             c.line(sx, bottom_y, sx, mid_y)
-        c.setFont("Helvetica-Bold", 5.8)
+        c.setFont(FONT_BOLD, 5.8)
         c.drawString(sx + 1.5 * mm, bottom_y + 6.3 * mm, label)
-        c.setFont("Helvetica", 5.8)
-        c.drawString(sx + 1.5 * mm, bottom_y + 3.8 * mm, person[:24])
-        c.drawString(sx + 1.5 * mm, bottom_y + 1.3 * mm, role[:24])
+        c.setFont(FONT_REGULAR, 5.8)
+        max_sig_w = sig_w - 3 * mm
+        c.drawString(
+            sx + 1.5 * mm,
+            bottom_y + 3.8 * mm,
+            _clip_text(person, FONT_REGULAR, 5.8, max_sig_w),
+        )
+        c.drawString(
+            sx + 1.5 * mm,
+            bottom_y + 1.3 * mm,
+            _clip_text(role, FONT_REGULAR, 5.8, max_sig_w),
+        )
 
     return bottom_y
 
@@ -130,7 +204,7 @@ def _draw_sgc_footer(c: Canvas, meta: DocumentMeta, page_w: float) -> float:
     col_ratios = [0.10, 0.56, 0.20, 0.14]
     headers = ["Versión", "Cambios realizados", "Responsable", "Fecha"]
     c.setFillColor(colors.HexColor("#0f172a"))
-    c.setFont("Helvetica-Bold", 6.2)
+    c.setFont(FONT_BOLD, 6.2)
 
     cx = margin_x
     for ratio, title in zip(col_ratios, headers, strict=True):
@@ -142,17 +216,21 @@ def _draw_sgc_footer(c: Canvas, meta: DocumentMeta, page_w: float) -> float:
     for r_idx, entry in enumerate(visible_versions):
         ry = bottom_y + (len(visible_versions) - 1 - r_idx) * row_h
         is_last = r_idx == len(visible_versions) - 1
-        c.setFont("Helvetica-Bold" if is_last else "Helvetica", 5.8)
-        values = [entry.ver[:8], entry.desc[:58], entry.resp[:20], entry.date[:14]]
+        c.setFont(FONT_BOLD if is_last else FONT_REGULAR, 5.8)
+        values = [entry.ver, entry.desc, entry.resp, entry.date]
         cx = margin_x
         for ratio, val in zip(col_ratios, values, strict=True):
             w = table_w * ratio
             c.rect(cx, ry, w, row_h, stroke=1, fill=0)
-            c.drawString(cx + 1.5 * mm, ry + 1.3 * mm, val)
+            c.drawString(
+                cx + 1.5 * mm,
+                ry + 1.3 * mm,
+                _clip_text(val, FONT_BOLD if is_last else FONT_REGULAR, 5.8, w - 3 * mm),
+            )
             cx += w
 
     c.setFillColor(colors.HexColor("#475569"))
-    c.setFont("Helvetica-Oblique", 6.5)
+    c.setFont(FONT_OBLIQUE, 6.5)
     c.drawRightString(
         margin_x + usable_w,
         bottom_y + 1.5 * mm,
@@ -195,7 +273,7 @@ def _draw_pdf_box(
     raw_font = compute_adaptive_font_size(lines, node.width, node.height, is_staff)
     font_pt = raw_font * scale
     c.setFillColor(colors.HexColor("#0f172a"))
-    c.setFont("Helvetica-Bold", max(4.0, font_pt))
+    c.setFont(FONT_BOLD, max(4.0, font_pt))
     line_h = (raw_font + 2.2) * scale
     total_h = (len(lines) - 1) * line_h
     center_y = by + bh / 2.0 + total_h / 2.0 - font_pt * 0.35

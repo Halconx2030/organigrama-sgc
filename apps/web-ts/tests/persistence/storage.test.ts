@@ -44,4 +44,25 @@ describe('persistence/storage', () => {
     expect(loaded.workspace?.schemaVersion).toBe(2);
     expect(loaded.workspace?.companies[0]?.name).toBe('Empresa Legada S.A.');
   });
+
+  it('conserva una copia del workspace dañado de IndexedDB y advierte al usuario', async () => {
+    vi.resetModules();
+    vi.doMock('idb', () => ({
+      openDB: () =>
+        Promise.resolve({
+          get: () => Promise.resolve({ schemaVersion: 2, companies: [] }),
+          put: () => Promise.resolve(undefined),
+        }),
+    }));
+    const { IndexedDbWorkspaceStorage: StorageWithMock } = await import(
+      '../../src/persistence/indexeddb-storage.ts'
+    );
+    const loaded = await new StorageWithMock().loadWorkspace();
+    expect(loaded.workspace).toBeNull();
+    expect(loaded.warning).toContain('dañado');
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+    expect(keys.some((key) => key?.startsWith('sgc_orgchart_corrupt_'))).toBe(true);
+    vi.doUnmock('idb');
+    vi.resetModules();
+  });
 });

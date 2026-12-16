@@ -69,11 +69,11 @@ body {
   html,
   body {
     width: 297mm;
-    height: 210mm;
+    height: auto;
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
-    overflow: hidden !important;
+    overflow: visible !important;
   }
 
   .no-print {
@@ -87,7 +87,7 @@ body {
     display: block !important;
     overflow: visible !important;
     width: 297mm !important;
-    height: 210mm !important;
+    height: auto !important;
   }
 
   .a4-sheet {
@@ -95,10 +95,20 @@ body {
     margin: 0 !important;
     transform: scale(1) !important;
     width: 297mm !important;
-    height: 210mm !important;
+    height: auto !important;
+    min-height: 210mm !important;
+    max-height: none !important;
+    overflow: visible !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
     border: none !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+
+  #orgSvg {
+    min-height: 120mm;
+    max-height: 165mm;
   }
 
   .selection-ring {

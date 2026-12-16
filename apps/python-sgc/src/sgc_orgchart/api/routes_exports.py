@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile
 
 from sgc_orgchart.application.services import OrgChartWorkspaceService
 from sgc_orgchart.domain import EntityNotFoundError, MultiCompanyWorkspace, OrgChartEntry
 from sgc_orgchart.exporters import (
+    MAX_EXCEL_BYTES,
     export_to_excel,
     export_to_pdf,
     export_to_png,
@@ -34,9 +37,7 @@ def export_chart_endpoint(
 ) -> Response:
     """Exporta el organigrama en formato svg, png, pdf, excel o json."""
     try:
-        service.select_company(company_id)
-        chart = service.select_chart(chart_id)
-        company = service.active_company
+        company, chart = service.export_context(company_id, chart_id)
     except EntityNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -102,18 +103,24 @@ async def import_excel_endpoint(
     service: OrgChartWorkspaceService = Depends(get_service),
 ) -> OrgChartEntry:
     """Importa un organigrama SGC desde un archivo .xlsx."""
+    filename = file.filename or "importado.xlsx"
+    if Path(filename).suffix.lower() != ".xlsx":
+        raise HTTPException(status_code=400, detail="Solo se permiten archivos .xlsx.")
     try:
         service.select_company(company_id)
     except EntityNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-    raw = await file.read()
-    imported = import_chart_from_excel(raw)
+    raw = await file.read(MAX_EXCEL_BYTES + 1)
+    if len(raw) > MAX_EXCEL_BYTES:
+        raise HTTPException(status_code=413, detail="El archivo Excel supera el tamaño máximo.")
+    try:
+        imported = import_chart_from_excel(raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     if imported is None:
         raise HTTPException(
             status_code=400, detail="El archivo Excel no tiene la hoja 'Cargos' válida."
         )
     tree, meta = imported
-    return service.create_chart_entry(
-        file.filename or "Importado Excel", base_tree=tree, base_meta=meta
-    )
+    return service.create_chart_entry(filename, base_tree=tree, base_meta=meta)

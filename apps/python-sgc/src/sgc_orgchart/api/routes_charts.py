@@ -30,8 +30,7 @@ def list_charts(
 ) -> list[OrgChartEntry]:
     """Lista los organigramas pertenecientes únicamente a company_id."""
     try:
-        company = service.select_company(company_id)
-        return list(company.charts)
+        return list(service.charts_for_company(company_id))
     except EntityNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -58,8 +57,7 @@ def get_chart_endpoint(
 ) -> OrgChartEntry:
     """Obtiene un organigrama específico validando aislamiento por company_id."""
     try:
-        _activate_company_and_chart(service, company_id, chart_id)
-        return service.active_chart
+        return service.get_chart(company_id, chart_id)
     except EntityNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

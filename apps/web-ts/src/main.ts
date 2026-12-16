@@ -116,8 +116,9 @@ function bindTopBarActions(
   });
 
   document.getElementById('btnExportPdf')?.addEventListener('click', () => {
-    showToast('Preparando documento A4 Horizontal para guardar como PDF...');
-    exportChartToPdf();
+    const { activeChart, activeCompany } = store.getSnapshot();
+    exportChartToPdf(activeChart.orgTree, activeChart.docMeta, activeCompany.theme);
+    showToast('PDF A4 horizontal generado');
   });
 }
 
@@ -161,9 +162,13 @@ function bindGlobalShortcuts(
   });
 }
 
+let pendingState: StoreSnapshot | null = null;
+let renderFrame: number | null = null;
+
 async function bootstrap(): Promise<void> {
   const storage = new IndexedDbWorkspaceStorage();
   const store = new WorkspaceStore(undefined, storage);
+  store.setSaveErrorHandler((message) => showToast(message));
   const confirmModal = new ConfirmModalController();
   const zoomControls = new ZoomController();
   const inspector = new InspectorController(store, confirmModal);
@@ -180,15 +185,25 @@ async function bootstrap(): Promise<void> {
   setupSvgInteractions(store);
 
   store.subscribe((state) => {
-    renderA4Sheet(
-      state.activeChart.orgTree,
-      state.activeChart.docMeta,
-      state.selectedNodeId,
-      state.activeCompany.theme,
-    );
-    inspector.render(state);
-    companySwitcher.render(state);
-    updateHistoryButtons(state);
+    pendingState = state;
+    if (renderFrame !== null) return;
+    renderFrame = requestAnimationFrame(() => {
+      renderFrame = null;
+      if (!pendingState) return;
+      renderA4Sheet(
+        pendingState.activeChart.orgTree,
+        pendingState.activeChart.docMeta,
+        pendingState.selectedNodeId,
+        pendingState.activeCompany.theme,
+      );
+      inspector.render(pendingState);
+      companySwitcher.render(pendingState);
+      updateHistoryButtons(pendingState);
+    });
+  });
+
+  window.addEventListener('beforeunload', () => {
+    void store.flush();
   });
 
   const warning = await store.initialize();

@@ -15,6 +15,7 @@ const STORE_NAME = 'workspaces';
 const ACTIVE_KEY = 'active_workspace';
 const LEGACY_STORAGE_KEY = 'sgc_orgchart_v1';
 const FALLBACK_V2_KEY = 'sgc_orgchart_v2_fallback';
+const CORRUPT_KEY_PREFIX = 'sgc_orgchart_corrupt_';
 
 export interface LoadWorkspaceResult {
   readonly workspace: MultiCompanyWorkspace | null;
@@ -60,6 +61,17 @@ function pickNonEmptyString(value: unknown, fallback: string): string {
   return typeof value === 'string' && value.trim() ? value.trim() : fallback;
 }
 
+function uniqueId(base: string, seen: Set<string>): string {
+  let candidate = base;
+  let suffix = 2;
+  while (seen.has(candidate)) {
+    candidate = `${base}-${suffix}`;
+    suffix += 1;
+  }
+  seen.add(candidate);
+  return candidate;
+}
+
 function sanitizeCompanyProfile(raw: unknown, idx: number): CompanyProfile | null {
   if (!isRecord(raw) || !Array.isArray(raw['charts'])) return null;
   const charts = raw['charts']
@@ -96,13 +108,27 @@ export function normalizeWorkspaceV2(raw: unknown): MultiCompanyWorkspace | null
     .filter((c): c is CompanyProfile => c !== null);
   if (companies.length === 0) return null;
 
+  const companyIds = new Set<string>();
+  const chartIds = new Set<string>();
+  const normalizedCompanies = companies.map((company) => {
+    const companyId = uniqueId(company.companyId, companyIds);
+    const charts = company.charts.map((chart) => {
+      const chartId = uniqueId(chart.chartId, chartIds);
+      return chartId === chart.chartId ? chart : { ...chart, chartId };
+    });
+    return companyId === company.companyId && charts.every((ch, i) => ch === company.charts[i])
+      ? company
+      : { ...company, companyId, charts };
+  });
+
   const activeCompanyId =
     typeof raw['activeCompanyId'] === 'string' &&
-    companies.some((c) => c.companyId === raw['activeCompanyId'])
+    normalizedCompanies.some((c) => c.companyId === raw['activeCompanyId'])
       ? raw['activeCompanyId']
-      : companies[0]!.companyId;
+      : normalizedCompanies[0]!.companyId;
 
-  const activeCompany = companies.find((c) => c.companyId === activeCompanyId) ?? companies[0]!;
+  const activeCompany =
+    normalizedCompanies.find((c) => c.companyId === activeCompanyId) ?? normalizedCompanies[0]!;
   const activeChartId =
     typeof raw['activeChartId'] === 'string' &&
     activeCompany.charts.some((ch) => ch.chartId === raw['activeChartId'])
@@ -113,7 +139,7 @@ export function normalizeWorkspaceV2(raw: unknown): MultiCompanyWorkspace | null
     schemaVersion: 2,
     activeCompanyId,
     activeChartId,
-    companies,
+    companies: normalizedCompanies,
   };
 }
 
@@ -135,11 +161,28 @@ export class IndexedDbWorkspaceStorage implements WorkspaceStorage {
     try {
       const db = await this.getDb();
       const stored: unknown = await db.get(STORE_NAME, ACTIVE_KEY);
+      if (stored === undefined || stored === null) {
+        return this.tryMigrateFromLocalStorage();
+      }
       const validV2 = normalizeWorkspaceV2(stored);
       if (validV2) {
         return { workspace: validV2, warning: null };
       }
-      return this.tryMigrateFromLocalStorage();
+
+      // Nunca se descarta en silencio un respaldo dañado: se conserva una copia
+      // cruda y se avisa al usuario antes de intentar la migración o la base.
+      const preserved = this.preserveCorruptPayload(stored);
+      const migrated = await this.tryMigrateFromLocalStorage();
+      if (migrated.workspace) {
+        return {
+          workspace: migrated.workspace,
+          warning: `${preserved} Se recuperó el respaldo local anterior.`,
+        };
+      }
+      return {
+        workspace: null,
+        warning: `${preserved} ${migrated.warning ?? 'Se cargó la estructura base.'}`,
+      };
     } catch {
       return this.loadFromFallbackLocalStorage();
     }
@@ -160,13 +203,29 @@ export class IndexedDbWorkspaceStorage implements WorkspaceStorage {
     }
   }
 
+  private preserveCorruptPayload(raw: unknown): string {
+    const key = `${CORRUPT_KEY_PREFIX}${Date.now()}`;
+    try {
+      const serialized = typeof raw === 'string' ? raw : JSON.stringify(raw);
+      localStorage.setItem(key, serialized);
+      return `El espacio guardado estaba dañado; se conservó una copia de seguridad (${key}).`;
+    } catch {
+      return 'El espacio guardado estaba dañado y no se pudo conservar una copia local.';
+    }
+  }
+
   private async tryMigrateFromLocalStorage(): Promise<LoadWorkspaceResult> {
     try {
       const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
       if (!legacyRaw) return { workspace: null, warning: null };
       const parsed: unknown = JSON.parse(legacyRaw);
       const migrated = migrateV1ToWorkspace(parsed);
-      if (!migrated) return { workspace: null, warning: null };
+      if (!migrated) {
+        return {
+          workspace: null,
+          warning: 'El respaldo local v1 no se pudo interpretar; se cargó la estructura base.',
+        };
+      }
       await this.saveWorkspace(migrated);
       return { workspace: migrated, warning: null };
     } catch {
@@ -178,21 +237,30 @@ export class IndexedDbWorkspaceStorage implements WorkspaceStorage {
   }
 
   private loadFromFallbackLocalStorage(): LoadWorkspaceResult {
+    let warning: string | null = null;
     try {
       const rawV2 = localStorage.getItem(FALLBACK_V2_KEY);
       if (rawV2) {
         const parsed: unknown = JSON.parse(rawV2);
         const valid = normalizeWorkspaceV2(parsed);
-        if (valid) return { workspace: valid, warning: null };
+        if (valid) return { workspace: valid, warning };
+        warning = this.preserveCorruptPayload(rawV2);
       }
       const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
-      if (!legacyRaw) return { workspace: null, warning: null };
+      if (!legacyRaw) return { workspace: null, warning };
       const parsedLegacy: unknown = JSON.parse(legacyRaw);
-      return { workspace: migrateV1ToWorkspace(parsedLegacy), warning: null };
+      const migrated = migrateV1ToWorkspace(parsedLegacy);
+      if (!migrated) {
+        return {
+          workspace: null,
+          warning: warning ?? 'El respaldo local no se pudo interpretar; se cargó la estructura base.',
+        };
+      }
+      return { workspace: migrated, warning };
     } catch {
       return {
         workspace: null,
-        warning: 'Respaldo local dañado; se cargó la estructura base.',
+        warning: warning ?? 'Respaldo local dañado; se cargó la estructura base.',
       };
     }
   }

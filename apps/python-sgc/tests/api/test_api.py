@@ -4,21 +4,25 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Iterator
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
-from sgc_orgchart.api.app import create_api_app
+from sgc_orgchart.api.app import MAX_HTTP_BODY_BYTES, create_api_app
 from sgc_orgchart.config import Settings
+from sgc_orgchart.exporters import MAX_EXCEL_BYTES
 
 
-def _create_client() -> TestClient:
+@pytest.fixture
+def client() -> Iterator[TestClient]:
     app = create_api_app(Settings(database_url="sqlite:///:memory:"))
-    return TestClient(app)
+    with TestClient(app) as test_client:
+        yield test_client
 
 
-def test_health_and_openapi_freeze() -> None:
-    client = _create_client()
+def test_health_and_openapi_freeze(client: TestClient) -> None:
     assert client.get("/health/live").status_code == 200
     assert client.get("/health/ready").status_code == 200
 
@@ -28,9 +32,7 @@ def test_health_and_openapi_freeze() -> None:
     assert hashlib.sha256(openapi_bytes).hexdigest() == freeze_doc["sha256"]
 
 
-def test_multi_company_and_charts_crud_and_isolation() -> None:
-    client = _create_client()
-
+def test_multi_company_and_charts_crud_and_isolation(client: TestClient) -> None:
     companies = client.get("/api/v1/companies").json()
     assert len(companies) == 1
     comp_a_id = companies[0]["companyId"]
@@ -84,8 +86,7 @@ def test_multi_company_and_charts_crud_and_isolation() -> None:
     assert client.delete(f"/api/v1/companies/{comp_a_id}").status_code == 400
 
 
-def test_exports_and_workspace_import() -> None:
-    client = _create_client()
+def test_exports_and_workspace_import(client: TestClient) -> None:
     company = client.get("/api/v1/companies").json()[0]
     cid = company["companyId"]
     chid = company["charts"][0]["chartId"]
@@ -121,3 +122,64 @@ def test_exports_and_workspace_import() -> None:
         client.post("/api/v1/workspace/import", json={"payload_json": ws_json}).status_code == 200
     )
     assert client.post("/api/v1/workspace/import", json={"payload_json": "{bad"}).status_code == 400
+
+
+def test_get_endpoints_do_not_mutate_active_context(client: TestClient) -> None:
+    original_company = client.get("/api/v1/companies").json()[0]
+    original_company_id = original_company["companyId"]
+    new_company = client.post("/api/v1/companies", json={"name": "Empresa Lectura"}).json()
+    new_company_id = new_company["companyId"]
+    new_chart = client.post(
+        f"/api/v1/companies/{new_company_id}/charts", json={"name": "Solo lectura"}
+    ).json()
+    new_chart_id = new_chart["chartId"]
+
+    before = client.get("/api/v1/workspace/export").json()
+
+    # Consultas GET sobre otra empresa/organigrama no deben activar ni persistir contexto.
+    assert client.get(f"/api/v1/companies/{original_company_id}/charts").status_code == 200
+    assert (
+        client.get(
+            f"/api/v1/companies/{original_company_id}/charts/"
+            f"{original_company['charts'][0]['chartId']}"
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get(
+            f"/api/v1/companies/{original_company_id}/charts/"
+            f"{original_company['charts'][0]['chartId']}/export/svg"
+        ).status_code
+        == 200
+    )
+    assert (
+        client.get(f"/api/v1/companies/{new_company_id}/charts/{new_chart_id}").status_code == 200
+    )
+
+    after = client.get("/api/v1/workspace/export").json()
+    assert after["activeCompanyId"] == before["activeCompanyId"]
+    assert after["activeChartId"] == before["activeChartId"]
+
+
+def test_upload_limits_and_extension_validation(client: TestClient) -> None:
+    company_id = client.get("/api/v1/companies").json()[0]["companyId"]
+
+    too_large = b"x" * (MAX_EXCEL_BYTES + 1)
+    res_size = client.post(
+        f"/api/v1/companies/{company_id}/charts/import-excel",
+        files={"file": ("grande.xlsx", too_large, "application/octet-stream")},
+    )
+    assert res_size.status_code == 413
+
+    res_ext = client.post(
+        f"/api/v1/companies/{company_id}/charts/import-excel",
+        files={"file": ("datos.csv", b"a,b", "text/csv")},
+    )
+    assert res_ext.status_code == 400
+
+    res_body = client.post(
+        "/api/v1/workspace/import",
+        content=b"{}",
+        headers={"content-length": str(MAX_HTTP_BODY_BYTES + 1)},
+    )
+    assert res_body.status_code == 413

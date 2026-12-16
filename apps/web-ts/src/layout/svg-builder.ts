@@ -97,7 +97,7 @@ function createNodeBoxSvg(
     ? `<rect class="selection-ring" x="${x - 2}" y="${y - 2}" width="${node.width + 4}" height="${node.height + 4}" rx="8" ry="8" fill="none" stroke="#0369a1" stroke-width="2.5" />`
     : '';
 
-  return `<g class="node-group ${isSelected ? 'node-selected' : ''}" data-node-id="${escapeXml(node.id)}" tabindex="0" role="button" aria-label="${escapeXml(node.title)}">
+  return `<g class="node-group ${isSelected ? 'node-selected' : ''}" data-node-id="${escapeXml(node.id)}" tabindex="0" role="button" aria-label="${escapeXml(`${node.title}. Enter para seleccionar, Alt flecha arriba o abajo para reordenar`)}">
     <rect class="node-rect" x="${x}" y="${y}" width="${node.width}" height="${node.height}" rx="6" ry="6" fill="${fillUrl}" ${strokeAttr} />
     ${selectionRing}
     ${textTags}

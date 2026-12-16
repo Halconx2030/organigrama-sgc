@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections import Counter
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -62,7 +63,7 @@ class SqlAlchemyWorkspaceRepository:
     def load_workspace(self) -> MultiCompanyWorkspace:
         """Carga el workspace desde SQLite/PostgreSQL o inicializa el de fábrica."""
         with self._session_factory() as session:
-            companies_rows = session.scalars(select(CompanyRow)).all()
+            companies_rows = session.scalars(select(CompanyRow).order_by(CompanyRow.id)).all()
             if not companies_rows:
                 default_ws = create_default_workspace()
                 self._persist_workspace(session, default_ws)
@@ -72,7 +73,9 @@ class SqlAlchemyWorkspaceRepository:
             profiles: list[CompanyProfile] = []
             for comp_row in companies_rows:
                 chart_rows = session.scalars(
-                    select(OrgChartRow).where(OrgChartRow.company_id == comp_row.id)
+                    select(OrgChartRow)
+                    .where(OrgChartRow.company_id == comp_row.id)
+                    .order_by(OrgChartRow.id)
                 ).all()
                 charts = tuple(_row_to_chart_entry(ch) for ch in chart_rows)
                 if charts:
@@ -129,46 +132,89 @@ class SqlAlchemyWorkspaceRepository:
             session.execute(select(1))
             return True
 
-    def _persist_workspace(self, session: Session, workspace: MultiCompanyWorkspace) -> None:
-        session.execute(delete(ChartRevisionRow))
-        session.execute(delete(OrgChartRow))
-        session.execute(delete(CompanyRow))
-        session.execute(delete(WorkspaceStateRow))
+    def dispose(self) -> None:
+        """Libera el engine asociado para evitar conexiones SQLite abiertas."""
+        engine = self._session_factory.kw.get("bind")
+        if engine is not None:
+            engine.dispose()
 
-        session.add(
-            WorkspaceStateRow(
-                id=1,
-                active_company_id=workspace.activeCompanyId,
-                active_chart_id=workspace.activeChartId,
+    def _persist_workspace(self, session: Session, workspace: MultiCompanyWorkspace) -> None:
+        """Sincroniza el workspace de forma incremental y conserva revisiones.
+
+        Solo se eliminan empresas/organigramas que ya no existen. Las
+        revisiones existentes son append-only: nunca se borran al guardar una
+        edición normal, de modo que el control de cambios SGC funciona como
+        auditoría.
+        """
+        desired_company_ids = {company.companyId for company in workspace.companies}
+        desired_chart_ids = {
+            chart.chartId for company in workspace.companies for chart in company.charts
+        }
+
+        existing_companies = {row.id: row for row in session.scalars(select(CompanyRow)).all()}
+        existing_charts = {row.id: row for row in session.scalars(select(OrgChartRow)).all()}
+        missing_chart_ids = set(existing_charts) - desired_chart_ids
+        if missing_chart_ids:
+            session.execute(
+                delete(ChartRevisionRow).where(ChartRevisionRow.chart_id.in_(missing_chart_ids))
             )
-        )
+            session.execute(delete(OrgChartRow).where(OrgChartRow.id.in_(missing_chart_ids)))
+
+        missing_company_ids = set(existing_companies) - desired_company_ids
+        if missing_company_ids:
+            session.execute(delete(CompanyRow).where(CompanyRow.id.in_(missing_company_ids)))
+
+        state = session.get(WorkspaceStateRow, 1)
+        if state is None:
+            state = WorkspaceStateRow(id=1)
+            session.add(state)
+        state.active_company_id = workspace.activeCompanyId
+        state.active_chart_id = workspace.activeChartId
 
         for company in workspace.companies:
-            session.add(
-                CompanyRow(
-                    id=company.companyId,
-                    name=company.name,
-                    tax_id=company.taxId,
-                    logo_text=company.defaultLogoText,
-                    logo_image=company.defaultLogoImage,
-                    theme_primary=company.theme.primaryColor,
-                    theme_highlight=company.theme.highlightColor,
-                    theme_soft=company.theme.softColor,
-                    is_active=(company.companyId == workspace.activeCompanyId),
-                )
-            )
+            company_row = existing_companies.get(company.companyId)
+            if company_row is None:
+                company_row = CompanyRow(id=company.companyId)
+                session.add(company_row)
+            company_row.name = company.name
+            company_row.tax_id = company.taxId
+            company_row.logo_text = company.defaultLogoText
+            company_row.logo_image = company.defaultLogoImage
+            company_row.theme_primary = company.theme.primaryColor
+            company_row.theme_highlight = company.theme.highlightColor
+            company_row.theme_soft = company.theme.softColor
+            company_row.is_active = company.companyId == workspace.activeCompanyId
+
             for chart in company.charts:
-                session.add(
-                    OrgChartRow(
-                        id=chart.chartId,
-                        company_id=company.companyId,
-                        name=chart.name,
-                        updated_at=chart.updatedAt,
-                        org_tree_json=chart.orgTree.model_dump_json(),
-                        doc_meta_json=chart.docMeta.model_dump_json(),
-                    )
-                )
+                chart_row = existing_charts.get(chart.chartId)
+                if chart_row is None:
+                    chart_row = OrgChartRow(id=chart.chartId)
+                    session.add(chart_row)
+                chart_row.company_id = company.companyId
+                chart_row.name = chart.name
+                chart_row.updated_at = chart.updatedAt
+                chart_row.org_tree_json = chart.orgTree.model_dump_json()
+                chart_row.doc_meta_json = chart.docMeta.model_dump_json()
+
+        # Agrega únicamente revisiones nuevas. El contador conserva duplicados
+        # intencionales dentro del mismo organigrama.
+        existing_revisions: Counter[tuple[str, str, str, str, str]] = Counter(
+            (
+                row.chart_id,
+                row.version,
+                row.description,
+                row.responsible,
+                row.revision_date,
+            )
+            for row in session.scalars(select(ChartRevisionRow)).all()
+        )
+        for company in workspace.companies:
+            for chart in company.charts:
                 for rev in chart.docMeta.versions:
+                    key = (chart.chartId, rev.ver, rev.desc, rev.resp, rev.date)
+                    if existing_revisions[key] > 0:
+                        existing_revisions[key] -= 1
+                        continue
                     session.add(
                         ChartRevisionRow(
                             company_id=company.companyId,

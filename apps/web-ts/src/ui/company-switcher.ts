@@ -1,5 +1,6 @@
 import type { StoreSnapshot, WorkspaceStore } from '../state/index.ts';
 import type { ConfirmModalController } from './confirm-modal.ts';
+import { closeDialog, openDialog, trapDialogFocus } from './dialog-a11y.ts';
 import { showToast } from './toast.ts';
 
 /**
@@ -41,6 +42,7 @@ export class CompanySwitcherController {
     modalEl?.addEventListener('click', (e) => {
       if (e.target === modalEl) this.closeModal();
     });
+    modalEl?.addEventListener('keydown', (e) => trapDialogFocus(modalEl, e));
   }
 
   private bindRenameAndDeleteChartEvents(): void {
@@ -55,6 +57,7 @@ export class CompanySwitcherController {
     renameModalEl?.addEventListener('click', (e) => {
       if (e.target === renameModalEl) this.closeRenameModal();
     });
+    renameModalEl?.addEventListener('keydown', (e) => trapDialogFocus(renameModalEl, e));
 
     document.getElementById('btnDeleteChart')?.addEventListener('click', () => {
       const activeChart = this.store.getSnapshot().activeChart;
@@ -107,16 +110,12 @@ export class CompanySwitcherController {
     const input = document.getElementById('renameChartInput') as HTMLInputElement | null;
     if (input) {
       input.value = this.store.getSnapshot().activeChart.name;
-      setTimeout(() => input.focus(), 0);
     }
-    modal?.classList.remove('hidden');
-    modal?.classList.add('flex');
+    openDialog(modal, { labelledBy: 'renameChartTitle', initialFocus: input });
   }
 
   public closeRenameModal(): void {
-    const modal = document.getElementById('modal-rename-chart');
-    modal?.classList.add('hidden');
-    modal?.classList.remove('flex');
+    closeDialog(document.getElementById('modal-rename-chart'));
   }
 
   private saveRenameChart(): void {
@@ -134,15 +133,15 @@ export class CompanySwitcherController {
 
   public openModal(): void {
     const modal = document.getElementById('modal-company');
-    modal?.classList.remove('hidden');
-    modal?.classList.add('flex');
+    openDialog(modal, {
+      labelledBy: 'companyTitle',
+      initialFocus: document.getElementById('newCompanyName'),
+    });
     this.renderCompanyList(this.store.getSnapshot());
   }
 
   public closeModal(): void {
-    const modal = document.getElementById('modal-company');
-    modal?.classList.add('hidden');
-    modal?.classList.remove('flex');
+    closeDialog(document.getElementById('modal-company'));
   }
 
   private handleCreateCompany(): void {

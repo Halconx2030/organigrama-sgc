@@ -1,5 +1,9 @@
 """Pruebas unitarias de HistoryManager y OrgChartWorkspaceService."""
 
+from collections.abc import Iterator
+
+import pytest
+
 from sgc_orgchart.application import HistoryManager, HistorySnapshot, OrgChartWorkspaceService
 from sgc_orgchart.application.history import MAX_UNDO_HISTORY
 from sgc_orgchart.domain import (
@@ -14,11 +18,15 @@ from sgc_orgchart.infrastructure import (
 )
 
 
-def _create_service() -> OrgChartWorkspaceService:
+@pytest.fixture
+def service() -> Iterator[OrgChartWorkspaceService]:
     engine = create_db_engine("sqlite:///:memory:")
     repo = SqlAlchemyWorkspaceRepository(create_session_factory(engine))
     repo.ensure_schema()
-    return OrgChartWorkspaceService(repo)
+    try:
+        yield OrgChartWorkspaceService(repo)
+    finally:
+        repo.dispose()
 
 
 def test_history_manager_limit_and_undo_redo() -> None:
@@ -46,8 +54,7 @@ def test_history_manager_limit_and_undo_redo() -> None:
     assert steps == MAX_UNDO_HISTORY
 
 
-def test_workspace_service_end_to_end() -> None:
-    service = _create_service()
+def test_workspace_service_end_to_end(service: OrgChartWorkspaceService) -> None:
     service.select_node("asist-com")
     service.update_selected_node(title="EJECUTIVO COMERCIAL")
     assert service.can_undo is True

@@ -1,5 +1,6 @@
 import { cloneDeep, type DocumentMeta, type VersionEntry } from '../domain/index.ts';
 import type { WorkspaceStore } from '../state/index.ts';
+import { closeDialog, openDialog, trapDialogFocus } from './dialog-a11y.ts';
 import { showToast } from './toast.ts';
 
 const MAX_LOGO_BYTES = 500 * 1024;
@@ -43,6 +44,16 @@ export class MetaModalController {
       this.updateLogoPreview();
     });
 
+    this.bindVersionEvents();
+
+    const modalEl = document.getElementById('modal-meta');
+    modalEl?.addEventListener('click', (e) => {
+      if (e.target === modalEl) this.close();
+    });
+    modalEl?.addEventListener('keydown', (e) => trapDialogFocus(modalEl, e));
+  }
+
+  private bindVersionEvents(): void {
     const versionsContainer = document.getElementById('modalVersionsList');
     versionsContainer?.addEventListener('input', (e) => {
       const target = e.target as HTMLElement;
@@ -61,11 +72,6 @@ export class MetaModalController {
         this.draftVersions.splice(idx, 1);
         this.renderVersions();
       }
-    });
-
-    const modalEl = document.getElementById('modal-meta');
-    modalEl?.addEventListener('click', (e) => {
-      if (e.target === modalEl) this.close();
     });
   }
 
@@ -87,14 +93,14 @@ export class MetaModalController {
     this.renderVersions();
 
     const modal = document.getElementById('modal-meta');
-    modal?.classList.remove('hidden');
-    modal?.classList.add('flex');
+    openDialog(modal, {
+      labelledBy: 'metaTitle',
+      initialFocus: document.getElementById('metaLogo'),
+    });
   }
 
   public close(): void {
-    const modal = document.getElementById('modal-meta');
-    modal?.classList.add('hidden');
-    modal?.classList.remove('flex');
+    closeDialog(document.getElementById('modal-meta'));
   }
 
   private addRow(): void {

@@ -54,11 +54,16 @@ export interface ActionFeedback {
  * Almacén reactivo central que coordina dominio, historial Undo/Redo y persistencia.
  */
 export class WorkspaceStore {
+  private static readonly SAVE_DEBOUNCE_MS = 250;
+
   private workspace: MultiCompanyWorkspace;
   private selectedNodeId = 'sub-operaciones';
   private readonly history = new HistoryManager();
   private readonly listeners = new Set<StoreListener>();
   private readonly storage: WorkspaceStorage | null;
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  private saveQueue: Promise<void> = Promise.resolve();
+  private saveErrorHandler: ((message: string) => void) | null = null;
 
   public constructor(initialWorkspace?: MultiCompanyWorkspace, storage: WorkspaceStorage | null = null) {
     this.workspace = initialWorkspace ?? createDefaultWorkspace();
@@ -83,6 +88,21 @@ export class WorkspaceStore {
     return () => {
       this.listeners.delete(listener);
     };
+  }
+
+  public setSaveErrorHandler(handler: (message: string) => void): void {
+    this.saveErrorHandler = handler;
+  }
+
+  /** Fuerza el guardado pendiente y espera a que la cola termine. */
+  public async flush(): Promise<void> {
+    const hadPending = this.saveTimer !== null;
+    if (this.saveTimer !== null) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
+    if (hadPending) this.enqueueSave();
+    await this.saveQueue;
   }
 
   public getSnapshot(): StoreSnapshot {
@@ -219,6 +239,7 @@ export class WorkspaceStore {
   }
 
   public replaceWorkspace(nextWorkspace: MultiCompanyWorkspace): void {
+    this.history.clearAll();
     this.workspace = nextWorkspace;
     this.ensureValidSelection();
     this.commitAndNotify();
@@ -268,9 +289,13 @@ export class WorkspaceStore {
   }
 
   public deleteCompanyProfile(companyId: string): ActionFeedback {
+    const company = this.workspace.companies.find((c) => c.companyId === companyId);
     const result = deleteCompany(this.workspace, companyId);
     if (!result.ok) {
       return { ok: false, message: result.reason };
+    }
+    for (const chart of company?.charts ?? []) {
+      this.history.clearChart(chart.chartId);
     }
     this.workspace = result.workspace;
     this.ensureValidSelection();
@@ -342,10 +367,31 @@ export class WorkspaceStore {
   }
 
   private commitAndNotify(): void {
-    if (this.storage) {
-      void this.storage.saveWorkspace(this.workspace);
-    }
+    this.scheduleSave();
     this.notify();
+  }
+
+  private scheduleSave(): void {
+    if (!this.storage) return;
+    if (this.saveTimer !== null) clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      this.enqueueSave();
+    }, WorkspaceStore.SAVE_DEBOUNCE_MS);
+  }
+
+  private enqueueSave(): void {
+    const storage = this.storage;
+    if (!storage) return;
+    const snapshot = this.workspace;
+    this.saveQueue = this.saveQueue
+      .then(async () => {
+        const warning = await storage.saveWorkspace(snapshot);
+        if (warning) this.saveErrorHandler?.(warning);
+      })
+      .catch(() => {
+        this.saveErrorHandler?.('No se pudo guardar el espacio de trabajo.');
+      });
   }
 
   private notify(): void {

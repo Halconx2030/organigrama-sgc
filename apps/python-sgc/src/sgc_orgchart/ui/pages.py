@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from datetime import date
+from pathlib import Path
 
 from nicegui import events, ui
 
-from sgc_orgchart.application.services import OrgChartWorkspaceService
+from sgc_orgchart.application.services import (
+    OrgChartWorkspaceService,
+    WorkspaceServiceContext,
+)
 from sgc_orgchart.domain import (
     CompanyTheme,
     DocumentMeta,
@@ -40,13 +45,32 @@ from .inspector_helpers import (
 )
 from .theme import A4_CSS
 
+logger = logging.getLogger(__name__)
 
-def _run_refresh(action: Callable[[], object], on_refresh: Callable[[], None]) -> None:
-    action()
+MAX_JSON_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_EXCEL_UPLOAD_BYTES = 10 * 1024 * 1024
+ALLOWED_UPLOAD_SUFFIXES = {".json", ".xlsx"}
+
+
+def _run_refresh(action: Callable[[], object], on_refresh: Callable[[], None]) -> bool:
+    """Ejecuta una acción de dominio y traduce cualquier error a feedback UI."""
+    try:
+        result = action()
+    except DomainError as exc:
+        ui.notify(str(exc), type="negative")
+        return False
+    except Exception:  # noqa: BLE001 - la UI debe sobrevivir a fallos inesperados
+        logger.exception("Error inesperado ejecutando una acción del editor")
+        ui.notify("Ocurrió un error inesperado. Revisa el registro local.", type="negative")
+        return False
+    if result is False:
+        ui.notify("No hay cambios para aplicar.", type="info")
+        return False
     on_refresh()
+    return True
 
 
-def _open_confirm_dialog(title: str, message: str, on_confirm: Callable[[], None]) -> None:
+def _open_confirm_dialog(title: str, message: str, on_confirm: Callable[[], object]) -> None:
     with ui.dialog() as dlg, ui.card().classes("w-[400px]"):
         ui.label(title).classes("text-base font-bold text-slate-800")
         ui.label(message).classes("text-xs text-slate-600")
@@ -75,7 +99,11 @@ def _open_rename_chart_dialog(
             if not next_name:
                 ui.notify("Ingresa un nombre válido.", type="negative")
                 return
-            service.rename_chart_entry(current.chartId, next_name)
+            try:
+                service.rename_chart_entry(current.chartId, next_name)
+            except DomainError as exc:
+                ui.notify(str(exc), type="negative")
+                return
             dlg.close()
             on_refresh()
             ui.notify("Organigrama renombrado")
@@ -102,15 +130,19 @@ def _open_company_dialog(
             s_col = ui.color_input("Color Operativo", value="#d9e6fc")
 
         def do_create() -> None:
-            service.create_company_profile(
-                name=name_in.value or "Nueva Empresa",
-                tax_id=tax_in.value or "",
-                theme=CompanyTheme(
-                    primaryColor=p_col.value or "#bce3fa",
-                    highlightColor=h_col.value or "#60a5fa",
-                    softColor=s_col.value or "#d9e6fc",
-                ),
-            )
+            try:
+                service.create_company_profile(
+                    name=name_in.value or "Nueva Empresa",
+                    tax_id=tax_in.value or "",
+                    theme=CompanyTheme(
+                        primaryColor=p_col.value or "#bce3fa",
+                        highlightColor=h_col.value or "#60a5fa",
+                        softColor=s_col.value or "#d9e6fc",
+                    ),
+                )
+            except DomainError as exc:
+                ui.notify(str(exc), type="negative")
+                return
             dlg.close()
             on_refresh()
             ui.notify("Empresa creada y activada")
@@ -136,9 +168,8 @@ def _open_company_dialog(
                         cid = comp.companyId
 
                         def activate_company(target_id: str = cid) -> None:
-                            service.select_company(target_id)
-                            dlg.close()
-                            on_refresh()
+                            if _run_refresh(lambda: service.select_company(target_id), on_refresh):
+                                dlg.close()
 
                         ui.button("Activar", color="light-blue-8", on_click=activate_company).props(
                             "dense outline"
@@ -147,9 +178,10 @@ def _open_company_dialog(
                         cid_del = comp.companyId
 
                         def remove_company(target_id: str = cid_del) -> None:
-                            service.delete_company_profile(target_id)
-                            dlg.close()
-                            on_refresh()
+                            if _run_refresh(
+                                lambda: service.delete_company_profile(target_id), on_refresh
+                            ):
+                                dlg.close()
 
                         ui.button("Eliminar", color="negative", on_click=remove_company).props(
                             "dense outline"
@@ -242,7 +274,11 @@ def _open_meta_dialog(
                 approvedRole=capr_in.value or "",
                 versions=versions_tuple,
             )
-            service.update_meta(updated)
+            try:
+                service.update_meta(updated)
+            except DomainError as exc:
+                ui.notify(str(exc), type="negative")
+                return
             dlg.close()
             on_refresh()
             ui.notify("Datos SGC actualizados")
@@ -280,30 +316,61 @@ async def _handle_upload(
     service: OrgChartWorkspaceService,
     on_refresh: Callable[[], None],
 ) -> None:
-    raw = await e.file.read()
-    if e.file.name.lower().endswith(".xlsx"):
-        imported = import_chart_from_excel(raw)
-        if imported is None:
-            ui.notify("Excel inválido: falta hoja 'Cargos'", type="negative")
-            return
-        tree, meta = imported
-        service.replace_active_chart(tree, meta)
-        on_refresh()
-        ui.notify("Organigrama importado desde Excel")
+    suffix = Path(e.file.name or "").suffix.lower()
+    if suffix not in ALLOWED_UPLOAD_SUFFIXES:
+        ui.notify("Solo se permiten archivos .json o .xlsx", type="negative")
+        return
+    max_bytes = MAX_EXCEL_UPLOAD_BYTES if suffix == ".xlsx" else MAX_JSON_UPLOAD_BYTES
+    try:
+        chunks: list[bytes] = []
+        total = 0
+        async for chunk in e.file.iterate(chunk_size=1024 * 1024):
+            total += len(chunk)
+            if total > max_bytes:
+                ui.notify(
+                    f"El archivo supera el límite de {max_bytes // (1024 * 1024)} MB.",
+                    type="negative",
+                )
+                return
+            chunks.append(chunk)
+        raw = b"".join(chunks)
+    except Exception:  # noqa: BLE001 - error de lectura del navegador
+        logger.exception("No se pudo leer el archivo importado")
+        ui.notify("No se pudo leer el archivo.", type="negative")
         return
 
-    parsed = parse_imported_json(raw.decode("utf-8", errors="replace"))
-    if parsed is None:
-        ui.notify("Archivo JSON inválido", type="negative")
-        return
-    kind, data = parsed
-    if kind == "workspace-v2" and isinstance(data, MultiCompanyWorkspace):
-        service.replace_workspace(data)
-    elif isinstance(data, tuple):
-        tree, meta_opt = data
-        service.replace_active_chart(tree, meta_opt)
-    on_refresh()
-    ui.notify("Respaldo importado correctamente")
+    try:
+        if suffix == ".xlsx":
+            imported = import_chart_from_excel(raw)
+            if imported is None:
+                ui.notify("Excel inválido: falta hoja 'Cargos'", type="negative")
+                return
+            tree, meta = imported
+            service.replace_active_chart(tree, meta)
+            on_refresh()
+            ui.notify("Organigrama importado desde Excel")
+            return
+
+        parsed = parse_imported_json(raw.decode("utf-8", errors="replace"))
+        if parsed is None:
+            ui.notify("Archivo JSON inválido", type="negative")
+            return
+        kind, data = parsed
+        if kind == "workspace-v2" and isinstance(data, MultiCompanyWorkspace):
+            service.replace_workspace(data)
+        elif isinstance(data, tuple):
+            tree, meta_opt = data
+            service.replace_active_chart(tree, meta_opt)
+        else:
+            ui.notify("No se pudo interpretar el respaldo.", type="negative")
+            return
+        on_refresh()
+        ui.notify("Respaldo importado correctamente")
+    except DomainError as exc:
+        ui.notify(str(exc), type="negative")
+    except Exception:  # noqa: BLE001 - archivo corrupto o zip-bomb
+        logger.exception("Error importando archivo")
+        ui.notify("El archivo está corrupto o no es válido.", type="negative")
 
 
 def _render_inspector_content(
@@ -517,12 +584,12 @@ def _render_header_actions(
         ).props('dense flat text-color="light-blue-3"')
 
         def handle_undo() -> None:
-            _run_refresh(service.undo, on_refresh)
-            ui.notify("Cambio deshecho")
+            if _run_refresh(service.undo, on_refresh):
+                ui.notify("Cambio deshecho")
 
         def handle_redo() -> None:
-            _run_refresh(service.redo, on_refresh)
-            ui.notify("Cambio rehecho")
+            if _run_refresh(service.redo, on_refresh):
+                ui.notify("Cambio rehecho")
 
         ui.button("Deshacer", color="white", on_click=handle_undo).props("dense outline")
         ui.button("Rehacer", color="white", on_click=handle_redo).props("dense outline")
@@ -656,11 +723,12 @@ def _render_context_selectors(
     return company_select, chart_select, delete_chart_btn
 
 
-def register_pages(service: OrgChartWorkspaceService) -> None:
-    """Registra la página principal interactiva en NiceGUI."""
+def register_pages(context: WorkspaceServiceContext) -> None:
+    """Registra la página principal; cada cliente NiceGUI recibe su propio servicio."""
 
     @ui.page("/")
     def index_page() -> None:
+        service = context.create_service()
         ui.add_head_html(f"<style>{A4_CSS}</style>")
         zoom_state = {"value": 0.85}
 

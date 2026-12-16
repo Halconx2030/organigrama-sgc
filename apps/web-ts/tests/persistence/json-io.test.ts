@@ -33,6 +33,87 @@ describe('persistence/json-io', () => {
 
   it('rechaza JSON corrupto o esquema inválido', () => {
     expect(parseImportedPayload('{invalid')).toBeNull();
+    expect(parseImportedPayload('null')).toBeNull();
+    expect(parseImportedPayload('[]')).toBeNull();
+    expect(parseImportedPayload('{"orgTree":{"id":"sin-titulo"}}')).toBeNull();
     expect(normalizeWorkspaceV2({ schemaVersion: 2, companies: [] })).toBeNull();
+  });
+
+  it('normaliza empresas y organigramas con IDs duplicados o inválidos', () => {
+    const raw = {
+      schemaVersion: 2,
+      activeCompanyId: 'empresa-b',
+      activeChartId: 'chart-b',
+      companies: [
+        {
+          companyId: 'empresa-a',
+          name: 'A',
+          taxId: '',
+          defaultLogoText: 'A',
+          defaultLogoImage: '',
+          theme: { primaryColor: '#112233', highlightColor: '#223344', softColor: '#334455' },
+          charts: [
+            {
+              chartId: 'chart-a',
+              name: 'Uno',
+              updatedAt: '2026-01-01',
+              orgTree: { id: 'root', title: 'ROOT', style: 'primary', type: 'line', children: [] },
+              docMeta: {},
+            },
+            {
+              chartId: 'chart-a',
+              name: 'Duplicado',
+              updatedAt: '2026-01-01',
+              orgTree: { id: 'root', title: 'ROOT', style: 'primary', type: 'line', children: [] },
+              docMeta: {},
+            },
+          ],
+        },
+        'invalida',
+        {
+          companyId: 'empresa-a',
+          name: 'B',
+          taxId: '',
+          defaultLogoText: 'B',
+          defaultLogoImage: '',
+          theme: { primaryColor: '#112233', highlightColor: '#223344', softColor: '#334455' },
+          charts: [
+            {
+              chartId: 'chart-b',
+              name: 'Dos',
+              updatedAt: '2026-01-01',
+              orgTree: { id: 'root', title: 'ROOT', style: 'primary', type: 'line', children: [] },
+              docMeta: {},
+            },
+          ],
+        },
+      ],
+    };
+    const normalized = normalizeWorkspaceV2(raw);
+    expect(normalized).not.toBeNull();
+    expect(normalized?.companies).toHaveLength(2);
+    const ids = normalized!.companies.flatMap((company) => company.charts.map((chart) => chart.chartId));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(normalized?.activeCompanyId).toBe('empresa-a');
+
+    expect(
+      normalizeWorkspaceV2({
+        schemaVersion: 2,
+        companies: [
+          {
+            companyId: 'empresa',
+            name: 'X',
+            taxId: '',
+            defaultLogoText: 'X',
+            defaultLogoImage: '',
+            theme: { primaryColor: '#112233', highlightColor: '#223344', softColor: '#334455' },
+            charts: [],
+          },
+        ],
+      }),
+    ).toBeNull();
+
+    expect(parseImportedPayload('{"orgTree":{"id":"suelto","title":"CARGO"}}')?.kind).toBe('chart-v1');
+    expect(parseImportedPayload('{"id":"suelto","title":"CARGO"}')?.kind).toBe('chart-v1');
   });
 });

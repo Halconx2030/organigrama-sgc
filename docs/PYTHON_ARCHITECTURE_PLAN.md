@@ -3,6 +3,8 @@
 > **Estado:** Propuesta alternativa lista para ejecutar.  
 > **Versión visual interactiva (offline):** [plan_evolucion_python.html](plan_evolucion_python.html)  
 > **Aplicación actual:** [../editor_de_organigrama_sgc.html](../editor_de_organigrama_sgc.html)
+>
+> **Nota de implementación (2026-12):** la aplicación entregada en `apps/python-sgc` materializa el PDF A4 vectorial con **ReportLab** y el PNG con **Pillow**, no con WeasyPrint/resvg. El PDF registra una fuente Unicode del sistema cuando está disponible (Arial/DejaVu) y usa Helvetica como reserva. Este documento conserva la propuesta original como referencia de diseño; el estado real y los límites vigentes están en [README.md](../README.md) y [MASTER_PLAN.md](../MASTER_PLAN.md).
 
 ---
 

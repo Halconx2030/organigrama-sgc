@@ -78,4 +78,8 @@ export class HistoryManager {
   public clearChart(chartId: string): void {
     this.stacksByChart.delete(chartId);
   }
+
+  public clearAll(): void {
+    this.stacksByChart.clear();
+  }
 }

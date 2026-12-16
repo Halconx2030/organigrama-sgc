@@ -16,7 +16,10 @@ from sgc_orgchart.api.routes_charts import router as charts_router
 from sgc_orgchart.api.routes_companies import router as companies_router
 from sgc_orgchart.api.routes_exports import router as exports_router
 from sgc_orgchart.api.routes_health import router as health_router
-from sgc_orgchart.application.services import OrgChartWorkspaceService
+from sgc_orgchart.application.services import (
+    OrgChartWorkspaceService,
+    WorkspaceServiceContext,
+)
 from sgc_orgchart.config import Settings, get_settings
 from sgc_orgchart.infrastructure import (
     SqlAlchemyWorkspaceRepository,
@@ -53,16 +56,20 @@ def _setup_app(
     session_factory = create_session_factory(engine)
     repo = SqlAlchemyWorkspaceRepository(session_factory)
     repo.ensure_schema()
-    service = OrgChartWorkspaceService(repo)
+    context = WorkspaceServiceContext(repo)
+    service = context.create_service()
 
     nicegui_app.state.workspace_repo = repo
+    nicegui_app.state.service_context = context
     nicegui_app.state.workspace_service = service
+    nicegui_app.on_shutdown(repo.dispose)
+    nicegui_app.on_shutdown(engine.dispose)
 
     nicegui_app.include_router(health_router)
     nicegui_app.include_router(companies_router)
     nicegui_app.include_router(charts_router)
     nicegui_app.include_router(exports_router)
-    register_pages(service)
+    register_pages(context)
     return repo, service
 
 

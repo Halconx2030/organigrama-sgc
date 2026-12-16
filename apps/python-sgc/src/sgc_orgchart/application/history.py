@@ -72,3 +72,7 @@ class HistoryManager:
     def clear_chart(self, chart_id: str) -> None:
         """Elimina el historial de un organigrama borrado."""
         self._stacks.pop(chart_id, None)
+
+    def clear_all(self) -> None:
+        """Elimina todo el historial tras reemplazar el workspace completo."""
+        self._stacks.clear()

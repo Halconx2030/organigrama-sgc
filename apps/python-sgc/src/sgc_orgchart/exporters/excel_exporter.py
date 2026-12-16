@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from io import BytesIO
+from zipfile import BadZipFile, ZipFile
 
 from openpyxl import Workbook, load_workbook
+from openpyxl.worksheet.worksheet import Worksheet
 
 from sgc_orgchart.domain.models import (
     CompanyProfile,
@@ -14,6 +16,26 @@ from sgc_orgchart.domain.models import (
     VersionEntry,
 )
 from sgc_orgchart.domain.validators import normalize_meta, normalize_tree
+
+MAX_EXCEL_BYTES = 10 * 1024 * 1024
+MAX_XLSX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024
+MAX_XLSX_ENTRIES = 2_000
+MAX_XLSX_ROWS = 10_000
+
+
+def _validate_xlsx_package(xlsx_bytes: bytes) -> None:
+    """Rechaza archivos enormes o zip-bombs antes de abrirlos con openpyxl."""
+    if len(xlsx_bytes) > MAX_EXCEL_BYTES:
+        raise ValueError("El archivo Excel supera el tamaño máximo permitido.")
+    try:
+        with ZipFile(BytesIO(xlsx_bytes)) as archive:
+            infos = archive.infolist()
+            if len(infos) > MAX_XLSX_ENTRIES:
+                raise ValueError("El archivo Excel contiene demasiadas entradas.")
+            if sum(info.file_size for info in infos) > MAX_XLSX_UNCOMPRESSED_BYTES:
+                raise ValueError("El archivo Excel se expande más de lo permitido.")
+    except BadZipFile as exc:
+        raise ValueError("El archivo no es un libro .xlsx válido.") from exc
 
 
 def _flatten_nodes(
@@ -99,17 +121,13 @@ def _build_tree_from_rows(rows: list[tuple[str, str, str, str, str]]) -> OrgNode
     return normalize_tree(nodes_by_id[root_id])
 
 
-def import_chart_from_excel(xlsx_bytes: bytes) -> tuple[OrgNode, DocumentMeta] | None:
-    """Importa y valida un organigrama y metadatos SGC desde un libro Excel (.xlsx)."""
-    wb = load_workbook(BytesIO(xlsx_bytes), data_only=True)
-    if "Cargos" not in wb.sheetnames:
-        return None
-
-    ws_nodes = wb["Cargos"]
+def _read_node_rows(ws_nodes: Worksheet) -> list[tuple[str, str, str, str, str]]:
     raw_rows: list[tuple[str, str, str, str, str]] = []
     for row in ws_nodes.iter_rows(min_row=2, values_only=True):
         if not row or not row[0]:
             continue
+        if len(raw_rows) >= MAX_XLSX_ROWS:
+            raise ValueError("El archivo Excel supera el número máximo de filas.")
         raw_rows.append(
             (
                 str(row[0]).strip(),
@@ -119,30 +137,54 @@ def import_chart_from_excel(xlsx_bytes: bytes) -> tuple[OrgNode, DocumentMeta] |
                 str(row[4] or "primary").strip(),
             )
         )
+    return raw_rows
 
-    tree = _build_tree_from_rows(raw_rows)
-    if tree is None:
-        return None
 
+def _read_meta_dict(wb: Workbook) -> dict[str, object]:
     meta_dict: dict[str, object] = {}
-    if "Metadatos_SGC" in wb.sheetnames:
-        for row in wb["Metadatos_SGC"].iter_rows(min_row=2, values_only=True):
-            if row and row[0] is not None:
-                meta_dict[str(row[0])] = "" if row[1] is None else str(row[1])
+    if "Metadatos_SGC" not in wb.sheetnames:
+        return meta_dict
+    for row in wb["Metadatos_SGC"].iter_rows(min_row=2, values_only=True):
+        if row and row[0] is not None:
+            meta_dict[str(row[0])] = "" if row[1] is None else str(row[1])
+    return meta_dict
 
+
+def _read_versions(wb: Workbook) -> list[dict[str, str]]:
     versions: list[dict[str, str]] = []
-    if "Control_Cambios" in wb.sheetnames:
-        for row in wb["Control_Cambios"].iter_rows(min_row=2, values_only=True):
-            if row and row[0] is not None:
-                versions.append(
-                    {
-                        "ver": str(row[0] or ""),
-                        "desc": str(row[1] or ""),
-                        "resp": str(row[2] or ""),
-                        "date": str(row[3] or ""),
-                    }
-                )
-    if versions:
-        meta_dict["versions"] = [VersionEntry(**v).model_dump() for v in versions]
+    if "Control_Cambios" not in wb.sheetnames:
+        return versions
+    for row in wb["Control_Cambios"].iter_rows(min_row=2, values_only=True):
+        if row and row[0] is not None:
+            versions.append(
+                {
+                    "ver": str(row[0] or ""),
+                    "desc": str(row[1] or ""),
+                    "resp": str(row[2] or ""),
+                    "date": str(row[3] or ""),
+                }
+            )
+    return versions
 
-    return tree, normalize_meta(meta_dict)
+
+def import_chart_from_excel(xlsx_bytes: bytes) -> tuple[OrgNode, DocumentMeta] | None:
+    """Importa y valida un organigrama y metadatos SGC desde un libro Excel (.xlsx)."""
+    _validate_xlsx_package(xlsx_bytes)
+    wb = load_workbook(BytesIO(xlsx_bytes), data_only=True, read_only=True)
+    try:
+        if "Cargos" not in wb.sheetnames:
+            return None
+
+        raw_rows = _read_node_rows(wb["Cargos"])
+        tree = _build_tree_from_rows(raw_rows)
+        if tree is None:
+            return None
+
+        meta_dict = _read_meta_dict(wb)
+        versions = _read_versions(wb)
+        if versions:
+            meta_dict["versions"] = [VersionEntry(**v).model_dump() for v in versions]
+
+        return tree, normalize_meta(meta_dict)
+    finally:
+        wb.close()

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import goldenTrees from '../../../../shared/schemas/golden-trees.json' with { type: 'json' };
 import {
+  DEFAULT_META,
+  DEFAULT_ORG_DATA,
   createChart,
   createCompany,
   createDefaultWorkspace,
@@ -13,6 +15,7 @@ import {
   renameChart,
   switchChart,
   switchCompany,
+  updateActiveChartContent,
   updateCompany,
 } from '../../src/domain/index.ts';
 
@@ -71,5 +74,95 @@ describe('domain/company-ops', () => {
     expect(migrated?.schemaVersion).toBe(2);
     expect(getActiveCompany(migrated!).name).toBe('Empresa Legada S.A.');
     expect(getActiveChart(migrated!).docMeta.preparedBy).toBe('Juan Pérez');
+  });
+
+  it('cubre rutas de respaldo, entradas inválidas y aislamiento por empresa', () => {
+    const base = createDefaultWorkspace();
+
+    // getActiveCompany/getActiveChart caen al primer elemento o lanzan si no hay datos.
+    expect(getActiveCompany({ ...base, activeCompanyId: 'inexistente' }).companyId).toBe(base.activeCompanyId);
+    expect(getActiveChart({ ...base, activeChartId: 'inexistente' }).chartId).toBe(base.activeChartId);
+    expect(() => getActiveCompany({ ...base, companies: [] })).toThrow(/ninguna empresa/);
+    const emptyCharts = { ...base, companies: [{ ...base.companies[0]!, charts: [] }] };
+    expect(() => getActiveChart(emptyCharts)).toThrow(/no contiene organigramas/);
+
+    // createCompany normaliza nombre, logo y solo acepta data:image/.
+    const created = createCompany(base, {
+      name: '   ',
+      taxId: ' 123 ',
+      defaultLogoText: '  ',
+      defaultLogoImage: 'javascript:alert(1)',
+      theme: { primaryColor: 'malo', highlightColor: '#112233', softColor: '#445566' },
+    });
+    const company = getActiveCompany(created);
+    expect(company.name).toBe('Nueva Empresa');
+    expect(company.taxId).toBe('123');
+    expect(company.defaultLogoText).toBe('Nueva Empresa');
+    expect(company.defaultLogoImage).toBe('');
+    expect(company.theme.primaryColor).not.toBe('malo');
+
+    const withImage = createCompany(base, {
+      name: 'Con Logo',
+      defaultLogoImage: 'data:image/png;base64,AAA',
+    });
+    expect(getActiveCompany(withImage).defaultLogoImage).toBe('data:image/png;base64,AAA');
+
+    // updateCompany conserva campos no enviados y rechaza nombres vacíos.
+    const updated = updateCompany(created, company.companyId, {
+      name: '   ',
+      taxId: '',
+      defaultLogoText: '',
+      defaultLogoImage: 'data:image/png;base64,BBB',
+    });
+    const updatedCompany = getActiveCompany(updated);
+    expect(updatedCompany.name).toBe('Nueva Empresa');
+    expect(updatedCompany.taxId).toBe('');
+    expect(updatedCompany.defaultLogoText).toBe('Nueva Empresa');
+    expect(updatedCompany.defaultLogoImage).toBe('data:image/png;base64,BBB');
+
+    // deleteCompany cubre empresa inexistente y empresa activa no eliminada.
+    const other = createCompany(base, { name: 'Otra' });
+    expect(deleteCompany(other, 'inexistente')).toEqual({ ok: false, reason: 'Empresa no encontrada.' });
+    const deleteInactive = deleteCompany(other, base.activeCompanyId);
+    expect(deleteInactive.ok).toBe(true);
+
+    // switchCompany/switchChart ignoran destinos inválidos.
+    expect(switchCompany(base, 'inexistente')).toBe(base);
+    expect(switchChart(base, 'inexistente')).toBe(base);
+
+    // createChart usa nombre por defecto y acepta árbol/meta base.
+    const chartBase = createChart(base, '  ');
+    expect(getActiveChart(chartBase).name).toContain('Organigrama');
+    const chartWithBase = createChart(base, 'Copia Base', DEFAULT_ORG_DATA, DEFAULT_META);
+    expect(getActiveChart(chartWithBase).orgTree).toEqual(DEFAULT_ORG_DATA);
+
+    // duplicateChart/renameChart/deleteChart toleran IDs inválidos.
+    expect(duplicateChart(base, 'inexistente')).toBe(base);
+    expect(renameChart(base, base.activeChartId, '   ')).toBe(base);
+    expect(deleteChart(chartBase, 'inexistente')).toEqual({
+      ok: false,
+      reason: 'Organigrama no encontrado.',
+    });
+    expect(deleteChart(base, base.activeChartId)).toEqual({
+      ok: false,
+      reason: 'Cada empresa debe mantener al menos un organigrama.',
+    });
+
+    // updateActiveChartContent no toca empresas u organigramas ajenos.
+    const changed = updateActiveChartContent(base, DEFAULT_ORG_DATA, DEFAULT_META);
+    expect(getActiveChart(changed).orgTree).toEqual(DEFAULT_ORG_DATA);
+    const outside = updateActiveChartContent(
+      { ...base, activeCompanyId: 'otra', activeChartId: 'otro' },
+      DEFAULT_ORG_DATA,
+      DEFAULT_META,
+    );
+    expect(outside.companies[0]!.charts[0]!.orgTree).toEqual(DEFAULT_ORG_DATA);
+
+    // Migración de payload inválido y de árbol suelto.
+    expect(migrateV1ToWorkspace(null)).toBeNull();
+    expect(migrateV1ToWorkspace({ orgTree: { id: 'x' } })).toBeNull();
+    const loose = migrateV1ToWorkspace({ id: 'suelto', title: 'CARGO SUELTO', style: 'primary', type: 'line', children: [] });
+    expect(loose?.companies[0]?.name).toBe('Mi Empresa');
+    expect(loose?.companies[0]?.charts[0]?.orgTree.title).toBe('CARGO SUELTO');
   });
 });

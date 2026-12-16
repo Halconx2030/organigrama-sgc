@@ -10,7 +10,7 @@ Editor visual interactivo de organigramas corporativos diseñado para documentos
 - [editor_de_organigrama_sgc.html](editor_de_organigrama_sgc.html) — Prototipo monolítico original (referencia).
 - [shared/schemas/](shared/schemas/) — Contrato compartido JSON Schema `schemaVersion: 2` ([sgc-workspace.schema.json](shared/schemas/sgc-workspace.schema.json)) y fixtures de paridad ([golden-trees.json](shared/schemas/golden-trees.json)).
 - [apps/web-ts/](apps/web-ts/) — **Opción 1 (Web TypeScript):** Vite + TypeScript estricto + Tailwind CSS v4 + `@fontsource/inter` offline + `IndexedDB` + build `singlefile`.
-- [apps/python-sgc/](apps/python-sgc/) — **Opción 2 (Python Moderno):** Arquitectura Limpia con FastAPI (OpenAPI 3.1 congelado), NiceGUI, SQLAlchemy + Alembic, ReportLab PDF A4 vectorial, Pillow/resvg PNG y Excel `.xlsx` (`openpyxl`).
+- [apps/python-sgc/](apps/python-sgc/) — **Opción 2 (Python Moderno):** Arquitectura Limpia con FastAPI (OpenAPI 3.1 congelado), NiceGUI, SQLAlchemy + Alembic, ReportLab PDF A4 vectorial, Pillow PNG y Excel `.xlsx` (`openpyxl`).
 
 ### Ejecutables de Doble Clic (`releases/`)
 
@@ -45,9 +45,21 @@ python -m venv .venv
 .\.venv\Scripts\pytest.exe --cov=sgc_orgchart --cov-fail-under=85
 ```
 
----
+### Estado de Implementación y Límites Conocidos
 
-<a id="english"></a>
+Tras la revisión técnica de los 17 hallazgos (ver [REPORTE_REVISION_PROYECTO.html](REPORTE_REVISION_PROYECTO.html) y [docs/PLAN_CORRECCION_17_HALLAZGOS.md](docs/PLAN_CORRECCION_17_HALLAZGOS.md)):
+
+- **PDF Web real:** la exportación genera un PDF A4 horizontal localmente (cabecera, firmas y árbol vectorial); ya no abre el diálogo de impresión del navegador.
+- **API de solo lectura en GET:** listar/consultar empresas, organigramas y exportaciones no cambia la empresa/organigrama activo ni escribe en SQLite.
+- **Concurrencia controlada:** la API crea un servicio por petición y NiceGUI uno por cliente, compartiendo historial y un candado de exclusión mutua.
+- **Persistencia incremental:** el guardado actualiza empresas/organigramas y agrega solo revisiones nuevas, preservando el historial de cambios existente.
+- **Límites de carga:** 16 MB por cuerpo HTTP, 10 MB por Excel y 5 MB por JSON en la UI; se valida extensión y estructura del paquete `.xlsx`.
+- **Cobertura honesta:** Web exige ≥85% en líneas, ramas, funciones y sentencias; Python incluye `ui/main.py` y `ui/pages.py` en la medición.
+- **Contrato verificado:** los fixtures de `shared/schemas/` se validan con JSON Schema 2020-12 en Vitest (Ajv) y pytest (`jsonschema`).
+
+Límites vigentes: cada PDF/PNG exporta un organigrama y una página A4 (el árbol se escala para caber); la impresión Web ajusta la altura para evitar recortes; la calidad Unicode del PDF Python depende de las fuentes del sistema (Arial/DejaVu, con reserva Helvetica); el almacenamiento es local por equipo, sin sincronización multiusuario.
+
+
 
 ## English
 
@@ -57,7 +69,7 @@ Interactive visual organizational chart editor tailored for **Quality Management
 - [editor_de_organigrama_sgc.html](editor_de_organigrama_sgc.html) — Original monolithic prototype (reference).
 - [shared/schemas/](shared/schemas/) — Shared `schemaVersion: 2` JSON Schema ([sgc-workspace.schema.json](shared/schemas/sgc-workspace.schema.json)) and parity fixtures ([golden-trees.json](shared/schemas/golden-trees.json)).
 - [apps/web-ts/](apps/web-ts/) — **Option 1 (Web TypeScript):** Vite + strict TypeScript + Tailwind CSS v4 + offline `@fontsource/inter` + `IndexedDB` + `singlefile` build.
-- [apps/python-sgc/](apps/python-sgc/) — **Option 2 (Modern Python):** Clean Architecture with FastAPI (frozen OpenAPI 3.1), NiceGUI, SQLAlchemy + Alembic, vector ReportLab A4 PDF, Pillow/resvg PNG, and `.xlsx` Excel (`openpyxl`).
+- [apps/python-sgc/](apps/python-sgc/) — **Option 2 (Modern Python):** Clean Architecture with FastAPI (frozen OpenAPI 3.1), NiceGUI, SQLAlchemy + Alembic, vector ReportLab A4 PDF, Pillow PNG, and `.xlsx` Excel (`openpyxl`).
 
 ### Quick Start
 
@@ -78,3 +90,17 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m sgc_orgchart.ui.main --mode web
 .\.venv\Scripts\pytest.exe --cov=sgc_orgchart --cov-fail-under=85
 ```
+
+### Implementation Status and Known Limits
+
+After the technical review of 17 findings (see [REPORTE_REVISION_PROYECTO.html](REPORTE_REVISION_PROYECTO.html) and [docs/PLAN_CORRECCION_17_HALLAZGOS.md](docs/PLAN_CORRECCION_17_HALLAZGOS.md)):
+
+- **Real Web PDF:** export builds an A4 landscape PDF locally (header, signatures, vector tree) instead of opening the browser print dialog.
+- **Read-only GET API:** listing/reading companies, charts and exports no longer changes the active company/chart or writes to SQLite.
+- **Controlled concurrency:** the API creates one service per request and NiceGUI one per client, sharing history and a mutual-exclusion lock.
+- **Incremental persistence:** saving upserts companies/charts and appends only new revisions, preserving the existing change history.
+- **Upload limits:** 16 MB per HTTP body, 10 MB per Excel file and 5 MB per UI JSON file; `.xlsx` extension and package structure are validated.
+- **Honest coverage:** Web enforces ≥85% for lines, branches, functions and statements; Python measures `ui/main.py` and `ui/pages.py` too.
+- **Verified contract:** `shared/schemas/` fixtures are validated with JSON Schema 2020-12 in Vitest (Ajv) and pytest (`jsonschema`).
+
+Current limits: each PDF/PNG export covers one chart on a single A4 page (the tree is scaled to fit); Web printing expands height to avoid clipping; Python PDF Unicode quality depends on system fonts (Arial/DejaVu, Helvetica fallback); storage is local per machine, with no multi-user synchronization.

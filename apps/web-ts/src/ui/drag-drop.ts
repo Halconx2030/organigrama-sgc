@@ -103,10 +103,20 @@ export function setupSvgInteractions(store: WorkspaceStore): void {
   window.addEventListener('pointercancel', finishDrag);
 
   svg.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
     const group = (e.target as Element | null)?.closest('.node-group');
     const nodeId = group?.getAttribute('data-node-id');
     if (!nodeId) return;
+
+    // Alternativa accesible al arrastre: Alt+flechas reordena entre cargos hermanos.
+    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault();
+      store.selectNode(nodeId);
+      const res = store.moveSelectedSibling(e.key === 'ArrowUp' ? -1 : 1);
+      if (res.message) showToast(res.message);
+      return;
+    }
+
+    if (e.key !== 'Enter' && e.key !== ' ') return;
     e.preventDefault();
     store.selectNode(nodeId);
   });

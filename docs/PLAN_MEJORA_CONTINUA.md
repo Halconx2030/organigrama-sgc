@@ -41,7 +41,7 @@
 | ID | Mejora | Prioridad | Esfuerzo | Fase | Estado |
 |---|---|---|---|---|---|
 | H-01 | `.gitattributes` para normalizar LF/CRLF | Alta | XS | 0 | Hecho (`ea6bc72`) |
-| H-02 | `LICENSE`, `CHANGELOG.md` y tags de versión | Alta | XS | 0 | Parcial: `CHANGELOG.md` hecho (`5ae3d6e`); `LICENSE` pendiente de decisión del usuario |
+| H-02 | `LICENSE`, `CHANGELOG.md` y tags de versión | Alta | XS | 0 | Hecho: `CHANGELOG.md` (`5ae3d6e`), licencia **Apache License 2.0** (`LICENSE`, `NOTICE`), metadatos `license` en `package.json`/`pyproject.toml` y tags anotados `v1.0.0`/`v2.0.0` |
 | H-03 | Actualizar `MILESTONES.json` y backlog Fase 2.1 en `MASTER_PLAN.md` | Alta | XS | 0 | Hecho (`5ae3d6e`) |
 | H-04 | CI: `-W error::ResourceWarning`, caché pip, verificación de freeze OpenAPI y job de empaquetado | Alta | S | 0 | Hecho (`3e4d94a`, `e07000d`) |
 | H-05 | Dividir `apps/python-sgc/src/sgc_orgchart/ui/pages.py` (715 líneas) en módulos | Media | M | 0 | Hecho (`f8c5aae`; fachada de 126 líneas por restricción de módulos NiceGUI) |
@@ -351,15 +351,15 @@ Leyenda de esfuerzo: XS ≤ 1 h · S ≤ 4 h · M 1–2 días · L 3–5 días (
 
 ## 9. Criterios de aceptación globales (por fase)
 
-- [ ] `npm run typecheck` y `npm run lint` sin errores (Web).
-- [ ] `npm run test:coverage` verde; umbrales finales: líneas/statements/funciones ≥ 90 %, ramas ≥ 88 % (tras Fase 2).
-- [ ] `ruff check src tests`, `mypy src` y `pytest -W error::ResourceWarning --cov-fail-under=85` verdes; cobertura Python ≥ 95 % tras Fase 1.
-- [ ] Hash de `openapi.json` coincide con `openapi-freeze.json` y el test de freeze pasa.
-- [ ] Tests de contrato compartido validan `sgc-workspace.schema.json` y `golden-trees.json` en ambos stacks.
-- [ ] Cero URLs externas/CDNs en `dist-singlefile/index.html` y en ejecutables.
-- [ ] Paridad funcional verificada con los mismos fixtures en Web-TS y Python.
-- [ ] Ejecutables de `releases/` reconstruidos y fechados al cerrar cada fase que toque código.
-- [ ] Documentación actualizada (`README.md`, `MASTER_PLAN.md`, `MILESTONES.json`, `CHANGELOG.md`, este plan con estado).
+- [x] `npm run typecheck` y `npm run lint` sin errores (Web).
+- [x] `npm run test:coverage` verde; umbrales finales: líneas/statements/funciones ≥ 90 %, ramas ≥ 88 % (tras Fase 2).
+- [x] `ruff check src tests`, `mypy src` y `pytest -W error::ResourceWarning --cov-fail-under=85` verdes; cobertura Python ≥ 95 % tras Fase 1.
+- [x] Hash de `openapi.json` coincide con `openapi-freeze.json` y el test de freeze pasa.
+- [x] Tests de contrato compartido validan `sgc-workspace.schema.json` y `golden-trees.json` en ambos stacks.
+- [x] Cero URLs externas/CDNs en `dist-singlefile/index.html` y en ejecutables.
+- [x] Paridad funcional verificada con los mismos fixtures en Web-TS y Python.
+- [x] Ejecutables de `releases/` reconstruidos y fechados al cerrar cada fase que toque código.
+- [x] Documentación actualizada (`README.md`, `MASTER_PLAN.md`, `MILESTONES.json`, `CHANGELOG.md`, este plan con estado).
 
 ### Comandos de verificación de cierre de fase
 
@@ -399,7 +399,7 @@ powershell -ExecutionPolicy Bypass -File apps/python-sgc/scripts/build_executabl
 | Colapsar ramas afecta exportación | Decisión explícita: exportaciones siempre usan árbol completo; test que lo verifica. |
 | E2E inestable en CI | Job opcional `workflow_dispatch`; detectar navegador disponible; tiempos de espera explícitos. |
 | Refactor de `pages.py` rompe UI | Mover sin cambiar lógica, mantener fachada de re-exportación, correr tests UI existentes. |
-| Licencia sin definir | Confirmar con el usuario antes de crear `LICENSE` (H-02 bloqueado hasta decisión). |
+| Licencia sin definir | Resuelto: el proyecto se distribuye bajo **Apache License 2.0** (`LICENSE` y `NOTICE` en la raíz). |
 
 ---
 

@@ -41,6 +41,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Endurecimiento de la API local (E-02): validación de `Origin`/`Referer` locales (403 para orígenes externos), CORS restringido a loopback y token opcional `SGC_API_TOKEN` (`X-SGC-Token`, 401 en mutaciones si no coincide), con pruebas de seguridad.
 - Respaldos automáticos rotativos (E-03): Web guarda copias en IndexedDB v4 (`auto_backups`, máximo 5) antes de Restaurar Base/importar/reemplazar; Python usa `BackupManager` en `data/backups` (máximo 5) antes de reset/importar/reemplazar/restaurar; ambos stacks exponen el modal «Respaldos automáticos» para descargar y restaurar con confirmación.
 - Pruebas Fase 4: Web 232 tests (40 archivos, ~99 % líneas/ramas, umbral 90/88/90/90) y Python 150 tests (97.06 % statements, `ruff`/`mypy --strict` OK, 59 archivos); OpenAPI congelado sin cambios (`ecd97952…a29221e8`).
+- Licencia **Apache License 2.0** (`LICENSE` y `NOTICE` en la raíz del repositorio) con metadatos `license` en `apps/web-ts/package.json`, `apps/web-ts/package-lock.json` y `apps/python-sgc/pyproject.toml` (setuptools ≥ 77), más referencias actualizadas en `README.md` y `MASTER_PLAN.md`; tags anotados `v1.0.0` y `v2.0.0`.
 
 ### Cambiado
 - CI: `pytest -W error::ResourceWarning`, cubre 95 % en Python, verificación de congelación OpenAPI, job opcional de empaquetado Windows y E2E en `workflow_dispatch`.

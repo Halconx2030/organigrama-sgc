@@ -96,4 +96,4 @@ El plan [docs/PLAN_MEJORA_CONTINUA.md](./docs/PLAN_MEJORA_CONTINUA.md) organiza 
 
 **Fase 4 completada (2026-12-16):** benchmarks documentados en `docs/RENDIMIENTO.md`, endurecimiento de la API local (validación de `Origin`/`Referer`, CORS local explícito y token opcional `SGC_API_TOKEN` para mutaciones), y respaldos automáticos rotativos (últimos 5) en Web (IndexedDB v4 `auto_backups`) y Python (`data/backups`) con modal «Respaldos automáticos». Verificación: Web 232 tests (40 archivos, umbral 90/88/90/90) y Python 150 tests (97.06 % statements, `ruff`/`mypy --strict` OK); OpenAPI congelado sin cambios; ejecutables y E2E revalidados.
 
-Nota de licencia: la definición de `LICENSE` queda pendiente de decisión del usuario; el resto del plan se ejecuta con normalidad.
+Licencia: el proyecto se distribuye bajo la **Apache License 2.0** (`LICENSE` y `NOTICE` en la raíz del repositorio); el resto del plan se ejecuta con normalidad.

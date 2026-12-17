@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from alembic import context
 from sgc_orgchart.config import get_settings
-from sgc_orgchart.infrastructure.database import Base
 from sgc_orgchart.infrastructure import orm_models  # noqa: F401
+from sgc_orgchart.infrastructure.database import Base
 
 config = context.config
 target_metadata = Base.metadata

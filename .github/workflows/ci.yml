@@ -50,7 +50,7 @@ jobs:
           cache-dependency-path: apps/python-sgc/pyproject.toml
       - run: python -m pip install --upgrade pip
       - run: pip install -e ".[dev]"
-      - run: ruff check src tests
+      - run: ruff check .
       - run: mypy src
       - run: python scripts/check_openapi_freeze.py
       - run: pytest --cov=sgc_orgchart --cov-fail-under=95 -W error::ResourceWarning

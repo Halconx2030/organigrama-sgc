@@ -68,7 +68,7 @@ def create_api_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="SGC Org Chart Editor API",
-        version="2.0.0",
+        version="2.1.0",
         description="API REST Multi-Empresa para el Editor de Organigrama SGC (OpenAPI 3.1).",
         lifespan=lifespan,
     )

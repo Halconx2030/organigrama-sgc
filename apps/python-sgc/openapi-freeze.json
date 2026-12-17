@@ -1,7 +1,7 @@
 {
   "openapi_version": "3.1.0",
   "title": "SGC Org Chart Editor API",
-  "version": "2.0.0",
-  "sha256": "ecd97952260085c2a45bd53d6d8d12bd1544aca3467c6729f69de450a29221e8",
-  "frozen_at": "2026-12-16T15:13:40.751261+00:00"
+  "version": "2.1.0",
+  "sha256": "2aa63ec4d508fb895b1e474f98699ef9893901da6a51f9ccd3e71deecb901a4a",
+  "frozen_at": "2026-12-17T17:13:30.133339+00:00"
 }

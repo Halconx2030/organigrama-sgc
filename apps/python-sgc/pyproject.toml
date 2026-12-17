@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sgc-orgchart"
-version = "2.0.0"
+version = "2.1.0"
 license = "Apache-2.0"
 description = "Editor de Organigrama SGC multi-empresa con arquitectura limpia, FastAPI, NiceGUI y exportacion vectorial A4"
 requires-python = ">=3.12"

@@ -4,130 +4,324 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Editor de Organigrama SGC</title>
+  <script>
+    (function () {
+      try {
+        var theme = localStorage.getItem('sgc-theme');
+        if (theme === 'dark' || theme === 'light') {
+          document.documentElement.dataset.theme = theme;
+        }
+        var palettes = ['lavender', 'glacier', 'cherry', 'pistachio', 'aqua', 'ruby', 'sand', 'electric', 'olive', 'peach'];
+        var palette = localStorage.getItem('sgc-palette');
+        document.documentElement.dataset.palette = palettes.indexOf(palette) !== -1 ? palette : 'lavender';
+      } catch (e) { /* almacenamiento no disponible */ }
+    })();
+  </script>
 </head>
-<body class="bg-slate-100 text-slate-800 h-screen flex flex-col overflow-hidden">
+<body class="h-screen flex flex-col overflow-hidden">
 
   <!-- BARRA SUPERIOR DE HERRAMIENTAS (No se imprime) -->
-  <header class="no-print bg-slate-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-md z-20 shrink-0 min-w-0">
-    <div class="flex items-center gap-3 min-w-0">
-      <div class="bg-sky-500 text-white font-extrabold px-2.5 py-1 rounded-lg text-lg tracking-tight">SGC</div>
-      <div class="min-w-0">
-        <h1 class="text-sm sm:text-base font-bold leading-tight">Gestor de Organigrama SGC</h1>
-        <p class="text-[11px] text-slate-400 hidden sm:block truncate">Multi-Empresa 100% Offline • Haz clic en un cargo o arrástralo sobre otro</p>
+  <header class="no-print app-topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect x="9" y="3" width="6" height="5" rx="1.5" />
+          <rect x="3" y="16" width="6" height="5" rx="1.5" />
+          <rect x="15" y="16" width="6" height="5" rx="1.5" />
+          <path d="M12 8v4M6 16v-2h12v2" />
+        </svg>
+      </span>
+      <div class="brand-text min-w-0">
+        <h1 class="brand-name">Gestor de Organigrama SGC</h1>
+        <p class="brand-sub">Multi-Empresa 100% Offline • Arrastra un cargo para moverlo • Shift al soltar sobre otro para reasignarlo</p>
       </div>
     </div>
 
     <!-- Selector Multi-Empresa y Organigrama -->
-    <div class="flex items-center gap-1.5 bg-slate-800 rounded-lg px-2 py-1 border border-slate-700 min-w-0 flex-wrap">
-      <label for="selectCompany" class="text-[11px] text-slate-400 font-semibold">Empresa:</label>
-      <select id="selectCompany" class="bg-slate-900 text-white text-xs rounded px-2 py-1 border border-slate-600 max-w-[150px]"></select>
-      <button id="btnManageCompanies" type="button" class="px-2 py-1 bg-slate-700 hover:bg-slate-600 rounded text-[11px] font-semibold" title="Gestionar Empresas">Empresas</button>
-      <label for="selectChart" class="text-[11px] text-slate-400 font-semibold ml-1">Mapa:</label>
-      <select id="selectChart" class="bg-slate-900 text-white text-xs rounded px-2 py-1 border border-slate-600 max-w-[160px]"></select>
-      <button id="btnNewChart" type="button" class="px-2 py-1 bg-sky-700 hover:bg-sky-600 rounded text-[11px] font-bold" title="Nuevo organigrama en esta empresa" aria-label="Nuevo organigrama">+</button>
-      <button id="btnDuplicateChart" type="button" class="px-2 py-1 bg-slate-700 hover:bg-slate-600 rounded text-[11px] font-semibold" title="Duplicar organigrama actual" aria-label="Duplicar organigrama">Duplicar</button>
-      <button id="btnRenameChart" type="button" class="px-2 py-1 bg-slate-700 hover:bg-slate-600 rounded text-[11px] font-semibold" title="Renombrar organigrama actual">Renombrar</button>
-      <button id="btnDeleteChart" type="button" class="px-2 py-1 bg-rose-800 hover:bg-rose-700 disabled:opacity-40 disabled:pointer-events-none rounded text-[11px] font-semibold" title="Eliminar organigrama actual">Borrar</button>
+    <div class="context-bar">
+      <div class="select-field">
+        <label for="selectCompany">Empresa:</label>
+        <span class="select-wrap">
+          <select id="selectCompany" class="select-input"></select>
+        </span>
+      </div>
+      <button id="btnManageCompanies" type="button" class="btn btn-secondary btn-sm" title="Gestionar Empresas">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-4h6v4M9 10h.01M15 10h.01M9 14h.01M15 14h.01" /></svg>
+        <span>Empresas</span>
+      </button>
+      <span class="context-divider" aria-hidden="true"></span>
+      <div class="select-field">
+        <label for="selectChart">Mapa:</label>
+        <span class="select-wrap">
+          <select id="selectChart" class="select-input"></select>
+        </span>
+      </div>
+      <button id="btnNewChart" type="button" class="btn btn-accent-soft btn-sm btn-icon" title="Nuevo organigrama en esta empresa" aria-label="Nuevo organigrama">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
+      </button>
+      <button id="btnDuplicateChart" type="button" class="btn btn-secondary btn-sm" title="Duplicar organigrama actual" aria-label="Duplicar organigrama">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
+        <span>Duplicar</span>
+      </button>
+      <button id="btnRenameChart" type="button" class="btn btn-secondary btn-sm" title="Renombrar organigrama actual">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+        <span>Renombrar</span>
+      </button>
+      <button id="btnDeleteChart" type="button" class="btn btn-danger-soft btn-sm" title="Eliminar organigrama actual">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6" /></svg>
+        <span>Borrar</span>
+      </button>
     </div>
 
-    <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+    <div class="topbar-actions">
+      <!-- Colapsar / expandir panel lateral -->
+      <button id="btnToggleInspector" type="button" class="btn btn-secondary btn-sm btn-icon btn-inspector-toggle" title="Ocultar panel lateral" aria-label="Ocultar panel lateral" aria-expanded="true" aria-controls="inspectorPanel">
+        <svg class="icon icon-panel-close" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18M15 10l-2 2 2 2" /></svg>
+        <svg class="icon icon-panel-open" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18M13 10l2 2-2 2" /></svg>
+      </button>
+
+      <!-- Dock de navegación glass -->
+      <div class="nav-dock" role="group" aria-label="Menús principales">
       <!-- Menú Archivo -->
-      <div class="relative">
-        <button id="menuArchivoBtn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition" aria-haspopup="true" aria-expanded="false" aria-controls="menuArchivoPanel">Archivo</button>
-        <div id="menuArchivoPanel" class="toolbar-menu-panel hidden absolute left-0 mt-1 w-52 bg-slate-800 border border-slate-700 rounded-lg shadow-xl p-1 space-y-0.5 z-50" role="menu" aria-labelledby="menuArchivoBtn">
-          <button id="btnImportJson" type="button" role="menuitem" class="w-full text-left bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded text-xs font-medium transition">Importar JSON</button>
-          <button id="btnExportJson" type="button" role="menuitem" class="w-full text-left bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded text-xs font-medium transition">Guardar JSON</button>
-          <button id="btnOpenBackups" type="button" role="menuitem" class="w-full text-left bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded text-xs font-medium transition" title="Ver y restaurar respaldos automáticos">Respaldos automáticos</button>
-          <button id="btnExportWorkspace" type="button" role="menuitem" class="w-full text-left bg-slate-800 hover:bg-slate-700 text-sky-300 px-2.5 py-1.5 rounded text-xs font-medium transition" title="Exportar todas las empresas">Respaldo Multi</button>
-          <button id="btnResetDefault" type="button" role="menuitem" class="w-full text-left bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 px-2.5 py-1.5 rounded text-xs font-medium transition">Restaurar Base</button>
+      <div class="menu-wrapper">
+        <button id="menuArchivoBtn" type="button" class="btn btn-secondary btn-sm" aria-haspopup="true" aria-expanded="false" aria-controls="menuArchivoPanel">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.5l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z" /></svg>
+          <span>Archivo</span>
+        </button>
+        <div id="menuArchivoPanel" class="toolbar-menu-panel hidden" role="menu" aria-labelledby="menuArchivoBtn">
+          <button id="btnImportJson" type="button" role="menuitem" class="menu-item">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
+            <span>Importar JSON</span>
+          </button>
+          <button id="btnExportJson" type="button" role="menuitem" class="menu-item">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" /></svg>
+            <span>Guardar JSON</span>
+          </button>
+          <button id="btnOpenBackups" type="button" role="menuitem" class="menu-item" title="Ver y restaurar respaldos automáticos">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" /></svg>
+            <span>Respaldos automáticos</span>
+          </button>
+          <div role="separator" class="menu-divider"></div>
+          <button id="btnExportWorkspace" type="button" role="menuitem" class="menu-item menu-item-accent" title="Exportar todas las empresas">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 2 9 5-9 5-9-5 9-5ZM3 12l9 5 9-5M3 17l9 5 9-5" /></svg>
+            <span>Respaldo Multi</span>
+          </button>
+          <button id="btnResetDefault" type="button" role="menuitem" class="menu-item menu-item-danger">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /></svg>
+            <span>Restaurar Base</span>
+          </button>
         </div>
         <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" aria-label="Importar archivo JSON" />
       </div>
 
       <!-- Menú Exportar -->
-      <div class="relative">
-        <button id="menuExportarBtn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition" aria-haspopup="true" aria-expanded="false" aria-controls="menuExportarPanel">Exportar</button>
-        <div id="menuExportarPanel" class="toolbar-menu-panel hidden absolute left-0 mt-1 w-40 bg-slate-800 border border-slate-700 rounded-lg shadow-xl p-1 space-y-0.5 z-50" role="menu" aria-labelledby="menuExportarBtn">
-          <button id="btnExportSvg" type="button" role="menuitem" class="w-full text-left bg-emerald-700 hover:bg-emerald-600 text-white px-2.5 py-1.5 rounded text-xs font-semibold transition">SVG</button>
-          <button id="btnExportPng" type="button" role="menuitem" class="w-full text-left bg-emerald-700 hover:bg-emerald-600 text-white px-2.5 py-1.5 rounded text-xs font-semibold transition">PNG</button>
+      <div class="menu-wrapper">
+        <button id="menuExportarBtn" type="button" class="btn btn-secondary btn-sm" aria-haspopup="true" aria-expanded="false" aria-controls="menuExportarPanel">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" /></svg>
+          <span>Exportar</span>
+        </button>
+        <div id="menuExportarPanel" class="toolbar-menu-panel menu-exportar hidden" role="menu" aria-labelledby="menuExportarBtn">
+          <button id="btnExportSvg" type="button" role="menuitem" class="menu-item">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16" /></svg>
+            <span>SVG</span>
+          </button>
+          <button id="btnExportPng" type="button" role="menuitem" class="menu-item">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-4.35-4.35a1.5 1.5 0 0 0-2.12 0L7 18" /></svg>
+            <span>PNG</span>
+          </button>
         </div>
       </div>
 
       <!-- Menú Ver -->
-      <div class="relative">
-        <button id="menuVerBtn" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs font-medium transition" aria-haspopup="true" aria-expanded="false" aria-controls="menuVerPanel">Ver</button>
-        <div id="menuVerPanel" class="toolbar-menu-panel hidden absolute right-0 mt-1 w-56 bg-slate-800 border border-slate-700 rounded-lg shadow-xl p-1 space-y-0.5 z-50" role="menu" aria-labelledby="menuVerBtn">
-          <div role="group" aria-label="Zoom" class="flex items-center justify-between gap-1 px-1 py-1">
-            <button id="btnZoomOut" type="button" role="menuitem" class="px-2 py-1 hover:bg-slate-700 rounded text-xs font-bold" title="Alejar">-</button>
-            <span id="zoomLabel" class="px-2 text-xs font-mono">100%</span>
-            <button id="btnZoomIn" type="button" role="menuitem" class="px-2 py-1 hover:bg-slate-700 rounded text-xs font-bold" title="Acercar">+</button>
-          </div>
-          <button id="btnZoomFit" type="button" role="menuitem" class="w-full text-left px-2 py-1.5 hover:bg-slate-700 rounded text-xs text-sky-400" title="Ajustar a pantalla">Ajustar</button>
-          <button id="btnFocusSearch" type="button" role="menuitem" class="w-full text-left px-2 py-1.5 hover:bg-slate-700 rounded text-xs text-slate-200" title="Buscar cargo (Ctrl+F)">Buscar <span class="text-[10px] text-slate-400">Ctrl+F</span></button>
-          <button id="btnToggleCollapse" type="button" role="menuitem" class="w-full text-left px-2 py-1.5 hover:bg-slate-700 rounded text-xs text-slate-200" title="Colapsar o expandir la rama seleccionada (C)">Colapsar / Expandir rama <span class="text-[10px] text-slate-400">C</span></button>
-          <button id="btnExpandAll" type="button" role="menuitem" class="w-full text-left px-2 py-1.5 hover:bg-slate-700 rounded text-xs text-slate-200" title="Expandir todas las ramas">Expandir todo</button>
-          <button id="btnCollapseAll" type="button" role="menuitem" class="w-full text-left px-2 py-1.5 hover:bg-slate-700 rounded text-xs text-slate-200" title="Colapsar todas las ramas">Colapsar todo</button>
-          <button id="btnOpenRevisions" type="button" role="menuitem" class="w-full text-left px-2 py-1.5 hover:bg-slate-700 rounded text-xs text-slate-200" title="Comparar y restaurar versiones guardadas">Comparar versiones</button>
+      <div class="menu-wrapper">
+        <button id="menuVerBtn" type="button" class="btn btn-secondary btn-sm" aria-haspopup="true" aria-expanded="false" aria-controls="menuVerPanel">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>
+          <span>Ver</span>
+        </button>
+        <div id="menuVerPanel" class="toolbar-menu-panel menu-ver menu-align-right hidden" role="menu" aria-labelledby="menuVerBtn">
+          <button id="btnFocusSearch" type="button" role="menuitem" class="menu-item" title="Buscar cargo (Ctrl+F)">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
+            <span>Buscar</span>
+            <kbd class="kbd">Ctrl+F</kbd>
+          </button>
+          <button id="btnToggleCollapse" type="button" role="menuitem" class="menu-item" title="Colapsar o expandir la rama seleccionada (C)">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 20 5-5 5 5M7 4l5 5 5-5" /></svg>
+            <span>Colapsar / Expandir rama</span>
+            <kbd class="kbd">C</kbd>
+          </button>
+          <button id="btnExpandAll" type="button" role="menuitem" class="menu-item" title="Expandir todas las ramas">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 15 5 5 5-5M7 9l5-5 5 5" /></svg>
+            <span>Expandir todo</span>
+          </button>
+          <button id="btnCollapseAll" type="button" role="menuitem" class="menu-item" title="Colapsar todas las ramas">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 20 5-5 5 5M7 4l5 5 5-5" /></svg>
+            <span>Colapsar todo</span>
+          </button>
+          <div role="separator" class="menu-divider"></div>
+          <button id="btnResetPositions" type="button" role="menuitem" class="menu-item" title="Volver al diseño automático de todos los cargos">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /></svg>
+            <span>Restablecer posiciones</span>
+          </button>
+          <button id="btnOpenRevisions" type="button" role="menuitem" class="menu-item" title="Comparar y restaurar versiones guardadas">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="18" r="3" /><circle cx="6" cy="6" r="3" /><path d="M13 6h3a2 2 0 0 1 2 2v7M11 18H8a2 2 0 0 1-2-2V9" /></svg>
+            <span>Comparar versiones</span>
+          </button>
         </div>
+      </div>
       </div>
 
       <!-- Deshacer / Rehacer -->
-      <div class="flex items-center bg-slate-800 rounded-lg p-1 border border-slate-700">
-        <button id="btnUndo" type="button" disabled class="px-2 py-1 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none rounded text-xs font-medium" title="Deshacer (Ctrl+Z)">Deshacer</button>
-        <button id="btnRedo" type="button" disabled class="px-2 py-1 hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none rounded text-xs font-medium border-l border-slate-700" title="Rehacer (Ctrl+Y)">Rehacer</button>
+      <div class="segmented">
+        <button id="btnUndo" type="button" disabled class="btn btn-sm btn-icon" title="Deshacer (Ctrl+Z)" aria-label="Deshacer">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" /></svg>
+        </button>
+        <button id="btnRedo" type="button" disabled class="btn btn-sm btn-icon" title="Rehacer (Ctrl+Y)" aria-label="Rehacer">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" /></svg>
+        </button>
       </div>
 
-      <button id="btnOpenMeta" type="button" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-medium transition">Datos SGC</button>
+      <button id="btnOpenMeta" type="button" class="btn btn-secondary btn-sm" title="Configurar datos del documento SGC">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4" /></svg>
+        <span>Datos SGC</span>
+      </button>
 
       <!-- Exportación primaria -->
-      <button id="btnExportPdf" type="button" class="bg-sky-600 hover:bg-sky-500 text-white px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold shadow transition">Exportar PDF</button>
+      <button id="btnExportPdf" type="button" class="btn btn-primary btn-sm">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3" /></svg>
+        <span>Exportar PDF</span>
+      </button>
+
+      <!-- Selector de paleta de color -->
+      <div class="menu-wrapper">
+        <button id="btnPaletteMenu" type="button" class="btn btn-icon" aria-haspopup="true" aria-expanded="false" aria-controls="palettePanel" title="Paleta de colores" aria-label="Paleta de colores: Lavanda">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="13.5" cy="6.5" r="0.5" fill="currentColor" /><circle cx="17.5" cy="10.5" r="0.5" fill="currentColor" /><circle cx="8.5" cy="7.5" r="0.5" fill="currentColor" /><circle cx="6.5" cy="12.5" r="0.5" fill="currentColor" /><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-5.5-4.5-9.6-10-9.6Z" /></svg>
+        </button>
+        <div id="palettePanel" class="toolbar-menu-panel menu-align-right palette-panel hidden" role="menu" aria-labelledby="btnPaletteMenu">
+          <p class="palette-panel-title">Paleta de color</p>
+          <button type="button" role="menuitem" class="menu-item palette-option" data-palette-id="lavender" aria-label="Paleta Lavanda">
+            <span class="palette-swatch swatch-lavender" aria-hidden="true"></span>
+            <span>Lavanda</span>
+          </button>
+          <button type="button" role="menuitem" class="menu-item palette-option" data-palette-id="glacier" aria-label="Paleta Azul Glaciar">
+            <span class="palette-swatch swatch-glacier" aria-hidden="true"></span>
+            <span>Azul Glaciar</span>
+          </button>
+          <button type="button" role="menuitem" class="menu-item palette-option" data-palette-id="cherry" aria-label="Paleta Cereza">
+            <span class="palette-swatch swatch-cherry" aria-hidden="true"></span>
+            <span>Cereza</span>
+          </button>
+          <button type="button" role="menuitem" class="menu-item palette-option" data-palette-id="pistachio" aria-label="Paleta Pistacho">
+            <span class="palette-swatch swatch-pistachio" aria-hidden="true"></span>
+            <span>Pistacho</span>
+          </button>
+          <button type="button" role="menuitem" class="menu-item palette-option" data-palette-id="aqua" aria-label="Paleta Aqua Tropical">
+            <span class="palette-swatch swatch-aqua" aria-hidden="true"></span>
+            <span>Aqua Tropical</span>
+          </button>
+          <button type="button" role="menuitem" class="menu-item palette-option" data-palette-id="ruby" aria-label="Paleta Rubí">
+            <span class="palette-swatch swatch-ruby" aria-hidden="true"></span>
+            <span>Rubí</span>
+          </button>
+          <button type="button" role="menuitem" class="menu-item palette-option" data-palette-id="sand" aria-label="Paleta Arena del Desierto">
+            <span class="palette-swatch swatch-sand" aria-hidden="true"></span>
+            <span>Arena del Desierto</span>
+          </button>
+          <button type="button" role="menuitem" class="menu-item palette-option" data-palette-id="electric" aria-label="Paleta Cian Eléctrico">
+            <span class="palette-swatch swatch-electric" aria-hidden="true"></span>
+            <span>Cian Eléctrico</span>
+          </button>
+          <button type="button" role="menuitem" class="menu-item palette-option" data-palette-id="olive" aria-label="Paleta Oliva de Lujo">
+            <span class="palette-swatch swatch-olive" aria-hidden="true"></span>
+            <span>Oliva de Lujo</span>
+          </button>
+          <button type="button" role="menuitem" class="menu-item palette-option" data-palette-id="peach" aria-label="Paleta Melocotón">
+            <span class="palette-swatch swatch-peach" aria-hidden="true"></span>
+            <span>Melocotón</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Cambio de tema claro / oscuro -->
+      <button id="btnThemeToggle" type="button" class="btn btn-icon theme-toggle" title="Cambiar a modo oscuro" aria-label="Cambiar a modo oscuro" aria-pressed="false">
+        <svg class="icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+        <svg class="icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></svg>
+      </button>
 
       <!-- Estado de guardado -->
-      <span id="saveStatus" role="status" aria-live="polite" class="px-2 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] font-semibold text-emerald-300 whitespace-nowrap">Guardado ✓</span>
+      <span id="saveStatus" role="status" aria-live="polite" class="save-pill">Guardado ✓</span>
     </div>
   </header>
 
   <!-- CONTENEDOR PRINCIPAL -->
-  <div class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+  <div class="app-body">
 
     <!-- PANEL LATERAL DE EDICIÓN (No se imprime) -->
-    <aside class="no-print w-full lg:w-80 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-4 overflow-y-auto shrink-0 flex flex-col justify-between z-10 shadow-sm">
-      <div>
+    <aside id="inspectorPanel" class="no-print inspector-panel">
+      <!-- Riel de iconos cuando el panel está colapsado (escritorio) -->
+      <div class="inspector-rail" role="group" aria-label="Accesos rápidos del panel">
+        <span class="rail-brand" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24" focusable="false"><rect x="15" y="16" width="6" height="5" rx="1.5" /><rect x="3" y="16" width="6" height="5" rx="1.5" /><circle cx="12" cy="6" r="3" /><path d="M12 8v4M6 16v-2h12v2" /></svg>
+        </span>
+        <button type="button" id="btnRailExpand" class="rail-btn" data-rail-action="expand" data-tooltip="Expandir panel" aria-label="Expandir panel">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18M13 10l2 2-2 2" /></svg>
+        </button>
+        <span class="rail-sep" aria-hidden="true"></span>
+        <button type="button" class="rail-btn" data-rail-action="search" data-tooltip="Buscar cargo" aria-label="Buscar cargo">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
+        </button>
+        <button type="button" class="rail-btn" data-rail-action="edit" data-tooltip="Editar cargo" aria-label="Editar cargo">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+        </button>
+        <span class="rail-sep" aria-hidden="true"></span>
+        <button type="button" class="rail-btn" data-rail-action="meta" data-tooltip="Datos SGC" aria-label="Datos SGC">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4" /></svg>
+        </button>
+        <button type="button" class="rail-btn" data-rail-action="export" data-tooltip="Exportar PDF" aria-label="Exportar PDF">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3" /></svg>
+        </button>
+      </div>
+      <div class="inspector-scroll">
         <!-- Buscador de cargos -->
-        <div class="mb-3">
-          <label for="searchInput" class="block text-xs font-semibold text-slate-700 mb-1">Buscar cargo</label>
-          <input id="searchInput" type="search" placeholder="Buscar cargo..." autocomplete="off" aria-controls="searchResults" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none bg-white" />
-          <ul id="searchResults" class="hidden mt-1 max-h-48 overflow-y-auto border border-slate-200 rounded-lg bg-white divide-y divide-slate-100" aria-label="Resultados de búsqueda"></ul>
+        <div class="search-block">
+          <label for="searchInput" class="field-label">Buscar cargo</label>
+          <div class="search-field">
+            <svg class="icon search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
+            <input id="searchInput" type="search" placeholder="Buscar cargo..." autocomplete="off" aria-controls="searchResults" class="field search-input" />
+          </div>
+          <ul id="searchResults" class="search-results hidden" aria-label="Resultados de búsqueda"></ul>
         </div>
 
         <!-- Tarjeta de onboarding descartable -->
-        <div id="onboardingCard" class="hidden mb-3 bg-sky-50 border border-sky-200 rounded-lg p-2.5 text-[11px] text-slate-700 space-y-1.5">
-          <p class="font-bold text-sky-800">Primeros pasos</p>
+        <div id="onboardingCard" class="onboarding-card hidden">
+          <p class="onboarding-title">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z" /><path d="M19 15l.7 1.8L21.5 17.5l-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7Z" /></svg>
+            <span>Primeros pasos</span>
+          </p>
           <p>1. Crea el primer cargo desde el inspector.</p>
-          <p>2. Arrastra para reordenar o usa Alt+flechas.</p>
-          <button id="btnDismissOnboarding" type="button" class="w-full mt-1 bg-white hover:bg-sky-100 border border-sky-300 text-sky-700 py-1 px-2 rounded font-semibold">Entendido</button>
+          <p>2. Arrastra un cargo para moverlo libremente o usa Alt+flechas para reordenar. Mantén Shift al soltar sobre otro cargo para reasignarlo.</p>
+          <button id="btnDismissOnboarding" type="button" class="btn btn-secondary btn-sm w-full onboarding-action">Entendido</button>
         </div>
 
         <!-- Estado vacío -->
-        <div id="emptyStateHint" class="hidden mb-3 bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-[11px] text-amber-800">
-          <strong class="block">Organigrama vacío</strong>
+        <div id="emptyStateHint" class="empty-hint hidden">
+          <strong>Organigrama vacío</strong>
           <span>Crea el primer cargo para comenzar.</span>
         </div>
 
-        <div class="flex items-center justify-between pb-2 mb-3 border-b border-slate-100">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Inspector de Cargo / Área</span>
-          <span id="nodeBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">Seleccionado</span>
+        <div class="panel-heading">
+          <span class="panel-heading-text">Inspector de Cargo / Área</span>
+          <span id="nodeBadge" class="badge-pill">Seleccionado</span>
         </div>
 
-        <div id="editorForm" class="space-y-3">
+        <div id="editorForm" class="stack-3">
           <div>
-            <label for="inputTitle" class="block text-xs font-semibold text-slate-700 mb-1">Nombre del Cargo / Área</label>
-            <textarea id="inputTitle" rows="2" class="w-full px-3 py-2 text-xs font-semibold uppercase border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none resize-none"></textarea>
+            <label for="inputTitle" class="field-label">Nombre del Cargo / Área</label>
+            <textarea id="inputTitle" rows="2" class="field title-field" placeholder="Ej: Gerente de Operaciones"></textarea>
           </div>
 
           <div>
-            <label for="inputStyle" class="block text-xs font-semibold text-slate-700 mb-1">Estilo de Tarjeta</label>
-            <select id="inputStyle" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 outline-none bg-white">
+            <label for="inputStyle" class="field-label">Estilo de Tarjeta</label>
+            <select id="inputStyle" class="field field-select">
               <option value="primary">Estándar (Degradado Corporativo)</option>
               <option value="highlight">Destacado (Borde / Nuevo Cargo)</option>
               <option value="soft">Operativo / Base (Degradado Suave)</option>
@@ -135,80 +329,80 @@
           </div>
 
           <div id="typeControlWrapper">
-            <label for="inputRelation" class="block text-xs font-semibold text-slate-700 mb-1">Relación Jerárquica</label>
-            <select id="inputRelation" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 outline-none bg-white">
+            <label for="inputRelation" class="field-label">Relación Jerárquica</label>
+            <select id="inputRelation" class="field field-select">
               <option value="line">Subordinado Directo (Línea Vertical)</option>
               <option value="staff">Apoyo / Staff Lateral (Asistente / Analista)</option>
             </select>
           </div>
 
-          <div id="staffingWrapper" class="pt-3 border-t border-slate-100 space-y-2.5">
-            <span class="block text-xs font-bold text-slate-700">Titular y dotación</span>
+          <div id="staffingWrapper" class="section-block space-y-2">
+            <span class="section-caption block">Titular y dotación</span>
             <div>
-              <label for="inputHolder" class="block text-xs font-semibold text-slate-600 mb-1">Titular</label>
-              <input id="inputHolder" type="text" maxlength="120" placeholder="Ej: María José Muñoz" autocomplete="off" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 outline-none bg-white" />
+              <label for="inputHolder" class="field-label">Titular</label>
+              <input id="inputHolder" type="text" maxlength="120" placeholder="Ej: María José Muñoz" autocomplete="off" class="field" />
             </div>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid-2">
               <div>
-                <label for="inputPositions" class="block text-xs font-semibold text-slate-600 mb-1">Dotación</label>
-                <input id="inputPositions" type="number" min="0" step="1" inputmode="numeric" placeholder="0" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 outline-none bg-white" />
+                <label for="inputPositions" class="field-label">Dotación</label>
+                <input id="inputPositions" type="number" min="0" step="1" inputmode="numeric" placeholder="0" class="field" />
               </div>
               <div>
-                <label for="inputVacancies" class="block text-xs font-semibold text-slate-600 mb-1">Vacantes</label>
-                <input id="inputVacancies" type="number" min="0" step="1" inputmode="numeric" placeholder="0" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 outline-none bg-white" />
+                <label for="inputVacancies" class="field-label">Vacantes</label>
+                <input id="inputVacancies" type="number" min="0" step="1" inputmode="numeric" placeholder="0" class="field" />
               </div>
             </div>
-            <p class="text-[10px] text-slate-500">Opcional: las vacantes no pueden superar la dotación.</p>
-            <p id="staffingError" role="alert" class="hidden text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded p-1.5"></p>
+            <p class="field-hint">Opcional: las vacantes no pueden superar la dotación.</p>
+            <p id="staffingError" role="alert" class="error-box hidden"></p>
           </div>
 
-          <div id="reorderWrapper" class="pt-3 border-t border-slate-100 space-y-2.5">
+          <div id="reorderWrapper" class="section-block space-y-2">
             <div>
-              <span class="block text-xs font-bold text-slate-700 mb-1.5">Posición entre Hermanos</span>
-              <div class="grid grid-cols-2 gap-2">
-                <button id="btnMovePrev" type="button" class="bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:pointer-events-none text-slate-700 py-1.5 px-2 rounded-lg text-xs font-semibold transition">← Izquierda</button>
-                <button id="btnMoveNext" type="button" class="bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:pointer-events-none text-slate-700 py-1.5 px-2 rounded-lg text-xs font-semibold transition">Derecha →</button>
+              <span class="section-caption block">Posición entre Hermanos</span>
+              <div class="grid-2">
+                <button id="btnMovePrev" type="button" class="btn btn-secondary w-full">← Izquierda</button>
+                <button id="btnMoveNext" type="button" class="btn btn-secondary w-full">Derecha →</button>
               </div>
             </div>
 
             <div>
-              <label for="inputParent" class="block text-xs font-semibold text-slate-700 mb-1">Reporta a (Superior directo)</label>
-              <select id="inputParent" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 outline-none bg-white"></select>
+              <label for="inputParent" class="field-label">Reporta a (Superior directo)</label>
+              <select id="inputParent" class="field field-select"></select>
             </div>
           </div>
 
-          <div id="addDependencyWrapper" class="pt-3 border-t border-slate-100 space-y-2">
-            <span class="block text-xs font-bold text-slate-700">Agregar Dependencia:</span>
-            <button id="btnAddLine" type="button" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-2 px-3 rounded-lg text-xs font-semibold shadow-sm transition">+ Nueva Área / Subordinado Directo</button>
-            <button id="btnAddStaff" type="button" class="w-full bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 py-2 px-3 rounded-lg text-xs font-semibold transition">+ Cargo Staff Lateral (Asistente/Analista)</button>
+          <div id="addDependencyWrapper" class="section-block space-y-2">
+            <span class="section-caption block">Agregar Dependencia:</span>
+            <button id="btnAddLine" type="button" class="btn btn-primary w-full">+ Nueva Área / Subordinado Directo</button>
+            <button id="btnAddStaff" type="button" class="btn btn-accent-soft w-full">+ Cargo Staff Lateral (Asistente/Analista)</button>
           </div>
 
-          <div id="staffNoChildrenHint" class="hidden pt-3 border-t border-slate-100">
-            <p class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-2">Los cargos <strong>Staff Lateral</strong> son de apoyo y no admiten sub-áreas dependientes.</p>
+          <div id="staffNoChildrenHint" class="section-block hidden">
+            <p class="hint-box">Los cargos <strong>Staff Lateral</strong> son de apoyo y no admiten sub-áreas dependientes.</p>
           </div>
 
-          <div id="deleteWrapper" class="pt-3 border-t border-slate-100">
-            <button id="btnDeleteNode" type="button" class="w-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 py-2 px-3 rounded-lg text-xs font-semibold transition">Eliminar este Cargo y su Rama</button>
+          <div id="deleteWrapper" class="section-block">
+            <button id="btnDeleteNode" type="button" class="btn btn-danger-soft w-full">Eliminar este Cargo y su Rama</button>
           </div>
         </div>
       </div>
 
-      <div class="mt-4 space-y-2">
-        <div id="pageIndicator" class="bg-sky-50 border border-sky-200 rounded-lg p-2.5 text-[11px] font-semibold text-sky-800 text-center">El organigrama ocupa 1 página A4</div>
-        <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-[11px] text-slate-600 leading-relaxed">
-          <strong class="text-slate-800">Offline + IndexedDB:</strong> Tus empresas y organigramas se guardan localmente sin internet.
-          <p class="mt-1 text-[10px] text-slate-500">Atajos: Ctrl+F buscar · Flechas navegar · Enter editar · Alt+flechas reordenar</p>
+      <div class="inspector-footer">
+        <div id="pageIndicator" class="page-indicator">El organigrama ocupa 1 página A4</div>
+        <div class="info-card">
+          <strong>Offline + IndexedDB:</strong> Tus empresas y organigramas se guardan localmente sin internet.
+          <p class="shortcuts">Atajos: Ctrl+F buscar · Flechas navegar · Enter editar · Alt+flechas reordenar</p>
         </div>
       </div>
     </aside>
 
     <!-- ÁREA DE PREVISUALIZACIÓN DEL DOCUMENTO A4 -->
-    <main id="workspace" class="workspace-container flex-1 overflow-auto bg-slate-200/80 p-4 sm:p-8 flex justify-center items-start">
+    <main id="workspace" class="workspace-container">
       <div id="a4Sheet" class="a4-sheet a4-page-break">
         <table class="sgc-table shrink-0">
           <tbody>
             <tr>
-              <td rowspan="2" style="width: 15%; text-align: center; font-weight: 800; font-size: 17pt; color: #0369a1; letter-spacing: -0.5px;">
+              <td rowspan="2" style="width: 15%; text-align: center; font-weight: 800; font-size: 17pt; color: #4338ca; letter-spacing: -0.5px;">
                 <span id="docLogo">Mi Empresa</span>
                 <img id="docLogoImg" alt="Logo empresa" class="hidden mx-auto max-h-11 max-w-full object-contain" />
               </td>
@@ -270,195 +464,335 @@
           </div>
         </div>
       </div>
+
+      <!-- Controles de zoom flotantes -->
+      <div class="floating-toolbar no-print" role="group" aria-label="Controles de zoom">
+        <button id="btnZoomOut" type="button" class="btn btn-sm btn-icon" title="Alejar" aria-label="Alejar">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14" /></svg>
+        </button>
+        <span id="zoomLabel" class="zoom-label">100%</span>
+        <button id="btnZoomIn" type="button" class="btn btn-sm btn-icon" title="Acercar" aria-label="Acercar">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
+        </button>
+        <span class="toolbar-sep" aria-hidden="true"></span>
+        <button id="btnZoomFit" type="button" class="btn btn-sm" title="Ajustar a pantalla">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" /></svg>
+          <span>Ajustar</span>
+        </button>
+      </div>
     </main>
   </div>
 
   <!-- MODAL SGC -->
-  <div id="modal-meta" class="no-print fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
-      <div class="px-5 py-3.5 bg-slate-800 text-white flex justify-between items-center">
-        <h2 id="metaTitle" class="font-bold text-sm">Configuración del Documento SGC y Control de Cambios</h2>
-        <button id="btnCloseMetaX" type="button" class="text-slate-400 hover:text-white text-lg font-bold" aria-label="Cerrar">&times;</button>
+  <div id="modal-meta" class="no-print modal-backdrop hidden">
+    <div class="modal-card max-w-2xl">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-icon" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6M8 13h8M8 17h5" /></svg>
+          </span>
+          <div class="min-w-0">
+            <p class="modal-eyebrow">Documento SGC</p>
+            <h2 id="metaTitle" class="modal-title">Configuración del Documento SGC y Control de Cambios</h2>
+          </div>
+        </div>
+        <button id="btnCloseMetaX" type="button" class="modal-close" aria-label="Cerrar">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
       </div>
-      <div class="p-5 overflow-y-auto space-y-5 text-xs">
-        <div>
-          <h3 class="font-bold text-slate-800 uppercase tracking-wider mb-2.5 border-b pb-1">Encabezado y Firmas</h3>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div><label for="metaLogo" class="block font-semibold text-slate-600 mb-1">Empresa / Texto Logo</label><input type="text" id="metaLogo" class="w-full border border-slate-300 rounded px-2.5 py-1.5" /></div>
-            <div><label for="metaVersion" class="block font-semibold text-slate-600 mb-1">Versión Actual</label><input type="text" id="metaVersion" class="w-full border border-slate-300 rounded px-2.5 py-1.5" /></div>
-            <div><label for="metaDate" class="block font-semibold text-slate-600 mb-1">Fecha Documento</label><input type="text" id="metaDate" class="w-full border border-slate-300 rounded px-2.5 py-1.5" /></div>
-            <div class="sm:col-span-3 bg-slate-50 border border-slate-200 rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-3">
-              <div class="flex items-center gap-3">
-                <img id="metaLogoPreview" alt="Vista previa de logo" class="hidden h-10 w-20 object-contain bg-white border border-slate-200 rounded p-1" />
-                <div>
-                  <span class="block font-semibold text-slate-700">Logo como Imagen (Opcional)</span>
-                  <span class="text-[11px] text-slate-500">PNG, JPG, SVG o WebP (máx. 500 KB).</span>
-                </div>
+      <div class="modal-body">
+        <section>
+          <h3 class="modal-section-title">Encabezado y Firmas</h3>
+          <div class="stack-3">
+            <div class="modal-form-grid">
+              <div>
+                <label for="metaLogo" class="field-label">Empresa / Texto Logo</label>
+                <input type="text" id="metaLogo" class="field" />
               </div>
-              <div class="flex items-center gap-2">
-                <input type="file" id="metaLogoFile" accept="image/png,image/jpeg,image/svg+xml,image/webp" class="hidden" aria-label="Subir imagen de logo" />
-                <button id="btnUploadLogo" type="button" class="bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 px-2.5 py-1 rounded font-semibold">Subir Imagen</button>
-                <button id="btnClearLogoImage" type="button" class="hidden bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 px-2.5 py-1 rounded font-semibold">Usar Texto</button>
+              <div>
+                <label for="metaVersion" class="field-label">Versión Actual</label>
+                <input type="text" id="metaVersion" class="field" />
+              </div>
+              <div>
+                <label for="metaDate" class="field-label">Fecha Documento</label>
+                <input type="text" id="metaDate" class="field" />
               </div>
             </div>
-            <div><label for="metaElaborado" class="block font-semibold text-slate-600 mb-1">Elaborado por</label><input type="text" id="metaElaborado" class="w-full border border-slate-300 rounded px-2.5 py-1.5" /></div>
-            <div><label for="metaCargoElab" class="block font-semibold text-slate-600 mb-1">Cargo (Elaborado)</label><input type="text" id="metaCargoElab" class="w-full border border-slate-300 rounded px-2.5 py-1.5" /></div>
-            <div class="hidden sm:block"></div>
-            <div><label for="metaRevisado" class="block font-semibold text-slate-600 mb-1">Revisado por</label><input type="text" id="metaRevisado" class="w-full border border-slate-300 rounded px-2.5 py-1.5" /></div>
-            <div><label for="metaCargoRev" class="block font-semibold text-slate-600 mb-1">Cargo (Revisado)</label><input type="text" id="metaCargoRev" class="w-full border border-slate-300 rounded px-2.5 py-1.5" /></div>
-            <div class="hidden sm:block"></div>
-            <div><label for="metaAprobado" class="block font-semibold text-slate-600 mb-1">Aprobado por</label><input type="text" id="metaAprobado" class="w-full border border-slate-300 rounded px-2.5 py-1.5" /></div>
-            <div><label for="metaCargoApr" class="block font-semibold text-slate-600 mb-1">Cargo (Aprobado)</label><input type="text" id="metaCargoApr" class="w-full border border-slate-300 rounded px-2.5 py-1.5" /></div>
+
+            <div class="modal-logo-row">
+              <div class="flex items-center gap-3 min-w-0">
+                <img id="metaLogoPreview" alt="Vista previa de logo" class="logo-preview hidden" />
+                <div class="min-w-0">
+                  <span class="field-label mb-0">Logo como Imagen (Opcional)</span>
+                  <span class="field-hint block">PNG, JPG, SVG o WebP (máx. 500 KB).</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <input type="file" id="metaLogoFile" accept="image/png,image/jpeg,image/svg+xml,image/webp" class="hidden" aria-label="Subir imagen de logo" />
+                <button id="btnUploadLogo" type="button" class="btn btn-secondary btn-sm">Subir Imagen</button>
+                <button id="btnClearLogoImage" type="button" class="btn btn-danger-soft btn-sm hidden">Usar Texto</button>
+              </div>
+            </div>
+
+            <div class="modal-form-grid-2">
+              <div>
+                <label for="metaElaborado" class="field-label">Elaborado por</label>
+                <input type="text" id="metaElaborado" class="field" />
+              </div>
+              <div>
+                <label for="metaCargoElab" class="field-label">Cargo (Elaborado)</label>
+                <input type="text" id="metaCargoElab" class="field" />
+              </div>
+            </div>
+            <div class="modal-form-grid-2">
+              <div>
+                <label for="metaRevisado" class="field-label">Revisado por</label>
+                <input type="text" id="metaRevisado" class="field" />
+              </div>
+              <div>
+                <label for="metaCargoRev" class="field-label">Cargo (Revisado)</label>
+                <input type="text" id="metaCargoRev" class="field" />
+              </div>
+            </div>
+            <div class="modal-form-grid-2">
+              <div>
+                <label for="metaAprobado" class="field-label">Aprobado por</label>
+                <input type="text" id="metaAprobado" class="field" />
+              </div>
+              <div>
+                <label for="metaCargoApr" class="field-label">Cargo (Aprobado)</label>
+                <input type="text" id="metaCargoApr" class="field" />
+              </div>
+            </div>
           </div>
-        </div>
-        <div>
-          <div class="flex justify-between items-center mb-2 border-b pb-1">
-            <h3 class="font-bold text-slate-800 uppercase tracking-wider">Historial de Cambios (Últimas 4 filas visibles)</h3>
-            <button id="btnAddVersionRow" type="button" class="bg-sky-600 hover:bg-sky-500 text-white px-2.5 py-1 rounded text-[11px] font-semibold">+ Agregar Registro</button>
+        </section>
+        <section>
+          <div class="flex justify-between items-center gap-3 mb-2">
+            <h3 class="modal-section-title mb-0 border-b-0 pb-0 flex-1">Historial de Cambios (Últimas 4 filas visibles)</h3>
+            <button id="btnAddVersionRow" type="button" class="btn btn-primary btn-sm">+ Agregar Registro</button>
           </div>
-          <div id="modalVersionsList" class="space-y-2"></div>
-        </div>
+          <div id="modalVersionsList" class="stack-2"></div>
+        </section>
       </div>
-      <div class="px-5 py-3 bg-slate-100 border-t flex justify-end gap-2">
-        <button id="btnCancelMeta" type="button" class="px-4 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-200">Cancelar</button>
-        <button id="btnSaveMeta" type="button" class="px-4 py-1.5 rounded-lg bg-sky-600 text-white font-semibold text-xs hover:bg-sky-500">Guardar Cambios</button>
+      <div class="modal-footer">
+        <button id="btnCancelMeta" type="button" class="btn btn-secondary">Cancelar</button>
+        <button id="btnSaveMeta" type="button" class="btn btn-primary">Guardar Cambios</button>
       </div>
     </div>
   </div>
 
   <!-- MODAL GESTIÓN MULTI-EMPRESA -->
-  <div id="modal-company" class="no-print fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-xl shadow-2xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden">
-      <div class="px-5 py-3.5 bg-slate-800 text-white flex justify-between items-center">
-        <h2 id="companyTitle" class="font-bold text-sm">Gestión Multi-Empresa y Tema SGC</h2>
-        <button id="btnCloseCompanyX" type="button" class="text-slate-400 hover:text-white text-lg font-bold" aria-label="Cerrar">&times;</button>
+  <div id="modal-company" class="no-print modal-backdrop hidden">
+    <div class="modal-card max-w-xl">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-icon" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-4h6v4M9 10h.01M15 10h.01M9 14h.01M15 14h.01" /></svg>
+          </span>
+          <div class="min-w-0">
+            <p class="modal-eyebrow">Multi-Empresa</p>
+            <h2 id="companyTitle" class="modal-title">Gestión Multi-Empresa y Tema SGC</h2>
+          </div>
+        </div>
+        <button id="btnCloseCompanyX" type="button" class="modal-close" aria-label="Cerrar">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
       </div>
-      <div class="p-5 overflow-y-auto space-y-4 text-xs">
-        <div class="border border-slate-200 rounded-lg p-3 bg-slate-50 space-y-2.5">
-          <h3 class="font-bold text-slate-700 uppercase">Crear Nueva Empresa</h3>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div><label for="newCompanyName" class="block font-semibold mb-1">Razón Social</label><input id="newCompanyName" type="text" class="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white" placeholder="Ej: Constructora Austral S.A." /></div>
-            <div><label for="newCompanyTaxId" class="block font-semibold mb-1">ID Fiscal / RUT</label><input id="newCompanyTaxId" type="text" class="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white" placeholder="Opcional" /></div>
+      <div class="modal-body">
+        <div class="modal-soft-panel">
+          <h3 class="section-title mb-0">Crear Nueva Empresa</h3>
+          <div class="modal-form-grid-2">
+            <div>
+              <label for="newCompanyName" class="field-label">Razón Social</label>
+              <input id="newCompanyName" type="text" class="field" placeholder="Ej: Constructora Austral S.A." />
+            </div>
+            <div>
+              <label for="newCompanyTaxId" class="field-label">ID Fiscal / RUT</label>
+              <input id="newCompanyTaxId" type="text" class="field" placeholder="Opcional" />
+            </div>
           </div>
-          <div class="grid grid-cols-3 gap-2">
-            <div><label for="newThemePrimary" class="block font-semibold mb-1">Color Estándar</label><input id="newThemePrimary" type="color" value="#bce3fa" class="w-full h-8 rounded border border-slate-300" /></div>
-            <div><label for="newThemeHighlight" class="block font-semibold mb-1">Color Destacado</label><input id="newThemeHighlight" type="color" value="#60a5fa" class="w-full h-8 rounded border border-slate-300" /></div>
-            <div><label for="newThemeSoft" class="block font-semibold mb-1">Color Operativo</label><input id="newThemeSoft" type="color" value="#d9e6fc" class="w-full h-8 rounded border border-slate-300" /></div>
+          <div class="modal-form-grid">
+            <div>
+              <label for="newThemePrimary" class="field-label">Color Estándar</label>
+              <input id="newThemePrimary" type="color" value="#bce3fa" class="color-input" />
+            </div>
+            <div>
+              <label for="newThemeHighlight" class="field-label">Color Destacado</label>
+              <input id="newThemeHighlight" type="color" value="#60a5fa" class="color-input" />
+            </div>
+            <div>
+              <label for="newThemeSoft" class="field-label">Color Operativo</label>
+              <input id="newThemeSoft" type="color" value="#d9e6fc" class="color-input" />
+            </div>
           </div>
-          <button id="btnCreateCompany" type="button" class="bg-sky-600 hover:bg-sky-500 text-white px-3 py-1.5 rounded font-semibold">+ Crear y Activar Empresa</button>
+          <div>
+            <button id="btnCreateCompany" type="button" class="btn btn-primary">+ Crear y Activar Empresa</button>
+          </div>
         </div>
 
         <div>
-          <h3 class="font-bold text-slate-700 uppercase mb-2">Empresas Registradas</h3>
-          <div id="companyListContainer" class="space-y-2"></div>
+          <h3 class="section-title">Empresas Registradas</h3>
+          <div id="companyListContainer" class="stack-2"></div>
         </div>
       </div>
-      <div class="px-5 py-3 bg-slate-100 border-t flex justify-end">
-        <button id="btnCloseCompany" type="button" class="px-4 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-200">Cerrar</button>
+      <div class="modal-footer">
+        <button id="btnCloseCompany" type="button" class="btn btn-secondary">Cerrar</button>
       </div>
     </div>
   </div>
 
   <!-- MODAL RENOMBRAR ORGANIGRAMA -->
-  <div id="modal-rename-chart" class="no-print fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden">
-      <div class="px-5 py-3.5 bg-slate-800 text-white flex justify-between items-center">
-        <h2 id="renameChartTitle" class="font-bold text-sm">Renombrar Organigrama</h2>
-        <button id="btnCloseRenameChartX" type="button" class="text-slate-400 hover:text-white text-lg font-bold" aria-label="Cerrar">&times;</button>
+  <div id="modal-rename-chart" class="no-print modal-backdrop hidden">
+    <div class="modal-card max-w-md">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-icon" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+          </span>
+          <div class="min-w-0">
+            <p class="modal-eyebrow">Organigrama</p>
+            <h2 id="renameChartTitle" class="modal-title">Renombrar Organigrama</h2>
+          </div>
+        </div>
+        <button id="btnCloseRenameChartX" type="button" class="modal-close" aria-label="Cerrar">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
       </div>
-      <div class="p-5 text-xs text-slate-700 space-y-2">
-        <label for="renameChartInput" class="block font-semibold text-slate-600">Nuevo nombre del organigrama</label>
-        <input id="renameChartInput" type="text" class="w-full border border-slate-300 rounded px-2.5 py-1.5" placeholder="Ej: Organigrama Planta Sur" />
+      <div class="modal-body">
+        <div>
+          <label for="renameChartInput" class="field-label">Nuevo nombre del organigrama</label>
+          <input id="renameChartInput" type="text" class="field" placeholder="Ej: Organigrama Planta Sur" />
+        </div>
       </div>
-      <div class="px-5 py-3 bg-slate-100 border-t flex justify-end gap-2">
-        <button id="btnCancelRenameChart" type="button" class="px-4 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-200">Cancelar</button>
-        <button id="btnSaveRenameChart" type="button" class="px-4 py-1.5 rounded-lg bg-sky-600 text-white font-semibold text-xs hover:bg-sky-500">Guardar Nombre</button>
+      <div class="modal-footer">
+        <button id="btnCancelRenameChart" type="button" class="btn btn-secondary">Cancelar</button>
+        <button id="btnSaveRenameChart" type="button" class="btn btn-primary">Guardar Nombre</button>
       </div>
     </div>
   </div>
 
   <!-- MODAL COMPARAR VERSIONES -->
-  <div id="modal-revisions" class="no-print fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-xl shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
-      <div class="px-5 py-3.5 bg-slate-800 text-white flex justify-between items-center">
-        <h2 id="revisionsTitle" class="font-bold text-sm">Comparar versiones</h2>
-        <button id="btnCloseRevisionsX" type="button" class="text-slate-400 hover:text-white text-lg font-bold" aria-label="Cerrar">&times;</button>
-      </div>
-      <div class="p-5 overflow-y-auto space-y-3 text-xs">
-        <div>
-          <label for="selectRevisionBase" class="block font-semibold text-slate-700 mb-1">Versión base</label>
-          <select id="selectRevisionBase" class="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white"></select>
+  <div id="modal-revisions" class="no-print modal-backdrop hidden">
+    <div class="modal-card max-w-3xl">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-icon" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="18" r="3" /><circle cx="6" cy="6" r="3" /><path d="M13 6h3a2 2 0 0 1 2 2v7M11 18H8a2 2 0 0 1-2-2V9" /></svg>
+          </span>
+          <div class="min-w-0">
+            <p class="modal-eyebrow">Versiones</p>
+            <h2 id="revisionsTitle" class="modal-title">Comparar versiones</h2>
+          </div>
         </div>
-        <p class="text-[11px] text-slate-500">La comparación se realiza contra el organigrama actual.</p>
-        <div id="revisionDiffSummary" role="region" aria-live="polite" aria-label="Resumen de cambios" class="space-y-1 max-h-64 overflow-y-auto border border-slate-200 rounded p-2"></div>
+        <button id="btnCloseRevisionsX" type="button" class="modal-close" aria-label="Cerrar">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
       </div>
-      <div class="px-5 py-3 bg-slate-100 border-t flex justify-end gap-2">
-        <button id="btnCancelRevisions" type="button" class="px-4 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-200">Cerrar</button>
-        <button id="btnRestoreRevision" type="button" disabled class="px-4 py-1.5 rounded-lg bg-amber-600 text-white font-semibold text-xs hover:bg-amber-500 disabled:opacity-40 disabled:pointer-events-none">Restaurar esta versión</button>
+      <div class="modal-body">
+        <div>
+          <label for="selectRevisionBase" class="field-label">Versión base</label>
+          <select id="selectRevisionBase" class="field field-select"></select>
+        </div>
+        <p class="field-hint">La comparación se realiza contra el organigrama actual.</p>
+        <div id="revisionDiffSummary" role="region" aria-live="polite" aria-label="Resumen de cambios" class="diff-summary"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCancelRevisions" type="button" class="btn btn-secondary">Cerrar</button>
+        <button id="btnRestoreRevision" type="button" disabled class="btn btn-warning">Restaurar esta versión</button>
       </div>
     </div>
   </div>
 
   <!-- MODAL NUEVO ORGANIGRAMA -->
-  <div id="modal-new-chart" class="no-print fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50" role="dialog" aria-modal="true" aria-labelledby="newChartTitle">
-    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden">
-      <div class="px-5 py-3.5 bg-slate-800 text-white flex justify-between items-center">
-        <h2 id="newChartTitle" class="font-bold text-sm">Nuevo organigrama</h2>
-        <button id="btnCloseNewChartX" type="button" class="text-slate-400 hover:text-white text-lg font-bold" aria-label="Cerrar">&times;</button>
+  <div id="modal-new-chart" class="no-print modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="newChartTitle">
+    <div class="modal-card max-w-md">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-icon" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="5" rx="1.5" /><rect x="3" y="16" width="6" height="5" rx="1.5" /><rect x="15" y="16" width="6" height="5" rx="1.5" /><path d="M12 8v4M6 16v-2h12v2" /></svg>
+          </span>
+          <div class="min-w-0">
+            <p class="modal-eyebrow">Organigrama</p>
+            <h2 id="newChartTitle" class="modal-title">Nuevo organigrama</h2>
+          </div>
+        </div>
+        <button id="btnCloseNewChartX" type="button" class="modal-close" aria-label="Cerrar">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
       </div>
-      <div class="p-5 text-xs text-slate-700 space-y-3">
+      <div class="modal-body">
         <div>
-          <label for="selectNewChartTemplate" class="block font-semibold text-slate-600 mb-1">Plantilla</label>
-          <select id="selectNewChartTemplate" class="w-full border border-slate-300 rounded px-2.5 py-1.5 bg-white"></select>
+          <label for="selectNewChartTemplate" class="field-label">Plantilla</label>
+          <select id="selectNewChartTemplate" class="field field-select"></select>
         </div>
         <div>
-          <label for="newChartName" class="block font-semibold text-slate-600 mb-1">Nombre del organigrama</label>
-          <input id="newChartName" type="text" class="w-full border border-slate-300 rounded px-2.5 py-1.5" placeholder="Opcional" />
+          <label for="newChartName" class="field-label">Nombre del organigrama</label>
+          <input id="newChartName" type="text" class="field" placeholder="Opcional" />
         </div>
       </div>
-      <div class="px-5 py-3 bg-slate-100 border-t flex justify-end gap-2">
-        <button id="btnCancelNewChart" type="button" class="px-4 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-200">Cancelar</button>
-        <button id="btnCreateNewChart" type="button" class="px-4 py-1.5 rounded-lg bg-sky-600 text-white font-semibold text-xs hover:bg-sky-500">Crear organigrama</button>
+      <div class="modal-footer">
+        <button id="btnCancelNewChart" type="button" class="btn btn-secondary">Cancelar</button>
+        <button id="btnCreateNewChart" type="button" class="btn btn-primary">Crear organigrama</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL RESPALDOS AUTOMÁTICOS -->
+  <div id="modal-backups" class="no-print modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="backupsTitle">
+    <div class="modal-card max-w-2xl">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-icon" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" /></svg>
+          </span>
+          <div class="min-w-0">
+            <p class="modal-eyebrow">Seguridad</p>
+            <h2 id="backupsTitle" class="modal-title">Respaldos automáticos</h2>
+          </div>
+        </div>
+        <button id="btnCloseBackupsX" type="button" class="modal-close" aria-label="Cerrar">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="field-hint">Se guardan automáticamente hasta 5 copias antes de restaurar la base o importar datos.</p>
+        <div id="backupsList" class="stack-2" role="region" aria-live="polite"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCancelBackups" type="button" class="btn btn-secondary">Cerrar</button>
       </div>
     </div>
   </div>
 
   <!-- MODAL DE CONFIRMACIÓN -->
-  <!-- MODAL RESPALDOS AUTOMÁTICOS -->
-  <div id="modal-backups" class="no-print fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50" role="dialog" aria-modal="true" aria-labelledby="backupsTitle">
-    <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
-      <div class="px-5 py-3.5 bg-slate-800 text-white flex justify-between items-center">
-        <h2 id="backupsTitle" class="font-bold text-sm">Respaldos automáticos</h2>
-        <button id="btnCloseBackupsX" type="button" class="text-slate-400 hover:text-white text-lg font-bold" aria-label="Cerrar">&times;</button>
+  <div id="modal-confirm" class="no-print modal-backdrop hidden">
+    <div class="modal-card max-w-md">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-icon modal-icon-warning" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z" /><path d="M12 9v4M12 17h.01" /></svg>
+          </span>
+          <div class="min-w-0">
+            <p class="modal-eyebrow">Atención</p>
+            <h2 id="confirmTitle" class="modal-title">Confirmar acción</h2>
+          </div>
+        </div>
+        <button id="btnConfirmCloseX" type="button" class="modal-close" aria-label="Cerrar">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
       </div>
-      <div class="p-5 overflow-y-auto space-y-2 text-xs">
-        <p class="text-[11px] text-slate-500">Se guardan automáticamente hasta 5 copias antes de restaurar la base o importar datos.</p>
-        <div id="backupsList" class="space-y-2" role="region" aria-live="polite"></div>
+      <div class="modal-body">
+        <p id="confirmMessage" class="confirm-message"></p>
       </div>
-      <div class="px-5 py-3 bg-slate-100 border-t flex justify-end gap-2">
-        <button id="btnCancelBackups" type="button" class="px-4 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-200">Cerrar</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="modal-confirm" class="no-print fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden">
-      <div class="px-5 py-3.5 bg-slate-800 text-white flex justify-between items-center">
-        <h2 id="confirmTitle" class="font-bold text-sm">Confirmar acción</h2>
-        <button id="btnConfirmCloseX" type="button" class="text-slate-400 hover:text-white text-lg font-bold" aria-label="Cerrar">&times;</button>
-      </div>
-      <div class="p-5 text-xs text-slate-700 leading-relaxed">
-        <p id="confirmMessage"></p>
-      </div>
-      <div class="px-5 py-3 bg-slate-100 border-t flex justify-end gap-2">
-        <button id="btnConfirmCancel" type="button" class="px-4 py-1.5 rounded-lg border border-slate-300 text-slate-700 font-semibold text-xs hover:bg-slate-200">Cancelar</button>
-        <button id="btnConfirmOk" type="button" class="px-4 py-1.5 rounded-lg bg-rose-600 text-white font-semibold text-xs hover:bg-rose-500">Confirmar</button>
+      <div class="modal-footer">
+        <button id="btnConfirmCancel" type="button" class="btn btn-secondary">Cancelar</button>
+        <button id="btnConfirmOk" type="button" class="btn btn-danger">Confirmar</button>
       </div>
     </div>
   </div>
 
-  <div id="dragGhost" class="no-print fixed pointer-events-none hidden z-50 bg-sky-700 text-white text-[11px] font-bold px-2.5 py-1 rounded shadow-lg uppercase"></div>
-  <div id="toastMsg" role="status" aria-live="polite" class="no-print fixed bottom-4 right-4 bg-slate-900 text-white px-4 py-2.5 rounded-lg shadow-lg text-xs font-medium transform translate-y-20 opacity-0 transition-all duration-300 z-50"></div>
+  <div id="dragGhost" class="no-print drag-ghost hidden fixed pointer-events-none z-50"></div>
+  <div id="toastMsg" role="status" aria-live="polite" class="no-print toast transform translate-y-20 opacity-0 transition-all duration-300"></div>
 
   <script type="module" src="/src/main.ts"></script>
 </body>

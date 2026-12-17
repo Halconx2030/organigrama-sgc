@@ -240,24 +240,25 @@ export class CompanySwitcherController {
 
     for (const company of state.workspace.companies) {
       const card = document.createElement('div');
-      card.className = 'flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-200 bg-white';
+      card.className = 'company-card';
 
       const info = document.createElement('div');
+      info.className = 'company-info';
       const title = document.createElement('div');
-      title.className = 'font-bold text-slate-800';
+      title.className = 'company-name';
       title.textContent = company.name + (company.companyId === state.activeCompany.companyId ? ' (Activa)' : '');
       const sub = document.createElement('div');
-      sub.className = 'text-[11px] text-slate-500';
+      sub.className = 'company-meta';
       sub.textContent = `${company.charts.length} organigrama(s)${company.taxId ? ` • ${company.taxId}` : ''}`;
       info.appendChild(title);
       info.appendChild(sub);
 
       const actions = document.createElement('div');
-      actions.className = 'flex items-center gap-1.5';
+      actions.className = 'company-actions';
 
       const dupBtn = document.createElement('button');
       dupBtn.type = 'button';
-      dupBtn.className = 'px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded font-semibold';
+      dupBtn.className = 'btn btn-secondary btn-xs';
       dupBtn.textContent = 'Duplicar';
       dupBtn.addEventListener('click', () => {
         this.store.duplicateCompanyProfile(company.companyId);
@@ -268,7 +269,7 @@ export class CompanySwitcherController {
       if (company.companyId !== state.activeCompany.companyId) {
         const useBtn = document.createElement('button');
         useBtn.type = 'button';
-        useBtn.className = 'px-2 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded font-semibold';
+        useBtn.className = 'btn btn-accent-soft btn-xs';
         useBtn.textContent = 'Activar';
         useBtn.addEventListener('click', () => this.store.selectCompany(company.companyId));
         actions.appendChild(useBtn);
@@ -277,7 +278,7 @@ export class CompanySwitcherController {
       if (state.workspace.companies.length > 1) {
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
-        delBtn.className = 'px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded font-semibold';
+        delBtn.className = 'btn btn-danger-soft btn-xs';
         delBtn.textContent = 'Eliminar';
         delBtn.addEventListener('click', () => {
           this.confirmModal.open(

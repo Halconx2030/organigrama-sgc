@@ -5,8 +5,11 @@ import {
   STAFF_H,
   computeAdaptiveFontSize,
   computeLayout,
+  computeManualCurve,
+  groupHasManualPositions,
   paginateTree,
   wrapTextLines,
+  type ConnectorCurve,
   type LayoutResult,
   type PageSlice,
   type PositionedNode,
@@ -105,34 +108,57 @@ function nodeFill(node: PositionedNode, theme: CompanyTheme): RgbColor {
   return hexToRgb(theme.primaryColor);
 }
 
+function curveCommand(stroke: string, curve: ConnectorCurve, transform: TreeTransform): string {
+  const sx = transform.x(curve.start.x);
+  const sy = transform.y(curve.start.y);
+  const c1x = transform.x(curve.c1.x);
+  const c1y = transform.y(curve.c1.y);
+  const c2x = transform.x(curve.c2.x);
+  const c2y = transform.y(curve.c2.y);
+  const ex = transform.x(curve.end.x);
+  const ey = transform.y(curve.end.y);
+  return `${stroke} ${sx} ${sy} m ${c1x} ${c1y} ${c2x} ${c2y} ${ex} ${ey} c S`;
+}
+
 function collectConnectorCommands(node: PositionedNode, transform: TreeTransform): string[] {
   const commands: string[] = [];
   const stroke = '0.118 0.161 0.231 RG 0.9 w';
   const parentX = transform.x(node.x);
   const parentBottom = transform.y(node.y + node.height);
+  const manual = groupHasManualPositions(node);
 
   if (node.lineChildren.length > 0) {
-    const firstChild = node.lineChildren[0]!;
-    const lastChild = node.lineChildren[node.lineChildren.length - 1]!;
-    const busY = transform.y(firstChild.y - BUS_OFFSET);
-    commands.push(`${stroke} ${parentX} ${parentBottom} m ${parentX} ${busY} l S`);
-    if (node.lineChildren.length > 1) {
-      commands.push(`${stroke} ${transform.x(firstChild.x)} ${busY} m ${transform.x(lastChild.x)} ${busY} l S`);
+    if (manual) {
+      for (const child of node.lineChildren) {
+        commands.push(curveCommand(stroke, computeManualCurve(node, child), transform));
+      }
+    } else {
+      const firstChild = node.lineChildren[0]!;
+      const lastChild = node.lineChildren[node.lineChildren.length - 1]!;
+      const busY = transform.y(firstChild.y - BUS_OFFSET);
+      commands.push(`${stroke} ${parentX} ${parentBottom} m ${parentX} ${busY} l S`);
+      if (node.lineChildren.length > 1) {
+        commands.push(`${stroke} ${transform.x(firstChild.x)} ${busY} m ${transform.x(lastChild.x)} ${busY} l S`);
+      }
+      for (const child of node.lineChildren) {
+        commands.push(`${stroke} ${transform.x(child.x)} ${busY} m ${transform.x(child.x)} ${transform.y(child.y)} l S`);
+      }
     }
-    for (const child of node.lineChildren) {
-      commands.push(`${stroke} ${transform.x(child.x)} ${busY} m ${transform.x(child.x)} ${transform.y(child.y)} l S`);
-    }
-  } else if (node.staffChildren.length > 0) {
+  } else if (node.staffChildren.length > 0 && !manual) {
     const lastStaff = node.staffChildren[node.staffChildren.length - 1]!;
     const trunkEnd = transform.y(lastStaff.y + STAFF_H / 2);
     commands.push(`${stroke} ${parentX} ${parentBottom} m ${parentX} ${trunkEnd} l S`);
   }
 
   for (const staff of node.staffChildren) {
-    const midY = transform.y(staff.y + STAFF_H / 2);
-    commands.push(
-      `${stroke} ${parentX} ${midY} m ${transform.x(staff.x - staff.width / 2)} ${midY} l S`,
-    );
+    if (manual) {
+      commands.push(curveCommand(stroke, computeManualCurve(node, staff), transform));
+    } else {
+      const midY = transform.y(staff.y + STAFF_H / 2);
+      commands.push(
+        `${stroke} ${parentX} ${midY} m ${transform.x(staff.x - staff.width / 2)} ${midY} l S`,
+      );
+    }
   }
 
   for (const child of node.lineChildren) {

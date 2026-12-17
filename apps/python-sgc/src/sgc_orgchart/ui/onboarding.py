@@ -56,7 +56,9 @@ def render_onboarding_card() -> ui.card | None:
     ) as card:
         ui.label("Primeros pasos").classes("text-sm font-bold text-slate-800")
         ui.label("Crea el primer cargo").classes("text-xs text-slate-700")
-        ui.label("Arrastra para reordenar").classes("text-xs text-slate-700")
+        ui.label("Arrastra para mover · Shift al soltar para reasignar").classes(
+            "text-xs text-slate-700"
+        )
 
         def dismiss() -> None:
             set_onboarding_dismissed()

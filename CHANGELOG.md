@@ -5,6 +5,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Añadido
+- Arrastre libre de cargos con el ratón en ambos stacks (Web TypeScript y Python): el cuadro sigue al puntero con vista previa, los conectores se actualizan como curvas Bézier, y la posición manual (`position: {x, y}` opcional en `OrgNode`, esquema v2 retrocompatible) se persiste con Deshacer/Rehacer. Al soltar sobre otro cargo manteniendo **Shift** se reasigna la jerarquía (limpiando posiciones del subárbol movido).
+- Acción «Restablecer posiciones» en el menú Ver de ambas interfaces para volver al auto-layout, con igual comportamiento en Web y Python.
+- Exportaciones SVG/PDF/PNG y paginación conscientes de las posiciones manuales (con conectores Bézier equivalentes en ambos stacks y en el fallback Pillow), y pruebas nuevas de dominio, layout, exportadores, estado/servicios, drag&drop y UI.
+- Pruebas: Web 243 tests (41 archivos, 99.46 % líneas / 96.30 % ramas / 99.69 % funciones, umbral 90/88/90/90) y Python 165 tests (97.36 % statements); OpenAPI regenerado y congelado con hash `3191284c9469dcbabbe909d2997ef380e1c8008a2be504b92b559cf5170c91d7`.
+
+
 ## [2.1.0] - 2026-12-17
 
 ### Añadido

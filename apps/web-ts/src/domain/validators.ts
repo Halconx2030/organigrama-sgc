@@ -2,6 +2,7 @@ import { DEFAULT_COMPANY_THEME, DEFAULT_META } from './defaults.ts';
 import type {
   CompanyTheme,
   DocumentMeta,
+  NodePosition,
   NodeStyle,
   OrgNode,
   RelationType,
@@ -108,6 +109,15 @@ function resolveNonNegativeInt(raw: unknown): number | undefined {
   return raw;
 }
 
+function resolvePosition(raw: unknown): NodePosition | undefined {
+  if (!isRecord(raw)) return undefined;
+  const { x, y } = raw;
+  if (typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)) {
+    return undefined;
+  }
+  return { x, y };
+}
+
 function sanitizeNode(raw: unknown, isRoot: boolean, seenIds: Set<string>): OrgNode | null {
   if (!isRecord(raw)) return null;
 
@@ -118,6 +128,7 @@ function sanitizeNode(raw: unknown, isRoot: boolean, seenIds: Set<string>): OrgN
   const safeTitle = rawTitle || 'SIN NOMBRE';
 
   const holder = resolveHolder(raw['holder']);
+  const position = resolvePosition(raw['position']);
   const positions = resolveNonNegativeInt(raw['positions']);
   const rawVacancies = resolveNonNegativeInt(raw['vacancies']);
   const vacancies =
@@ -142,6 +153,7 @@ function sanitizeNode(raw: unknown, isRoot: boolean, seenIds: Set<string>): OrgN
     ...(holder !== undefined ? { holder } : {}),
     ...(positions !== undefined ? { positions } : {}),
     ...(vacancies !== undefined ? { vacancies } : {}),
+    ...(position !== undefined ? { position } : {}),
     children: safeChildren,
   };
 }

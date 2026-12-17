@@ -18,10 +18,13 @@ import {
   CompanySwitcherController,
   ConfirmModalController,
   InspectorController,
+  InspectorSidebarController,
   MetaModalController,
   OnboardingController,
+  PaletteController,
   RevisionsModalController,
   SearchBoxController,
+  ThemeToggleController,
   ZoomController,
   renderA4Sheet,
   renderSaveStatus,
@@ -47,6 +50,7 @@ function bindCollapseActions(store: WorkspaceStore): void {
   bind('btnToggleCollapse', () => store.toggleCollapsed(store.getSnapshot().selectedNodeId));
   bind('btnExpandAll', () => store.expandAll());
   bind('btnCollapseAll', () => store.collapseAll());
+  bind('btnResetPositions', () => store.resetManualPositions());
 }
 
 function bindTopBarActions(
@@ -201,7 +205,16 @@ async function bootstrap(): Promise<void> {
   const onboarding = new OnboardingController(storage);
   const revisionsModal = new RevisionsModalController(store, storage, confirmModal);
   const backupsModal = new BackupsModalController(store, confirmModal);
+  const paletteToggle = new PaletteController();
+  const themeToggle = new ThemeToggleController();
+  const inspectorSidebar = new InspectorSidebarController();
 
+  paletteToggle.initialize();
+  paletteToggle.bindEvents();
+  themeToggle.initialize();
+  themeToggle.bindEvents();
+  inspectorSidebar.initialize();
+  inspectorSidebar.bindEvents();
   confirmModal.bindEvents();
   zoomControls.bindEvents();
   inspector.bindEvents();

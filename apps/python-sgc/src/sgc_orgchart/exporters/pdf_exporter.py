@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import os
+from collections.abc import Callable
 from io import BytesIO
 from pathlib import Path
 
@@ -17,6 +18,11 @@ from reportlab.pdfgen.canvas import Canvas
 
 from sgc_orgchart.domain.defaults import DEFAULT_COMPANY_THEME
 from sgc_orgchart.domain.models import CompanyTheme, DocumentMeta, OrgNode
+from sgc_orgchart.layout.connectors import (
+    ConnectorCurve,
+    compute_manual_curve,
+    group_has_manual_positions,
+)
 from sgc_orgchart.layout.constants import BOX_H, BUS_OFFSET, H_GAP, STAFF_H, STAFF_W
 from sgc_orgchart.layout.metrics import PositionedNode, compute_layout
 from sgc_orgchart.layout.pagination import paginate_tree
@@ -281,9 +287,10 @@ def _draw_pdf_box(
     origin_top_y: float,
     vb_x: float,
     scale: float,
+    vb_y: float = 0.0,
 ) -> None:
     bx = origin_x + (node.x - node.width / 2.0 - vb_x) * scale
-    by_top = origin_top_y - node.y * scale
+    by_top = origin_top_y - (node.y - vb_y) * scale
     bw = node.width * scale
     bh = node.height * scale
     by = by_top - bh
@@ -314,26 +321,46 @@ def _draw_pdf_box(
         c.drawCentredString(bx + bw / 2.0, center_y - idx * line_h, line)
 
 
-def _draw_pdf_tree(
+def _draw_pdf_curve(
+    c: Canvas,
+    curve: ConnectorCurve,
+    to_px: Callable[[float], float],
+    to_py: Callable[[float], float],
+) -> None:
+    """Dibuja una curva Bézier cúbica con la transformación de la página."""
+    path = c.beginPath()
+    path.moveTo(to_px(curve.start.x), to_py(curve.start.y))
+    path.curveTo(
+        to_px(curve.c1.x),
+        to_py(curve.c1.y),
+        to_px(curve.c2.x),
+        to_py(curve.c2.y),
+        to_px(curve.end.x),
+        to_py(curve.end.y),
+    )
+    c.drawPath(path, stroke=1, fill=0)
+
+
+def _draw_pdf_manual_connectors(
     c: Canvas,
     node: PositionedNode,
-    theme: CompanyTheme,
-    origin_x: float,
-    origin_top_y: float,
-    vb_x: float,
-    scale: float,
+    to_px: Callable[[float], float],
+    to_py: Callable[[float], float],
 ) -> None:
-    def to_px(svg_x: float) -> float:
-        return origin_x + (svg_x - vb_x) * scale
+    for child in node.line_children:
+        _draw_pdf_curve(c, compute_manual_curve(node, child), to_px, to_py)
+    for staff in node.staff_children:
+        _draw_pdf_curve(c, compute_manual_curve(node, staff), to_px, to_py)
 
-    def to_py(svg_y: float) -> float:
-        return origin_top_y - svg_y * scale
 
-    c.setStrokeColor(colors.HexColor("#1e293b"))
-    c.setLineWidth(max(0.5, 1.2 * scale))
+def _draw_pdf_legacy_connectors(
+    c: Canvas,
+    node: PositionedNode,
+    to_px: Callable[[float], float],
+    to_py: Callable[[float], float],
+) -> None:
     p_bottom = to_py(node.y + BOX_H)
     nx = to_px(node.x)
-
     if node.line_children:
         first_c = node.line_children[0]
         last_c = node.line_children[-1]
@@ -351,11 +378,37 @@ def _draw_pdf_tree(
     for staff in node.staff_children:
         mid_y = to_py(staff.y + STAFF_H / 2.0)
         c.line(nx, mid_y, to_px(staff.x - STAFF_W / 2.0), mid_y)
-        _draw_pdf_box(c, staff, True, theme, origin_x, origin_top_y, vb_x, scale)
 
-    _draw_pdf_box(c, node, False, theme, origin_x, origin_top_y, vb_x, scale)
+
+def _draw_pdf_tree(
+    c: Canvas,
+    node: PositionedNode,
+    theme: CompanyTheme,
+    origin_x: float,
+    origin_top_y: float,
+    vb_x: float,
+    scale: float,
+    vb_y: float = 0.0,
+) -> None:
+    def to_px(svg_x: float) -> float:
+        return origin_x + (svg_x - vb_x) * scale
+
+    def to_py(svg_y: float) -> float:
+        return origin_top_y - (svg_y - vb_y) * scale
+
+    c.setStrokeColor(colors.HexColor("#1e293b"))
+    c.setLineWidth(max(0.5, 1.2 * scale))
+    if group_has_manual_positions(node):
+        _draw_pdf_manual_connectors(c, node, to_px, to_py)
+    else:
+        _draw_pdf_legacy_connectors(c, node, to_px, to_py)
+
+    for staff in node.staff_children:
+        _draw_pdf_box(c, staff, True, theme, origin_x, origin_top_y, vb_x, scale, vb_y=vb_y)
+
+    _draw_pdf_box(c, node, False, theme, origin_x, origin_top_y, vb_x, scale, vb_y=vb_y)
     for child in node.line_children:
-        _draw_pdf_tree(c, child, theme, origin_x, origin_top_y, vb_x, scale)
+        _draw_pdf_tree(c, child, theme, origin_x, origin_top_y, vb_x, scale, vb_y=vb_y)
 
 
 def export_to_pdf(
@@ -408,6 +461,7 @@ def export_to_pdf(
                 origin_top_y,
                 vb.x,
                 scale,
+                vb_y=vb.y,
             )
             cursor_x += (vb.width + H_GAP) * scale
 

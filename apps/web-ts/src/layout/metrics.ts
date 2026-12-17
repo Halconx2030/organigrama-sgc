@@ -44,6 +44,7 @@ export interface PositionedNode {
   readonly holder?: string;
   readonly positions?: number;
   readonly vacancies?: number;
+  readonly position?: { readonly x: number; readonly y: number };
   readonly x: number;
   readonly y: number;
   readonly width: number;
@@ -139,11 +140,13 @@ export function assignCoordinates(
   leftX = START_LEFT_X,
   topY = START_TOP_Y,
 ): PositionedNode {
-  const x = leftX + metrics.leftExtent;
-  const y = topY;
+  const autoX = leftX + metrics.leftExtent;
+  const autoY = topY;
+  const x = metrics.source.position?.x ?? autoX;
+  const y = metrics.source.position?.y ?? autoY;
 
-  let cursorX = x - metrics.parentRelX;
-  const nextTopY = topY + metrics.verticalSpan;
+  let cursorX = autoX - metrics.parentRelX;
+  const nextTopY = autoY + metrics.verticalSpan;
   const lineChildren = metrics.lineChildren.map((child) => {
     const positioned = assignCoordinates(child, cursorX, nextTopY);
     cursorX += child.subtreeWidth + H_GAP;
@@ -158,8 +161,9 @@ export function assignCoordinates(
     ...(staff.holder !== undefined ? { holder: staff.holder } : {}),
     ...(staff.positions !== undefined ? { positions: staff.positions } : {}),
     ...(staff.vacancies !== undefined ? { vacancies: staff.vacancies } : {}),
-    x: x + STAFF_GAP + STAFF_W / 2,
-    y: topY + BOX_H + STAFF_TOP_OFFSET + idx * STAFF_V_STEP,
+    ...(staff.position !== undefined ? { position: staff.position } : {}),
+    x: staff.position?.x ?? autoX + STAFF_GAP + STAFF_W / 2,
+    y: staff.position?.y ?? autoY + BOX_H + STAFF_TOP_OFFSET + idx * STAFF_V_STEP,
     width: STAFF_W,
     height: STAFF_H,
     lineChildren: [],
@@ -174,6 +178,7 @@ export function assignCoordinates(
     ...(metrics.source.holder !== undefined ? { holder: metrics.source.holder } : {}),
     ...(metrics.source.positions !== undefined ? { positions: metrics.source.positions } : {}),
     ...(metrics.source.vacancies !== undefined ? { vacancies: metrics.source.vacancies } : {}),
+    ...(metrics.source.position !== undefined ? { position: metrics.source.position } : {}),
     x,
     y,
     width: BOX_W,
@@ -188,17 +193,20 @@ export function assignCoordinates(
 interface BoundsAccumulator {
   minX: number;
   maxX: number;
+  minY: number;
   maxY: number;
 }
 
 function scanBounds(node: PositionedNode, acc: BoundsAccumulator): void {
   acc.minX = Math.min(acc.minX, node.x - BOX_W / 2 - 10);
   acc.maxX = Math.max(acc.maxX, node.x + BOX_W / 2 + 10);
+  acc.minY = Math.min(acc.minY, node.y - 14);
   acc.maxY = Math.max(acc.maxY, node.y + BOX_H + 14);
 
   for (const st of node.staffChildren) {
     acc.minX = Math.min(acc.minX, st.x - STAFF_W / 2 - 10);
     acc.maxX = Math.max(acc.maxX, st.x + STAFF_W / 2 + 10);
+    acc.minY = Math.min(acc.minY, st.y - 14);
     acc.maxY = Math.max(acc.maxY, st.y + STAFF_H + 14);
   }
   for (const child of node.lineChildren) {
@@ -212,16 +220,17 @@ function scanBounds(node: PositionedNode, acc: BoundsAccumulator): void {
 export function computeLayout(orgTree: OrgNode, options: LayoutOptions = {}): LayoutResult {
   const metrics = computeSubtreeMetrics(orgTree, options.collapsedNodeIds);
   const root = assignCoordinates(metrics, START_LEFT_X, START_TOP_Y);
-  const acc: BoundsAccumulator = { minX: Infinity, maxX: -Infinity, maxY: -Infinity };
+  const acc: BoundsAccumulator = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
   scanBounds(root, acc);
+  const vbY = Math.min(0, acc.minY - 10);
 
   return {
     root,
     viewBox: {
       x: acc.minX - 10,
-      y: 0,
+      y: vbY,
       width: Math.max(MIN_VIEWBOX_W, acc.maxX - acc.minX + 20),
-      height: Math.max(MIN_VIEWBOX_H, acc.maxY + 10),
+      height: Math.max(MIN_VIEWBOX_H, acc.maxY + 10 - vbY),
     },
   };
 }

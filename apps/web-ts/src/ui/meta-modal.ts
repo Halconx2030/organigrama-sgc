@@ -176,19 +176,19 @@ export class MetaModalController {
 
     this.draftVersions.forEach((v, idx) => {
       const row = document.createElement('div');
-      row.className = 'grid grid-cols-12 gap-1.5 items-center bg-slate-50 p-1.5 rounded border border-slate-200';
+      row.className = 'version-row';
       const fields: Array<{ key: keyof VersionEntry; span: string; ph: string; label: string }> = [
-        { key: 'ver', span: 'col-span-2', ph: 'Ver.', label: 'Versión' },
-        { key: 'desc', span: 'col-span-5', ph: 'Descripción', label: 'Descripción' },
-        { key: 'resp', span: 'col-span-2', ph: 'Responsable', label: 'Responsable' },
-        { key: 'date', span: 'col-span-2', ph: 'Fecha', label: 'Fecha' },
+        { key: 'ver', span: 'v-col-2', ph: 'Ver.', label: 'Versión' },
+        { key: 'desc', span: 'v-col-5', ph: 'Descripción', label: 'Descripción' },
+        { key: 'resp', span: 'v-col-2', ph: 'Responsable', label: 'Responsable' },
+        { key: 'date', span: 'v-col-2', ph: 'Fecha', label: 'Fecha' },
       ];
       for (const f of fields) {
         const input = document.createElement('input');
         input.type = 'text';
         input.value = v[f.key];
         input.placeholder = f.ph;
-        input.className = `${f.span} border rounded px-1.5 py-1`;
+        input.className = `version-input ${f.span}`;
         input.setAttribute('data-field', f.key);
         input.setAttribute('data-idx', String(idx));
         input.setAttribute('aria-label', `${f.label} - fila ${idx + 1}`);
@@ -196,7 +196,7 @@ export class MetaModalController {
       }
       const removeBtn = document.createElement('button');
       removeBtn.type = 'button';
-      removeBtn.className = 'col-span-1 text-rose-600 hover:bg-rose-100 rounded py-1 font-bold text-center';
+      removeBtn.className = 'version-remove v-col-1';
       removeBtn.textContent = '×';
       removeBtn.setAttribute('data-remove-idx', String(idx));
       removeBtn.setAttribute('aria-label', `Eliminar registro ${idx + 1}`);

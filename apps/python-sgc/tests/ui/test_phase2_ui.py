@@ -62,7 +62,7 @@ async def test_page_shows_phase2_controls_and_dismisses_onboarding(user: User) -
     await user.should_see("El organigrama ocupa 1 página A4")
     await user.should_see("Primeros pasos")
     await user.should_see("Buscar cargo")
-    await user.should_see("Arrastra para reordenar")
+    await user.should_see("Arrastra para mover")
 
     click(user, "Descartar")
     await settle()

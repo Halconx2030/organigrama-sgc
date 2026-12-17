@@ -1,5 +1,10 @@
 import { DEFAULT_COMPANY_THEME, type CompanyTheme, type OrgNode } from '../domain/index.ts';
 import { BOX_H, BUS_OFFSET, STAFF_H, STAFF_W } from './constants.ts';
+import {
+  computeManualCurve,
+  connectorCurveToPath,
+  groupHasManualPositions,
+} from './connectors.ts';
 import { computeLayout, type LayoutResult, type PositionedNode } from './metrics.ts';
 import { computeAdaptiveFontSize, wrapTextLines } from './text-fit.ts';
 
@@ -22,47 +27,70 @@ export function escapeXml(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function parseHexColor(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '').trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) return [255, 255, 255];
+  return [
+    parseInt(full.slice(0, 2), 16),
+    parseInt(full.slice(2, 4), 16),
+    parseInt(full.slice(4, 6), 16),
+  ];
+}
+
+function mixHex(colorA: string, colorB: string, weightA: number): string {
+  const [r1, g1, b1] = parseHexColor(colorA);
+  const [r2, g2, b2] = parseHexColor(colorB);
+  const toHex = (a: number, b: number): string =>
+    Math.round(a * weightA + b * (1 - weightA))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${toHex(r1, r2)}${toHex(g1, g2)}${toHex(b1, b2)}`;
+}
+
 function buildSvgDefs(theme: CompanyTheme): string {
-  const isDefault =
-    theme.primaryColor.toLowerCase() === DEFAULT_COMPANY_THEME.primaryColor &&
-    theme.highlightColor.toLowerCase() === DEFAULT_COMPANY_THEME.highlightColor &&
-    theme.softColor.toLowerCase() === DEFAULT_COMPANY_THEME.softColor;
-
-  const pStart = isDefault ? '#c7f9e5' : '#e0f2fe';
+  const pTop = mixHex(theme.primaryColor, '#ffffff', 0.82);
   const pMid = theme.primaryColor;
-  const pEnd = isDefault ? '#8ab8fc' : theme.primaryColor;
+  const pBottom = mixHex(theme.primaryColor, '#1e1b4b', 0.88);
 
-  const sStart = isDefault ? '#d5f7ea' : '#f1f5f9';
-  const sEnd = theme.softColor;
+  const sTop = mixHex(theme.softColor, '#ffffff', 0.62);
+  const sBottom = theme.softColor;
 
-  const hStart = isDefault ? '#a7f3d0' : '#dbeafe';
-  const hMid = isDefault ? '#93c5fd' : theme.primaryColor;
-  const hEnd = theme.highlightColor;
+  const hTop = theme.highlightColor;
+  const hBottom = mixHex(theme.highlightColor, '#ffffff', 0.86);
 
   return `<defs>
-    <linearGradient id="gradPrimary" x1="0%" y1="50%" x2="100%" y2="50%">
-      <stop offset="0%" stop-color="${pStart}" />
-      <stop offset="50%" stop-color="${pMid}" />
-      <stop offset="100%" stop-color="${pEnd}" />
+    <linearGradient id="gradPrimary" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="${pTop}" />
+      <stop offset="55%" stop-color="${pMid}" />
+      <stop offset="100%" stop-color="${pBottom}" />
     </linearGradient>
     <linearGradient id="gradSoft" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="${sStart}" />
-      <stop offset="100%" stop-color="${sEnd}" />
+      <stop offset="0%" stop-color="${sTop}" />
+      <stop offset="100%" stop-color="${sBottom}" />
     </linearGradient>
-    <linearGradient id="gradHighlight" x1="0%" y1="50%" x2="100%" y2="50%">
-      <stop offset="0%" stop-color="${hStart}" />
-      <stop offset="50%" stop-color="${hMid}" />
-      <stop offset="100%" stop-color="${hEnd}" />
+    <linearGradient id="gradHighlight" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="${hTop}" />
+      <stop offset="100%" stop-color="${hBottom}" />
     </linearGradient>
+    <filter id="nodeShadow" x="-20%" y="-25%" width="140%" height="160%">
+      <feDropShadow dx="0" dy="1.4" stdDeviation="1.6" flood-color="#0f172a" flood-opacity="0.16" />
+    </filter>
   </defs>
   <style>
-    .org-line { stroke: #1e293b; stroke-width: 1.5; fill: none; stroke-linecap: round; }
+    .org-line { stroke: #94a3b8; stroke-width: 1.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
     .org-label { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-weight: 700; fill: #0f172a; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-    .org-subtitle { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; fill: #334155; font-weight: 500; text-anchor: middle; pointer-events: none; }
-    .org-subtitle-vacancy { fill: #b91c1c; font-weight: 700; }
-    .org-badge { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; fill: #0f172a; font-weight: 700; text-anchor: end; pointer-events: none; }
-    .node-vacancy .node-rect { stroke: #b91c1c; stroke-width: 1.2; }
-    .org-collapse-circle { fill: #0369a1; stroke: #ffffff; stroke-width: 1; }
+    .org-subtitle { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; fill: #475569; font-weight: 500; text-anchor: middle; pointer-events: none; }
+    .org-subtitle-vacancy { fill: #be123c; font-weight: 700; }
+    .org-badge { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; fill: #334155; font-weight: 700; text-anchor: end; pointer-events: none; }
+    .node-vacancy .node-rect { stroke: #e11d48; stroke-width: 1.4; }
+    .org-collapse-circle { fill: #4f46e5; stroke: #ffffff; stroke-width: 1.5; }
     .org-collapse-text { font-family: 'Inter', 'Segoe UI', Arial, sans-serif; font-weight: 700; fill: #ffffff; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
   </style>`;
 }
@@ -90,14 +118,22 @@ interface NodePaint {
 }
 
 function resolveNodePaint(node: PositionedNode, highlightColor: string): NodePaint {
-  if (node.style === 'soft') return { fillUrl: 'url(#gradSoft)', strokeAttr: '' };
+  if (node.style === 'soft') {
+    return {
+      fillUrl: 'url(#gradSoft)',
+      strokeAttr: 'stroke="rgba(15,23,42,0.10)" stroke-width="1"',
+    };
+  }
   if (node.style === 'highlight') {
     return {
       fillUrl: 'url(#gradHighlight)',
       strokeAttr: `stroke="${highlightColor}" stroke-width="1.5"`,
     };
   }
-  return { fillUrl: 'url(#gradPrimary)', strokeAttr: '' };
+  return {
+    fillUrl: 'url(#gradPrimary)',
+    strokeAttr: 'stroke="rgba(15,23,42,0.10)" stroke-width="1"',
+  };
 }
 
 function buildStaffingTags(
@@ -170,8 +206,12 @@ function createNodeBoxSvg(
     .join('');
   const { subtitleTag, badgeTag } = buildStaffingTags(node, x, y, staffing);
 
+  const accentInset = isStaff ? 8 : 12;
+  const accentY = y + 4.5;
+  const accentBar = `<rect class="node-accent" x="${x + accentInset}" y="${accentY}" width="${Math.max(node.width - accentInset * 2, 0)}" height="2.6" rx="1.3" ry="1.3" fill="${highlightColor}" opacity="0.9" />`;
+
   const selectionRing = isSelected
-    ? `<rect class="selection-ring" x="${x - 2}" y="${y - 2}" width="${node.width + 4}" height="${node.height + 4}" rx="8" ry="8" fill="none" stroke="#0369a1" stroke-width="2.5" />`
+    ? `<rect class="selection-ring" x="${x - 2}" y="${y - 2}" width="${node.width + 4}" height="${node.height + 4}" rx="14" ry="14" fill="none" stroke="#4f46e5" stroke-width="2.5" />`
     : '';
 
   const hiddenDescendants = node.hiddenDescendants ?? 0;
@@ -188,7 +228,8 @@ function createNodeBoxSvg(
     .join(' ');
 
   return `<g class="${nodeClasses}" data-node-id="${escapeXml(node.id)}" tabindex="0" role="button" aria-label="${escapeXml(ariaLabel)}">
-    <rect class="node-rect" x="${x}" y="${y}" width="${node.width}" height="${node.height}" rx="6" ry="6" fill="${fillUrl}" ${strokeAttr} />
+    <rect class="node-rect" x="${x}" y="${y}" width="${node.width}" height="${node.height}" rx="11" ry="11" fill="${fillUrl}" ${strokeAttr} filter="url(#nodeShadow)" />
+    ${accentBar}
     ${selectionRing}
     ${textTags}${subtitleTag}${badgeTag}${collapseMarker}
   </g>`;
@@ -206,25 +247,33 @@ function drawNodeRecursive(
   highlightColor: string,
 ): void {
   const parentBottomY = node.y + BOX_H;
+  const manual = groupHasManualPositions(node);
 
   if (node.lineChildren.length > 0) {
-    const firstChild = node.lineChildren[0]!;
-    const lastChild = node.lineChildren[node.lineChildren.length - 1]!;
-    const busY = firstChild.y - BUS_OFFSET;
-    buffers.lines.push(
-      `<line class="org-line" x1="${node.x}" y1="${parentBottomY}" x2="${node.x}" y2="${busY}" />`,
-    );
-    if (node.lineChildren.length > 1) {
+    if (manual) {
+      for (const child of node.lineChildren) {
+        const curve = computeManualCurve(node, child);
+        buffers.lines.push(`<path class="org-line" d="${connectorCurveToPath(curve)}" />`);
+      }
+    } else {
+      const firstChild = node.lineChildren[0]!;
+      const lastChild = node.lineChildren[node.lineChildren.length - 1]!;
+      const busY = firstChild.y - BUS_OFFSET;
       buffers.lines.push(
-        `<line class="org-line" x1="${firstChild.x}" y1="${busY}" x2="${lastChild.x}" y2="${busY}" />`,
+        `<line class="org-line" x1="${node.x}" y1="${parentBottomY}" x2="${node.x}" y2="${busY}" />`,
       );
+      if (node.lineChildren.length > 1) {
+        buffers.lines.push(
+          `<line class="org-line" x1="${firstChild.x}" y1="${busY}" x2="${lastChild.x}" y2="${busY}" />`,
+        );
+      }
+      for (const child of node.lineChildren) {
+        buffers.lines.push(
+          `<line class="org-line" x1="${child.x}" y1="${busY}" x2="${child.x}" y2="${child.y}" />`,
+        );
+      }
     }
-    for (const child of node.lineChildren) {
-      buffers.lines.push(
-        `<line class="org-line" x1="${child.x}" y1="${busY}" x2="${child.x}" y2="${child.y}" />`,
-      );
-    }
-  } else if (node.staffChildren.length > 0) {
+  } else if (node.staffChildren.length > 0 && !manual) {
     const lastStaff = node.staffChildren[node.staffChildren.length - 1]!;
     const endTrunkY = lastStaff.y + STAFF_H / 2;
     buffers.lines.push(
@@ -233,11 +282,16 @@ function drawNodeRecursive(
   }
 
   for (const staff of node.staffChildren) {
-    const midY = staff.y + STAFF_H / 2;
-    const staffLeftX = staff.x - STAFF_W / 2;
-    buffers.lines.push(
-      `<line class="org-line" x1="${node.x}" y1="${midY}" x2="${staffLeftX}" y2="${midY}" />`,
-    );
+    if (manual) {
+      const curve = computeManualCurve(node, staff);
+      buffers.lines.push(`<path class="org-line" d="${connectorCurveToPath(curve)}" />`);
+    } else {
+      const midY = staff.y + STAFF_H / 2;
+      const staffLeftX = staff.x - STAFF_W / 2;
+      buffers.lines.push(
+        `<line class="org-line" x1="${node.x}" y1="${midY}" x2="${staffLeftX}" y2="${midY}" />`,
+      );
+    }
     buffers.nodes.push(createNodeBoxSvg(staff, true, selectedNodeId, highlightColor));
   }
 
@@ -260,7 +314,7 @@ export function buildOrgChartSvgParts(
   const selectedNodeId = options.standalone ? null : (options.selectedNodeId ?? null);
   const highlightStroke =
     theme.highlightColor.toLowerCase() === DEFAULT_COMPANY_THEME.highlightColor
-      ? '#0284c7'
+      ? '#4f46e5'
       : theme.highlightColor;
 
   const buffers: LayerBuffers = { lines: [], nodes: [] };

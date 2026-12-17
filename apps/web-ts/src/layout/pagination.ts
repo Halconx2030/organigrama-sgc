@@ -34,6 +34,10 @@ function splitNode(node: OrgNode, capacity: PageCapacity): OrgNode[] {
     title: node.title,
     style: node.style,
     type: node.type,
+    ...(node.holder !== undefined ? { holder: node.holder } : {}),
+    ...(node.positions !== undefined ? { positions: node.positions } : {}),
+    ...(node.vacancies !== undefined ? { vacancies: node.vacancies } : {}),
+    ...(node.position !== undefined ? { position: node.position } : {}),
     children: staffChildren,
   };
 

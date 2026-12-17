@@ -17,27 +17,24 @@ function buildBackupRow(
   onRestore: () => void,
 ): HTMLElement {
   const card = document.createElement('div');
-  card.className =
-    'flex items-center justify-between gap-2 p-2 rounded border border-slate-200 bg-slate-50';
+  card.className = 'backup-card';
 
   const label = document.createElement('div');
-  label.className = 'text-[11px] text-slate-700 min-w-0';
+  label.className = 'backup-meta';
   label.textContent = `${backup.createdAt} · ${backup.reason} · ${backupSizeKb(backup)} KB`;
 
   const actions = document.createElement('div');
-  actions.className = 'flex items-center gap-1.5 shrink-0';
+  actions.className = 'backup-actions';
 
   const downloadBtn = document.createElement('button');
   downloadBtn.type = 'button';
-  downloadBtn.className =
-    'px-2 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded font-semibold';
+  downloadBtn.className = 'btn btn-accent-soft btn-xs';
   downloadBtn.textContent = 'Descargar';
   downloadBtn.addEventListener('click', onDownload);
 
   const restoreBtn = document.createElement('button');
   restoreBtn.type = 'button';
-  restoreBtn.className =
-    'px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded font-semibold';
+  restoreBtn.className = 'btn btn-warning-soft btn-xs';
   restoreBtn.textContent = 'Restaurar';
   restoreBtn.addEventListener('click', onRestore);
 
@@ -112,7 +109,7 @@ export class BackupsModalController {
     container.innerHTML = '';
     if (backups.length === 0) {
       const empty = document.createElement('p');
-      empty.className = 'text-xs text-slate-600';
+      empty.className = 'empty-list-text';
       empty.textContent = 'Aún no hay respaldos automáticos.';
       container.appendChild(empty);
       return;

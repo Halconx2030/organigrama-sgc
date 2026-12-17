@@ -113,7 +113,7 @@ export class SearchBoxController {
     results.classList.remove('hidden');
     if (this.matches.length === 0) {
       const emptyItem = document.createElement('li');
-      emptyItem.className = 'px-2 py-1.5 text-[11px] text-slate-500';
+      emptyItem.className = 'search-empty';
       emptyItem.textContent = 'Sin resultados';
       results.appendChild(emptyItem);
       return;
@@ -123,16 +123,15 @@ export class SearchBoxController {
       const item = document.createElement('li');
       const button = document.createElement('button');
       button.type = 'button';
-      button.className =
-        'w-full text-left px-2 py-1.5 rounded hover:bg-sky-50 focus:bg-sky-50 outline-none transition';
+      button.className = 'search-hit';
       button.setAttribute('data-search-node-id', match.nodeId);
 
       const title = document.createElement('span');
-      title.className = 'block text-[11px] font-semibold text-slate-800';
+      title.className = 'search-hit-title';
       title.textContent = match.title;
 
       const route = document.createElement('span');
-      route.className = 'block text-[10px] text-slate-500 truncate';
+      route.className = 'search-hit-route';
       route.textContent = match.path.join(' › ');
 
       button.appendChild(title);

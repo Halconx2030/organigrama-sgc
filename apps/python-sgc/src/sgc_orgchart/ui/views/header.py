@@ -206,6 +206,7 @@ def _render_view_menu(
     on_expand_all: Callable[[], None] | None = None,
     on_collapse_all: Callable[[], None] | None = None,
     on_open_revisions: Callable[[], None] | None = None,
+    on_reset_positions: Callable[[], None] | None = None,
 ) -> ui.label:
     def zoom_out() -> None:
         _run_refresh(
@@ -269,6 +270,11 @@ def _render_view_menu(
                     "Colapsar todo",
                     on_click=_menu_action(ver_menu, on_collapse_all),
                 ).props("dense flat no-caps align=left").classes("w-full")
+            if on_reset_positions is not None:
+                ui.button(
+                    "Restablecer posiciones",
+                    on_click=_menu_action(ver_menu, on_reset_positions),
+                ).props("dense flat no-caps align=left").classes("w-full")
     return zoom_label
 
 
@@ -280,6 +286,7 @@ def _render_header_actions(
     on_expand_all: Callable[[], None] | None = None,
     on_collapse_all: Callable[[], None] | None = None,
     on_open_revisions: Callable[[], None] | None = None,
+    on_reset_positions: Callable[[], None] | None = None,
 ) -> ui.label:
     with ui.row().classes("items-center gap-1.5 flex-wrap min-w-0"):
         ui.button(
@@ -306,6 +313,7 @@ def _render_header_actions(
             on_expand_all,
             on_collapse_all,
             on_open_revisions,
+            on_reset_positions,
         )
 
 

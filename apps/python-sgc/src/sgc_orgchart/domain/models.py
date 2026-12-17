@@ -10,6 +10,15 @@ NodeStyle = Literal["primary", "highlight", "soft"]
 RelationType = Literal["line", "staff"]
 
 
+class NodePosition(BaseModel):
+    """Posición manual de un cargo en coordenadas del organigrama (centro X, borde superior Y)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    x: float = Field(allow_inf_nan=False)
+    y: float = Field(allow_inf_nan=False)
+
+
 class OrgNode(BaseModel):
     """Nodo jerárquico inmutable de un organigrama."""
 
@@ -23,6 +32,7 @@ class OrgNode(BaseModel):
     holder: str | None = Field(default=None, max_length=120)
     positions: int | None = Field(default=None, ge=0)
     vacancies: int | None = Field(default=None, ge=0)
+    position: NodePosition | None = None
 
     @model_validator(mode="after")
     def _validate_staffing(self) -> OrgNode:

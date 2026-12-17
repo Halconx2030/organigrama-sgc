@@ -1,5 +1,6 @@
 import type {
   NodeLookupResult,
+  NodePosition,
   NodeStyle,
   OrgNode,
   RelationType,
@@ -108,9 +109,10 @@ export function reparentNode(tree: OrgNode, nodeId: string, newParentId: string)
   }
 
   const detachedTree = removeNodeRecursive(tree, nodeId);
+  const cleanNode = clearNodePositions(source.node);
   const nextTree = mapTree(detachedTree, (current) =>
     current.id === newParentId
-      ? { ...current, children: [...current.children, source.node] }
+      ? { ...current, children: [...current.children, cleanNode] }
       : current,
   );
   return { ok: true, tree: nextTree, affectedNodeId: nodeId };
@@ -158,6 +160,76 @@ export function deleteNode(tree: OrgNode, nodeId: string): TreeOperationResult {
   }
   const nextTree = removeNodeRecursive(tree, nodeId);
   return { ok: true, tree: nextTree, affectedNodeId: found.parent.id };
+}
+
+function roundPositionCoordinate(value: number): number {
+  const rounded = Math.round(value * 100) / 100;
+  return Object.is(rounded, -0) ? 0 : rounded;
+}
+
+/**
+ * Quita las posiciones manuales de todo un subárbol para que vuelva al layout automático.
+ */
+export function clearNodePositions(node: OrgNode): OrgNode {
+  return mapTree(node, (current) => {
+    if (current.position === undefined) return current;
+    const rest = { ...current };
+    delete rest.position;
+    return rest;
+  });
+}
+
+/**
+ * Fija una posición manual (centro X y borde superior Y) para un nodo del organigrama.
+ */
+export function setNodePosition(
+  tree: OrgNode,
+  nodeId: string,
+  position: NodePosition | null,
+): TreeOperationResult {
+  const found = findNodeAndParent(nodeId, tree);
+  if (!found) {
+    return { ok: false, reason: 'Cargo no encontrado.' };
+  }
+  if (position === null) {
+    const cleanTree = mapTree(tree, (current) => {
+      if (current.id !== nodeId || current.position === undefined) return current;
+      const rest = { ...current };
+      delete rest.position;
+      return rest;
+    });
+    return { ok: true, tree: cleanTree, affectedNodeId: nodeId };
+  }
+  if (
+    typeof position.x !== 'number' ||
+    typeof position.y !== 'number' ||
+    !Number.isFinite(position.x) ||
+    !Number.isFinite(position.y)
+  ) {
+    return { ok: false, reason: 'La posición debe tener coordenadas numéricas finitas.' };
+  }
+  const nextPosition: NodePosition = {
+    x: roundPositionCoordinate(position.x),
+    y: roundPositionCoordinate(position.y),
+  };
+  const nextNode: OrgNode = { ...found.node, position: nextPosition };
+  const nextTree = mapTree(tree, (current) => (current.id === nodeId ? nextNode : current));
+  return { ok: true, tree: nextTree, affectedNodeId: nodeId };
+}
+
+/**
+ * Elimina todas las posiciones manuales del árbol para restablecer el auto-layout.
+ */
+export function clearAllNodePositions(tree: OrgNode): OrgNode {
+  return clearNodePositions(tree);
+}
+
+/**
+ * Indica si algún nodo del árbol conserva una posición manual.
+ */
+export function treeHasManualPositions(node: OrgNode): boolean {
+  if (node.position !== undefined) return true;
+  return node.children.some((child) => treeHasManualPositions(child));
 }
 
 export interface NodePatch {
@@ -213,6 +285,7 @@ function buildPatchedNode(
     ...(staffing.holder !== undefined ? { holder: staffing.holder } : {}),
     ...(staffing.positions !== undefined ? { positions: staffing.positions } : {}),
     ...(staffing.vacancies !== undefined ? { vacancies: staffing.vacancies } : {}),
+    ...(node.position !== undefined ? { position: node.position } : {}),
     children: node.children,
   };
 }

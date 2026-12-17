@@ -20,6 +20,7 @@ from sgc_orgchart.domain import (
     RelationType,
     UnsetType,
     add_child_node,
+    clear_all_positions,
     create_chart,
     create_chart_from_template,
     create_company,
@@ -34,8 +35,10 @@ from sgc_orgchart.domain import (
     move_sibling,
     rename_chart,
     reparent_node,
+    set_node_position,
     switch_chart,
     switch_company,
+    tree_has_manual_positions,
     update_active_chart_content,
     update_company,
     update_node,
@@ -197,6 +200,25 @@ class OrgChartWorkspaceService:
         with self._lock:
             chart = self.active_chart
             next_tree = move_sibling(chart.orgTree, self._selected_node_id, direction)
+            self._push_snapshot()
+            return self._commit_chart_change(next_tree, chart.docMeta)
+
+    def move_node_position(self, node_id: str, x: float, y: float) -> OrgChartEntry:
+        """Guarda una posición manual (centro X, borde superior Y) para un nodo."""
+        with self._lock:
+            chart = self.active_chart
+            next_tree = set_node_position(chart.orgTree, node_id, x, y)
+            self._push_snapshot()
+            self._selected_node_id = node_id
+            return self._commit_chart_change(next_tree, chart.docMeta)
+
+    def reset_node_positions(self) -> OrgChartEntry:
+        """Elimina todas las posiciones manuales para volver al auto-layout."""
+        with self._lock:
+            chart = self.active_chart
+            if not tree_has_manual_positions(chart.orgTree):
+                return chart
+            next_tree = clear_all_positions(chart.orgTree)
             self._push_snapshot()
             return self._commit_chart_change(next_tree, chart.docMeta)
 

@@ -2,6 +2,7 @@ import {
   DEFAULT_META,
   DEFAULT_ORG_DATA,
   addChildNode,
+  clearAllNodePositions,
   cloneDeep,
   createChart,
   createChartFromTemplate,
@@ -19,8 +20,10 @@ import {
   moveSibling,
   renameChart,
   reparentNode,
+  setNodePosition,
   switchChart,
   switchCompany,
+  treeHasManualPositions,
   updateActiveChartContent,
   updateCompany,
   updateNode,
@@ -324,6 +327,34 @@ export class WorkspaceStore {
       ok: true,
       message: `"${source?.node.title ?? ''}" reasignado a "${target?.node.title ?? ''}"`,
     };
+  }
+
+  public moveNodePosition(nodeId: string, x: number, y: number): ActionFeedback {
+    const chart = getActiveChart(this.workspace);
+    const result = setNodePosition(chart.orgTree, nodeId, { x, y });
+    if (!result.ok) {
+      return { ok: false, message: result.reason };
+    }
+    this.pushCurrentSnapshot();
+    this.workspace = updateActiveChartContent(this.workspace, result.tree, chart.docMeta);
+    this.selectedNodeId = nodeId;
+    this.commitAndNotify();
+    return { ok: true };
+  }
+
+  public resetManualPositions(): ActionFeedback {
+    const chart = getActiveChart(this.workspace);
+    if (!treeHasManualPositions(chart.orgTree)) {
+      return { ok: false, message: 'No hay posiciones manuales para restablecer.' };
+    }
+    this.pushCurrentSnapshot();
+    this.workspace = updateActiveChartContent(
+      this.workspace,
+      clearAllNodePositions(chart.orgTree),
+      chart.docMeta,
+    );
+    this.commitAndNotify();
+    return { ok: true, message: 'Posiciones restablecidas' };
   }
 
   public addChild(relationType: RelationType): ActionFeedback {

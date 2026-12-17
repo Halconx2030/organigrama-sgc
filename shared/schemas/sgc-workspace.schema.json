@@ -48,6 +48,15 @@
         "holder": { "type": "string", "maxLength": 120 },
         "positions": { "type": "integer", "minimum": 0 },
         "vacancies": { "type": "integer", "minimum": 0 },
+        "position": {
+          "type": "object",
+          "required": ["x", "y"],
+          "additionalProperties": false,
+          "properties": {
+            "x": { "type": "number" },
+            "y": { "type": "number" }
+          }
+        },
         "children": {
           "type": "array",
           "items": { "$ref": "#/$defs/OrgNode" }

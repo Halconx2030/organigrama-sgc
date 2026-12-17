@@ -6,8 +6,61 @@ interface DragState {
   readonly nodeId: string;
   readonly startX: number;
   readonly startY: number;
+  readonly initialCenterX: number;
+  readonly initialTopY: number;
   active: boolean;
+  shiftActive: boolean;
   targetId: string | null;
+}
+
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+function readSvgPointScale(svg: Element): Point {
+  const parsed = parseViewBoxAttribute(svg.getAttribute('viewBox'));
+  const rect = svg.getBoundingClientRect();
+  if (!parsed || rect.width <= 0 || rect.height <= 0) return { x: 1, y: 1 };
+  const scale = Math.max(parsed.width / rect.width, parsed.height / rect.height);
+  return Number.isFinite(scale) && scale > 0 ? { x: scale, y: scale } : { x: 1, y: 1 };
+}
+
+function parseViewBoxAttribute(value: string | null): { width: number; height: number } | null {
+  if (!value) return null;
+  const parts = value.trim().split(/[\s,]+/).map(Number);
+  if (parts.length !== 4 || parts.some((part) => !Number.isFinite(part))) return null;
+  const width = parts[2]!;
+  const height = parts[3]!;
+  if (width <= 0 || height <= 0) return null;
+  return { width, height };
+}
+
+function clientDeltaToSvg(svg: Element, dx: number, dy: number): Point {
+  const scale = readSvgPointScale(svg);
+  return { x: dx * scale.x, y: dy * scale.y };
+}
+
+function readNodeRect(group: Element): { left: number; top: number; width: number; height: number } | null {
+  const rect = group.querySelector('.node-rect');
+  if (!rect) return null;
+  const left = Number(rect.getAttribute('x'));
+  const top = Number(rect.getAttribute('y'));
+  const width = Number(rect.getAttribute('width'));
+  const height = Number(rect.getAttribute('height'));
+  if (![left, top, width, height].every((value) => Number.isFinite(value))) return null;
+  return { left, top, width, height };
+}
+
+function clearPreview(svg: Element): void {
+  svg.querySelectorAll('.node-dragging, .node-drop-target').forEach((el) => {
+    el.classList.remove('node-dragging', 'node-drop-target');
+    el.removeAttribute('transform');
+  });
+}
+
+function clearDropTargets(svg: Element): void {
+  svg.querySelectorAll('.node-drop-target').forEach((el) => el.classList.remove('node-drop-target'));
 }
 
 function activateDragIfMoved(
@@ -19,14 +72,42 @@ function activateDragIfMoved(
 ): boolean {
   if (dragState.active) return true;
   if (Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) < 8) return false;
-  if (dragState.nodeId === tree.id) return false;
 
   dragState.active = true;
   const found = findNodeAndParent(dragState.nodeId, tree);
-  ghost.textContent = found ? found.node.title : 'MOVIENDO CARGO';
+  ghost.textContent = found
+    ? `${found.node.title} · Shift para reasignar`
+    : 'MOVIENDO CARGO · Shift para reasignar';
   ghost.classList.remove('hidden');
   svg.querySelector(`[data-node-id="${CSS.escape(dragState.nodeId)}"]`)?.classList.add('node-dragging');
   return true;
+}
+
+function updateFreePreview(
+  dragState: DragState,
+  e: PointerEvent,
+  svg: Element,
+): void {
+  const group = svg.querySelector(`[data-node-id="${CSS.escape(dragState.nodeId)}"]`);
+  if (!group || dragState.shiftActive) {
+    group?.removeAttribute('transform');
+    return;
+  }
+  const delta = clientDeltaToSvg(svg, e.clientX - dragState.startX, e.clientY - dragState.startY);
+  group.setAttribute('transform', `translate(${delta.x} ${delta.y})`);
+}
+
+function canAssignToTarget(
+  nodeId: string,
+  candidateId: string,
+  tree: ReturnType<WorkspaceStore['getSnapshot']>['activeChart']['orgTree'],
+): boolean {
+  const source = findNodeAndParent(nodeId, tree);
+  const target = findNodeAndParent(candidateId, tree);
+  if (!source?.parent || !target) return false;
+  if (target.node.type === 'staff') return false;
+  if (target.node.id === source.parent.id) return false;
+  return !isDescendant(source.node, candidateId);
 }
 
 function resolveDropTarget(
@@ -35,18 +116,16 @@ function resolveDropTarget(
   tree: ReturnType<WorkspaceStore['getSnapshot']>['activeChart']['orgTree'],
   svg: Element,
 ): void {
-  svg.querySelectorAll('.node-drop-target').forEach((el) => el.classList.remove('node-drop-target'));
+  clearDropTargets(svg);
+  dragState.targetId = null;
+  if (!e.shiftKey) return;
+
   const targetGroup = document.elementFromPoint(e.clientX, e.clientY)?.closest('.node-group') ?? null;
   const candidateId = targetGroup?.getAttribute('data-node-id') ?? null;
-  dragState.targetId = null;
-
   if (!candidateId || candidateId === dragState.nodeId) return;
-  const source = findNodeAndParent(dragState.nodeId, tree);
-  const target = findNodeAndParent(candidateId, tree);
-  if (source && target && target.node.type !== 'staff' && !isDescendant(source.node, candidateId)) {
-    targetGroup?.classList.add('node-drop-target');
-    dragState.targetId = candidateId;
-  }
+  if (!canAssignToTarget(dragState.nodeId, candidateId, tree)) return;
+  targetGroup?.classList.add('node-drop-target');
+  dragState.targetId = candidateId;
 }
 
 function isEditableElement(element: EventTarget | null): boolean {
@@ -163,42 +242,67 @@ export function setupSvgInteractions(store: WorkspaceStore): void {
 
   svg.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
-    const nodeId = (e.target as Element | null)?.closest('.node-group')?.getAttribute('data-node-id');
-    if (nodeId) {
-      dragState = { nodeId, startX: e.clientX, startY: e.clientY, active: false, targetId: null };
-    }
+    const group = (e.target as Element | null)?.closest('.node-group');
+    const nodeId = group?.getAttribute('data-node-id');
+    if (!nodeId || !group) return;
+    const box = readNodeRect(group);
+    if (!box) return;
+    dragState = {
+      nodeId,
+      startX: e.clientX,
+      startY: e.clientY,
+      initialCenterX: box.left + box.width / 2,
+      initialTopY: box.top,
+      active: false,
+      shiftActive: e.shiftKey,
+      targetId: null,
+    };
   });
 
   window.addEventListener('pointermove', (e) => {
     if (!dragState) return;
     const tree = store.getSnapshot().activeChart.orgTree;
-    if (!activateDragIfMoved(dragState, e, tree, svg, ghost)) {
-      if (dragState.nodeId === tree.id) dragState = null;
-      return;
-    }
+    if (!activateDragIfMoved(dragState, e, tree, svg, ghost)) return;
+    dragState.shiftActive = e.shiftKey;
     ghost.style.left = `${e.clientX + 12}px`;
     ghost.style.top = `${e.clientY + 12}px`;
+    updateFreePreview(dragState, e, svg);
     resolveDropTarget(e, dragState, tree, svg);
   });
 
-  const finishDrag = (): void => {
+  const finishDrag = (event: PointerEvent): void => {
     if (!dragState) return;
     const current = dragState;
     dragState = null;
 
     ghost.classList.add('hidden');
-    svg.querySelectorAll('.node-dragging, .node-drop-target').forEach((el) => {
-      el.classList.remove('node-dragging', 'node-drop-target');
-    });
+    clearPreview(svg);
 
     if (!current.active) {
       store.selectNode(current.nodeId);
       return;
     }
-    if (current.targetId) {
-      const res = store.reparent(current.nodeId, current.targetId);
-      if (res.message) showToast(res.message);
+
+    const shiftHeld = event.shiftKey;
+    if (shiftHeld) {
+      if (current.targetId) {
+        const res = store.reparent(current.nodeId, current.targetId);
+        if (res.message) showToast(res.message);
+      }
+      return;
     }
+
+    const delta = clientDeltaToSvg(
+      svg,
+      event.clientX - current.startX,
+      event.clientY - current.startY,
+    );
+    const res = store.moveNodePosition(
+      current.nodeId,
+      current.initialCenterX + delta.x,
+      current.initialTopY + delta.y,
+    );
+    if (!res.ok && res.message) showToast(res.message);
   };
 
   window.addEventListener('pointerup', finishDrag);

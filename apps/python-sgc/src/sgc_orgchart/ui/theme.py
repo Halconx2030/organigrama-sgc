@@ -48,8 +48,20 @@ A4_CSS = """
   background-color: #e2e8f0;
   font-weight: 700;
 }
-.node-group { cursor: pointer; transition: opacity 0.15s ease; outline: none; }
+.node-group { cursor: grab; transition: opacity 0.15s ease; outline: none; }
+.node-group:active { cursor: grabbing; }
 .node-group:hover .node-rect { filter: brightness(0.96); }
+.node-group.node-dragging {
+  opacity: 0.78;
+  cursor: grabbing;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 8px rgba(2, 132, 199, 0.35));
+}
+.node-group.node-drop-target .node-rect {
+  stroke: #0284c7;
+  stroke-width: 2.2;
+  filter: brightness(1.03) drop-shadow(0 0 6px rgba(2, 132, 199, 0.45));
+}
 .selection-ring { pointer-events: none; }
 @media print {
   @page { size: A4 landscape; margin: 0; }

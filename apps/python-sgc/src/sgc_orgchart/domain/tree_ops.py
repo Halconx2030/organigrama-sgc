@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -13,7 +14,7 @@ from .exceptions import (
     StaffCannotHaveChildrenError,
     ValidationError,
 )
-from .models import NodeStyle, OrgNode, RelationType
+from .models import NodePosition, NodeStyle, OrgNode, RelationType
 
 
 class UnsetType:
@@ -111,14 +112,65 @@ def reparent_node(tree: OrgNode, node_id: str, new_parent_id: str) -> OrgNode:
         raise CycleDetectedError("No se puede mover un cargo dentro de su propia rama.")
 
     detached = _remove_node_recursive(tree, node_id)
+    clean_node = clear_positions(source.node)
     return _map_tree(
         detached,
         lambda curr: (
-            curr.model_copy(update={"children": (*curr.children, source.node)})
+            curr.model_copy(update={"children": (*curr.children, clean_node)})
             if curr.id == new_parent_id
             else curr
         ),
     )
+
+
+def clear_positions(node: OrgNode) -> OrgNode:
+    """Quita las posiciones manuales de todo un subárbol para volver al auto-layout."""
+    return _map_tree(
+        node,
+        lambda curr: (
+            curr.model_copy(update={"position": None}) if curr.position is not None else curr
+        ),
+    )
+
+
+def tree_has_manual_positions(node: OrgNode) -> bool:
+    """Indica si algún nodo del árbol conserva una posición manual."""
+    if node.position is not None:
+        return True
+    return any(tree_has_manual_positions(child) for child in node.children)
+
+
+def _round_coordinate(value: float) -> float:
+    rounded = round(value * 100.0) / 100.0
+    return 0.0 if rounded == 0 else rounded
+
+
+def set_node_position(tree: OrgNode, node_id: str, x: float, y: float) -> OrgNode:
+    """Fija una posición manual (centro X y borde superior Y) para un nodo."""
+    found = find_node_and_parent(node_id, tree)
+    if found is None:
+        raise EntityNotFoundError("Cargo no encontrado.")
+    if (
+        isinstance(x, bool)
+        or isinstance(y, bool)
+        or not isinstance(x, (int, float))
+        or not isinstance(y, (int, float))
+        or not math.isfinite(float(x))
+        or not math.isfinite(float(y))
+    ):
+        raise ValidationError("La posición debe tener coordenadas numéricas finitas.")
+    next_position = NodePosition(x=_round_coordinate(float(x)), y=_round_coordinate(float(y)))
+    return _map_tree(
+        tree,
+        lambda curr: (
+            curr.model_copy(update={"position": next_position}) if curr.id == node_id else curr
+        ),
+    )
+
+
+def clear_all_positions(tree: OrgNode) -> OrgNode:
+    """Elimina todas las posiciones manuales del árbol para restablecer el auto-layout."""
+    return clear_positions(tree)
 
 
 def add_child_node(

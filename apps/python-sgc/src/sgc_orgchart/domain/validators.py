@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Mapping
 
@@ -9,6 +10,7 @@ from .defaults import DEFAULT_COMPANY_THEME, DEFAULT_META
 from .models import (
     CompanyTheme,
     DocumentMeta,
+    NodePosition,
     NodeStyle,
     OrgNode,
     RelationType,
@@ -97,6 +99,23 @@ def _safe_non_negative_int(raw: object) -> int | None:
     return None
 
 
+def _safe_position(raw: object) -> NodePosition | None:
+    if not isinstance(raw, Mapping):
+        return None
+    x = raw.get("x")
+    y = raw.get("y")
+    if (
+        isinstance(x, bool)
+        or isinstance(y, bool)
+        or not isinstance(x, (int, float))
+        or not isinstance(y, (int, float))
+        or not math.isfinite(float(x))
+        or not math.isfinite(float(y))
+    ):
+        return None
+    return NodePosition(x=float(x), y=float(y))
+
+
 def _sanitize_node(raw: object, is_root: bool, seen_ids: set[str]) -> OrgNode | None:
     if not isinstance(raw, Mapping):
         return None
@@ -143,6 +162,7 @@ def _sanitize_node(raw: object, is_root: bool, seen_ids: set[str]) -> OrgNode | 
         )
 
     safe_holder = _safe_holder(raw.get("holder"))
+    safe_position = _safe_position(raw.get("position"))
     safe_positions = _safe_non_negative_int(raw.get("positions"))
     safe_vacancies = _safe_non_negative_int(raw.get("vacancies"))
     if safe_vacancies is not None:
@@ -157,6 +177,7 @@ def _sanitize_node(raw: object, is_root: bool, seen_ids: set[str]) -> OrgNode | 
         holder=safe_holder,
         positions=safe_positions,
         vacancies=safe_vacancies,
+        position=safe_position,
     )
 
 

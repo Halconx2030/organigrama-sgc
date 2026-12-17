@@ -26,7 +26,7 @@ export function renderRevisionDiffSummary(container: HTMLElement, diff: TreeDiff
     appendSummaryRow(
       container,
       'Sin cambios estructurales entre la versión base y la actual.',
-      'text-xs text-slate-600',
+      'diff-row diff-none text-xs text-slate-600',
     );
     return;
   }
@@ -34,21 +34,25 @@ export function renderRevisionDiffSummary(container: HTMLElement, diff: TreeDiff
     appendSummaryRow(
       container,
       `Añadidos: ${diff.added.map((node) => node.title).join(', ')}`,
-      'text-xs font-medium text-emerald-700',
+      'diff-row diff-added text-xs font-medium text-emerald-700',
     );
   }
   if (diff.removed.length > 0) {
     appendSummaryRow(
       container,
       `Eliminados: ${diff.removed.map((node) => node.title).join(', ')}`,
-      'text-xs font-medium text-rose-700',
+      'diff-row diff-removed text-xs font-medium text-rose-700',
     );
   }
   if (diff.moved.length > 0) {
     const movedText = diff.moved
       .map((item) => `${item.id} (${item.fromParent ?? '—'} → ${item.toParent ?? '—'})`)
       .join(', ');
-    appendSummaryRow(container, `Movidos: ${movedText}`, 'text-xs font-medium text-amber-700');
+    appendSummaryRow(
+      container,
+      `Movidos: ${movedText}`,
+      'diff-row diff-moved text-xs font-medium text-amber-700',
+    );
   }
   if (diff.updated.length > 0) {
     const updatedText = diff.updated
@@ -57,7 +61,7 @@ export function renderRevisionDiffSummary(container: HTMLElement, diff: TreeDiff
     appendSummaryRow(
       container,
       `Modificados: ${updatedText}`,
-      'text-xs font-medium text-amber-700',
+      'diff-row diff-updated text-xs font-medium text-amber-700',
     );
   }
 }
@@ -131,7 +135,7 @@ export class RevisionsModalController {
       appendSummaryRow(
         container,
         'Aún no hay versiones guardadas para comparar.',
-        'text-xs text-slate-600',
+        'diff-row diff-none text-xs text-slate-600',
       );
       return;
     }

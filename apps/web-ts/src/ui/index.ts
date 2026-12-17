@@ -12,3 +12,6 @@ export * from './save-status.ts';
 export * from './onboarding.ts';
 export * from './revisions-modal.ts';
 export * from './backups-modal.ts';
+export * from './theme-toggle.ts';
+export * from './palette-toggle.ts';
+export * from './inspector-sidebar.ts';

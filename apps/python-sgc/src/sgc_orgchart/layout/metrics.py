@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 
-from sgc_orgchart.domain.models import NodeStyle, OrgNode, RelationType
+from sgc_orgchart.domain.models import NodePosition, NodeStyle, OrgNode, RelationType
 
 from .constants import (
     BOX_H,
@@ -61,6 +61,7 @@ class PositionedNode:
     vacancies: int | None = None
     collapsed: bool = False
     hidden_descendants: int = 0
+    position: NodePosition | None = None
 
 
 @dataclass(frozen=True)
@@ -151,11 +152,14 @@ def assign_coordinates(
     top_y: float = START_TOP_Y,
 ) -> PositionedNode:
     """Asigna coordenadas exactas centrando cada padre respecto a sus hijos de línea."""
-    x = left_x + metrics.left_extent
-    y = top_y
+    auto_x = left_x + metrics.left_extent
+    auto_y = top_y
+    source_position = metrics.source.position
+    x = source_position.x if source_position is not None else auto_x
+    y = source_position.y if source_position is not None else auto_y
 
-    cursor_x = x - metrics.parent_rel_x
-    next_top_y = top_y + metrics.vertical_span
+    cursor_x = auto_x - metrics.parent_rel_x
+    next_top_y = auto_y + metrics.vertical_span
     positioned_line: list[PositionedNode] = []
     for child in metrics.line_children:
         positioned_line.append(assign_coordinates(child, cursor_x, next_top_y))
@@ -167,8 +171,16 @@ def assign_coordinates(
             title=staff.title,
             style=staff.style,
             type=staff.type,
-            x=x + STAFF_GAP + STAFF_W / 2.0,
-            y=top_y + BOX_H + STAFF_TOP_OFFSET + idx * STAFF_V_STEP,
+            x=(
+                staff.position.x
+                if staff.position is not None
+                else auto_x + STAFF_GAP + STAFF_W / 2.0
+            ),
+            y=(
+                staff.position.y
+                if staff.position is not None
+                else auto_y + BOX_H + STAFF_TOP_OFFSET + idx * STAFF_V_STEP
+            ),
             width=STAFF_W,
             height=STAFF_H,
             line_children=(),
@@ -176,6 +188,7 @@ def assign_coordinates(
             holder=staff.holder,
             positions=staff.positions,
             vacancies=staff.vacancies,
+            position=staff.position,
         )
         for idx, staff in enumerate(metrics.staff_children)
     )
@@ -196,18 +209,21 @@ def assign_coordinates(
         vacancies=metrics.source.vacancies,
         collapsed=metrics.collapsed,
         hidden_descendants=metrics.hidden_descendants,
+        position=source_position,
     )
 
 
 def _scan_bounds(node: PositionedNode, bounds: list[float]) -> None:
     bounds[0] = min(bounds[0], node.x - BOX_W / 2.0 - 10.0)
     bounds[1] = max(bounds[1], node.x + BOX_W / 2.0 + 10.0)
-    bounds[2] = max(bounds[2], node.y + BOX_H + 14.0)
+    bounds[2] = min(bounds[2], node.y - 14.0)
+    bounds[3] = max(bounds[3], node.y + BOX_H + 14.0)
 
     for st in node.staff_children:
         bounds[0] = min(bounds[0], st.x - STAFF_W / 2.0 - 10.0)
         bounds[1] = max(bounds[1], st.x + STAFF_W / 2.0 + 10.0)
-        bounds[2] = max(bounds[2], st.y + STAFF_H + 14.0)
+        bounds[2] = min(bounds[2], st.y - 14.0)
+        bounds[3] = max(bounds[3], st.y + STAFF_H + 14.0)
 
     for child in node.line_children:
         _scan_bounds(child, bounds)
@@ -220,16 +236,17 @@ def compute_layout(
     """Calcula el layout completo y el viewBox ajustado sin recortes."""
     metrics = compute_subtree_metrics(org_tree, collapsed_ids)
     root = assign_coordinates(metrics, START_LEFT_X, START_TOP_Y)
-    bounds = [float("inf"), float("-inf"), float("-inf")]
+    bounds = [float("inf"), float("-inf"), float("inf"), float("-inf")]
     _scan_bounds(root, bounds)
-    min_x, max_x, max_y = bounds
+    min_x, max_x, min_y, max_y = bounds
+    vb_y = min(0.0, min_y - 10.0)
 
     return LayoutResult(
         root=root,
         view_box=ViewBox(
             x=min_x - 10.0,
-            y=0.0,
+            y=vb_y,
             width=max(MIN_VIEWBOX_W, max_x - min_x + 20.0),
-            height=max(MIN_VIEWBOX_H, max_y + 10.0),
+            height=max(MIN_VIEWBOX_H, max_y + 10.0 - vb_y),
         ),
     )

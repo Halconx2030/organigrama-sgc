@@ -1280,6 +1280,25 @@
         "title": "MultiCompanyWorkspace",
         "description": "Contrato raíz schemaVersion=2 compartido con Web TS."
       },
+      "NodePosition": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          }
+        },
+        "type": "object",
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "NodePosition",
+        "description": "Posición manual de un cargo en coordenadas del organigrama (centro X, borde superior Y)."
+      },
       "OrgChartEntry": {
         "properties": {
           "chartId": {
@@ -1389,6 +1408,16 @@
               }
             ],
             "title": "Vacancies"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodePosition"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -1473,6 +1502,16 @@
               }
             ],
             "title": "Vacancies"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NodePosition"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

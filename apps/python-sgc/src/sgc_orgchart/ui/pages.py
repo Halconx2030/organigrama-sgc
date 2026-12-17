@@ -6,9 +6,15 @@ en pruebas elimina módulos según `route.__module__`; la página debe pertenece
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from nicegui import ui as ui  # reexportado para pruebas que parchean ui.notify
 
-from sgc_orgchart.application.services import WorkspaceServiceContext
+from sgc_orgchart.application.services import (
+    OrgChartWorkspaceService,
+    WorkspaceServiceContext,
+)
+from sgc_orgchart.domain import tree_has_manual_positions
 
 from .a4_preview import build_a4_document_html
 from .collapse import (
@@ -16,6 +22,7 @@ from .collapse import (
     build_collapse_callbacks,
     expand_ancestors,
 )
+from .drag import DRAG_NODE_SCRIPT, on_svg_drag_node
 from .onboarding import EMPTY_STATE_TEXT, is_empty_tree, render_onboarding_card
 from .search import SEARCH_SHORTCUT_SCRIPT, render_search_box
 from .theme import A4_CSS
@@ -68,6 +75,19 @@ def _notify(message: str) -> None:
     ui.notify(message)
 
 
+def _reset_positions_action(
+    service: OrgChartWorkspaceService,
+    on_refresh: Callable[[], None],
+    notify: Callable[[str], None],
+) -> None:
+    """Restablece las posiciones manuales del organigrama activo con aviso."""
+    if not tree_has_manual_positions(service.active_chart.orgTree):
+        notify("No hay posiciones manuales para restablecer.")
+        return
+    if _run_refresh(service.reset_node_positions, on_refresh):
+        notify("Posiciones restablecidas")
+
+
 def register_pages(context: WorkspaceServiceContext) -> None:
     """Registra la página principal; cada cliente NiceGUI recibe su propio servicio."""
 
@@ -77,6 +97,7 @@ def register_pages(context: WorkspaceServiceContext) -> None:
         ui.add_head_html(f"<style>{A4_CSS}</style>")
         ui.add_head_html(SEARCH_SHORTCUT_SCRIPT)
         ui.add_head_html(COLLAPSE_SHORTCUT_SCRIPT)
+        ui.add_head_html(DRAG_NODE_SCRIPT)
         zoom_state = {"value": 0.85}
         collapsed_state: dict[str, frozenset[str]] = {"ids": frozenset()}
 
@@ -136,6 +157,13 @@ def register_pages(context: WorkspaceServiceContext) -> None:
             "sgc_toggle_collapse",
             lambda e: _on_svg_toggle_collapse(e, toggle_collapse_node),
         )
+        ui.on(
+            "sgc_drag_node",
+            lambda e: on_svg_drag_node(e, service, refresh_all, _notify),
+        )
+
+        def reset_positions_action() -> None:
+            _reset_positions_action(service, refresh_all, _notify)
 
         with ui.header().classes(
             "no-print bg-slate-900 text-white px-3 py-2 items-center justify-between "
@@ -158,6 +186,7 @@ def register_pages(context: WorkspaceServiceContext) -> None:
                 expand_all_action,
                 collapse_all_action,
                 lambda: _open_revisions_dialog(service, refresh_all),
+                lambda: _reset_positions_action(service, refresh_all, _notify),
             )
 
         with ui.row().classes(

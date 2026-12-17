@@ -5,6 +5,11 @@
 export type NodeStyle = 'primary' | 'highlight' | 'soft';
 export type RelationType = 'line' | 'staff';
 
+export interface NodePosition {
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface OrgNode {
   readonly id: string;
   readonly title: string;
@@ -13,6 +18,7 @@ export interface OrgNode {
   readonly holder?: string;
   readonly positions?: number;
   readonly vacancies?: number;
+  readonly position?: NodePosition;
   readonly children: readonly OrgNode[];
 }
 

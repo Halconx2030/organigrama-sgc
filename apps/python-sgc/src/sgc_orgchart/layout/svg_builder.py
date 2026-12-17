@@ -8,6 +8,7 @@ from html import escape
 from sgc_orgchart.domain.defaults import DEFAULT_COMPANY_THEME
 from sgc_orgchart.domain.models import CompanyTheme, OrgNode
 
+from .connectors import compute_manual_curve, connector_curve_to_path, group_has_manual_positions
 from .constants import BOX_H, BUS_OFFSET, STAFF_H, STAFF_W
 from .metrics import LayoutResult, PositionedNode, compute_layout
 from .text_fit import compute_adaptive_font_size, wrap_text_lines
@@ -206,26 +207,32 @@ def _draw_node_recursive(
     interactive: bool,
 ) -> None:
     parent_bottom_y = node.y + BOX_H
+    manual = group_has_manual_positions(node)
 
     if node.line_children:
-        first_child = node.line_children[0]
-        last_child = node.line_children[-1]
-        bus_y = first_child.y - BUS_OFFSET
-        lines_buf.append(
-            f'<line class="org-line" x1="{node.x}" y1="{parent_bottom_y}" '
-            f'x2="{node.x}" y2="{bus_y}" />'
-        )
-        if len(node.line_children) > 1:
+        if manual:
+            for child in node.line_children:
+                curve = compute_manual_curve(node, child)
+                lines_buf.append(f'<path class="org-line" d="{connector_curve_to_path(curve)}" />')
+        else:
+            first_child = node.line_children[0]
+            last_child = node.line_children[-1]
+            bus_y = first_child.y - BUS_OFFSET
             lines_buf.append(
-                f'<line class="org-line" x1="{first_child.x}" y1="{bus_y}" '
-                f'x2="{last_child.x}" y2="{bus_y}" />'
+                f'<line class="org-line" x1="{node.x}" y1="{parent_bottom_y}" '
+                f'x2="{node.x}" y2="{bus_y}" />'
             )
-        for child in node.line_children:
-            lines_buf.append(
-                f'<line class="org-line" x1="{child.x}" y1="{bus_y}" '
-                f'x2="{child.x}" y2="{child.y}" />'
-            )
-    elif node.staff_children:
+            if len(node.line_children) > 1:
+                lines_buf.append(
+                    f'<line class="org-line" x1="{first_child.x}" y1="{bus_y}" '
+                    f'x2="{last_child.x}" y2="{bus_y}" />'
+                )
+            for child in node.line_children:
+                lines_buf.append(
+                    f'<line class="org-line" x1="{child.x}" y1="{bus_y}" '
+                    f'x2="{child.x}" y2="{child.y}" />'
+                )
+    elif node.staff_children and not manual:
         last_staff = node.staff_children[-1]
         end_trunk_y = last_staff.y + STAFF_H / 2.0
         lines_buf.append(
@@ -234,11 +241,16 @@ def _draw_node_recursive(
         )
 
     for staff in node.staff_children:
-        mid_y = staff.y + STAFF_H / 2.0
-        staff_left_x = staff.x - STAFF_W / 2.0
-        lines_buf.append(
-            f'<line class="org-line" x1="{node.x}" y1="{mid_y}" x2="{staff_left_x}" y2="{mid_y}" />'
-        )
+        if manual:
+            curve = compute_manual_curve(node, staff)
+            lines_buf.append(f'<path class="org-line" d="{connector_curve_to_path(curve)}" />')
+        else:
+            mid_y = staff.y + STAFF_H / 2.0
+            staff_left_x = staff.x - STAFF_W / 2.0
+            lines_buf.append(
+                f'<line class="org-line" x1="{node.x}" y1="{mid_y}" '
+                f'x2="{staff_left_x}" y2="{mid_y}" />'
+            )
         nodes_buf.append(
             _create_node_box_svg(staff, True, selected_node_id, highlight_color, interactive)
         )

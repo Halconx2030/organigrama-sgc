@@ -72,6 +72,28 @@ E2E real (requiere ejecutables recompilados en `releases/`):
 .\.venv\Scripts\python.exe scripts\run_real_e2e.py   # artefactos en %TEMP%\sgc-e2e (SGC_E2E_ARTIFACTS)
 ```
 
+## Estrategia de ramas
+
+- `main` es **producción**: solo recibe cambios ya validados (gates en verde y probados en `develop`). No se trabaja directamente sobre ella.
+- `develop` es la rama de **integración**: aquí se acumulan las modificaciones y mejoras en curso. Todo desarrollo diario parte de `develop`.
+- Para pasar cambios a producción, integra `develop` en `main` (preferiblemente fast-forward o merge commit) una vez validados y ejecuta los gates; después crea el tag de versión desde `main`.
+- Si se requiere un arreglo urgente de producción, crea una rama `hotfix/...` desde `main`, valídala y fusiónala de vuelta tanto en `main` como en `develop`.
+
+```powershell
+git switch develop
+git pull --ff-only origin develop
+# ... trabajar y commitear ...
+git push origin develop
+
+# Cuando esté listo para producción:
+git switch main
+git pull --ff-only origin main
+git merge --ff-only develop     # o merge commit si main tiene hotfixes
+git push origin main
+```
+
+El CI se ejecuta en `push` y `pull_request` hacia `main` y `develop`.
+
 ## Flujo de trabajo contract-first
 
 1. **Entiende el alcance**: ¿dominio, layout, estado/persistencia, exportadores, UI, API, contrato compartido o empaquetado?
@@ -80,7 +102,7 @@ E2E real (requiere ejecutables recompilados en `releases/`):
 4. **API**: si cambian rutas/esquemas, regenera y congela OpenAPI; nunca edites `openapi.json` a mano.
 5. **Gates**: ejecuta todas las gates de ambos stacks afectados y verifica cobertura.
 6. **Documentación**: agrega entrada en `CHANGELOG.md` (sección `[Unreleased]`) y actualiza `README.md`/`docs/` si cambian comportamiento, límites o comandos. Actualiza `MASTER_PLAN.md`/`MILESTONES.json`/`docs/PLAN_MEJORA_CONTINUA.md` si corresponde a un hito o tarea del plan.
-7. **Commit**: Conventional Commits (histórico: `feat:`, `fix:`, `docs:`, `style:`, `chore(release):`), en español, un tema por commit.
+7. **Commit**: Conventional Commits (histórico: `feat:`, `fix:`, `docs:`, `style:`, `chore(release):`), en español, un tema por commit, sobre la rama `develop` (nunca directamente en `main`).
 
 ## Convenciones del repositorio
 

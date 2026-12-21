@@ -11,7 +11,8 @@ requires-python = ">=3.12"
 dependencies = [
     "pydantic>=2.10.0",
     "pydantic-settings>=2.6.0",
-    "fastapi>=0.115.0",
+    # Fijado: el generador de esquemas OpenAPI 3.1 forma parte del contrato congelado.
+    "fastapi==0.168.4",
     "uvicorn[standard]>=0.32.0",
     "sqlalchemy>=2.0.36",
     "alembic>=1.14.0",

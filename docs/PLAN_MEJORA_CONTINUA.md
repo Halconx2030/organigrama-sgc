@@ -53,6 +53,10 @@
 | P-02 | Buscador de cargos (Ctrl+F, sin acentos) y navegación por teclado en el SVG | Alta | M | 2 | Hecho: `ui/search-box.ts` / `ui/search.py`, ruta jerárquica, Ctrl+F y flechas/Enter en SVG; E2E actualizado a menús |
 | U-01 | Reorganizar la barra superior en menús desplegables | Media | S | 2 | Hecho: menús accesibles Archivo/Exportar/Ver en ambos stacks manteniendo IDs y textos existentes |
 | U-02 | Estados vacíos/onboarding e indicador "Guardado ✓" | Media | S | 2 | Hecho: `ui/onboarding.ts` / `ui/onboarding.py`, `ui/save-status.ts`, estado de guardado en store/servicio, preferencias IndexedDB v2 |
+| S-02 | Preview A4 multipágina Web, exportación/importación Excel/CSV y menú contextual con duplicar rama | Alta | L | 3 | Hecho: `a4-sheet-renderer.ts` multipágina, `exporters/{chart-table,xlsx-exporter,csv-exporter}.ts`, `ui/context-menu.ts`, `duplicateBranch` y eliminación por nodo |
+| S-03 | Panel «Revisar» con validación documental compartida y definición del rol de cada stack | Alta | M | 3 | Hecho: `validateChart` / `validate_chart`, fixture `shared/schemas/validation-fixtures.json`, paneles Revisar en Web y Python; Web TS UI canónica y Python escritorio + API local |
+
+> Estado verificado tras Sprint 3: Web 319 tests (50 archivos, 99.36 % líneas / 93.24 % ramas / 99.79 % funciones) y Python 182 tests (97.47 % statements); OpenAPI congelado `3191284c…c91d7`.
 | U-03 | Auditoría de accesibilidad automatizada (axe-core) y correcciones | Media | S | 2 | Hecho: `tests/ui/a11y.test.ts` con axe-core (0 violaciones), aria-labels de diálogos/inputs/modales y avisos accesibles |
 | P-03 | Titulares, dotación y vacantes por cargo (capa de dominio + UI + exportaciones) | Alta | L | 3 | Hecho |
 | P-04 | Colapsar/expandir ramas con badge de descendientes ocultos | Media | M | 3 | Hecho: estado de vista no persistido (`collapsedNodeIds` / `frozenset`), layout/SVG con badge `+N` y descendientes ocultos, menú Ver (Colapsar rama / Expandir todo / Colapsar todo), doble clic y tecla C, exports siempre completos |

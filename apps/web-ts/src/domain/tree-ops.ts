@@ -1,3 +1,4 @@
+import { cloneTreeWithNewIds } from './clone.ts';
 import type {
   NodeLookupResult,
   NodePosition,
@@ -160,6 +161,45 @@ export function deleteNode(tree: OrgNode, nodeId: string): TreeOperationResult {
   }
   const nextTree = removeNodeRecursive(tree, nodeId);
   return { ok: true, tree: nextTree, affectedNodeId: found.parent.id };
+}
+
+/**
+ * Duplica un nodo no raíz con toda su rama, generando IDs nuevos y ubicando la copia
+ * inmediatamente después del original entre sus hermanos.
+ */
+export function duplicateBranch(tree: OrgNode, nodeId: string): TreeOperationResult {
+  const found = findNodeAndParent(nodeId, tree);
+  if (!found || !found.parent) {
+    return { ok: false, reason: 'La Gerencia General no puede duplicarse.' };
+  }
+
+  const existingIds = new Set<string>();
+  const collectIds = (node: OrgNode): void => {
+    existingIds.add(node.id);
+    node.children.forEach(collectIds);
+  };
+  collectIds(tree);
+
+  const clonedBranch = clearNodePositions(
+    cloneTreeWithNewIds(found.node, () => {
+      let candidate = '';
+      do {
+        candidate = `node-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+      } while (existingIds.has(candidate));
+      existingIds.add(candidate);
+      return candidate;
+    }),
+  );
+
+  const parentId = found.parent.id;
+  const insertIndex = found.parent.children.findIndex((child) => child.id === nodeId) + 1;
+  const nextTree = mapTree(tree, (current) => {
+    if (current.id !== parentId) return current;
+    const siblings = [...current.children];
+    siblings.splice(insertIndex, 0, clonedBranch);
+    return { ...current, children: siblings };
+  });
+  return { ok: true, tree: nextTree, affectedNodeId: clonedBranch.id };
 }
 
 function roundPositionCoordinate(value: number): number {

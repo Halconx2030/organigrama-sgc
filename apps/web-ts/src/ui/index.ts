@@ -15,3 +15,6 @@ export * from './backups-modal.ts';
 export * from './theme-toggle.ts';
 export * from './palette-toggle.ts';
 export * from './inspector-sidebar.ts';
+export * from './shortcuts-modal.ts';
+export * from './context-menu.ts';
+export * from './review-modal.ts';

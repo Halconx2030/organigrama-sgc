@@ -13,14 +13,23 @@ function loadIndexHtml(): void {
 }
 
 describe('ui/zoom-controls', () => {
+  const controllers: ZoomController[] = [];
+
+  function bindZoom(): ZoomController {
+    const zoom = new ZoomController();
+    zoom.bindEvents();
+    controllers.push(zoom);
+    return zoom;
+  }
+
   afterEach(() => {
+    for (const controller of controllers.splice(0)) controller.destroy();
     vi.restoreAllMocks();
   });
 
   it('aplica zoom con botones, límites y etiqueta porcentual', () => {
     loadIndexHtml();
-    const zoom = new ZoomController();
-    zoom.bindEvents();
+    bindZoom();
     const sheet = document.getElementById('a4Sheet') as HTMLElement;
     const label = document.getElementById('zoomLabel') as HTMLElement;
 
@@ -48,25 +57,52 @@ describe('ui/zoom-controls', () => {
   it('ajusta el zoom al espacio disponible con botón y evento resize', () => {
     loadIndexHtml();
     const workspace = document.getElementById('workspace') as HTMLElement;
+    // Padding real del lienzo (28px laterales y 86px inferiores para la barra flotante).
+    workspace.style.padding = '28px 28px 86px';
     Object.defineProperty(workspace, 'clientWidth', { configurable: true, value: 1000 });
     Object.defineProperty(workspace, 'clientHeight', { configurable: true, value: 800 });
-    const zoom = new ZoomController();
-    zoom.bindEvents();
+    bindZoom();
 
     document.getElementById('btnZoomFit')?.click();
-    expect(document.getElementById('zoomLabel')?.textContent).toBe('85%');
-    expect((document.getElementById('a4Sheet') as HTMLElement).style.transform).toBe('scale(0.85)');
+    // Ancho útil 944/1122 = 0.84; alto útil 686/794 = 0.86 → manda el ancho.
+    expect(document.getElementById('zoomLabel')?.textContent).toBe('84%');
+    const sheet = document.getElementById('a4Sheet') as HTMLElement;
+    expect(sheet.style.transform).toBe('scale(0.84)');
+
+    // La caja de layout se compensa para que no aparezcan scrollbars fantasma.
+    expect(Number.parseFloat(sheet.style.marginLeft)).toBeCloseTo((1122 * (0.84 - 1)) / 2, 2);
+    expect(Number.parseFloat(sheet.style.marginRight)).toBeCloseTo((1122 * (0.84 - 1)) / 2, 2);
+    expect(Number.parseFloat(sheet.style.marginBottom)).toBeCloseTo(794 * (0.84 - 1), 2);
 
     Object.defineProperty(workspace, 'clientWidth', { configurable: true, value: 2000 });
     Object.defineProperty(workspace, 'clientHeight', { configurable: true, value: 2000 });
     window.dispatchEvent(new Event('resize'));
     expect(document.getElementById('zoomLabel')?.textContent).toBe('100%');
+    expect(sheet.style.marginLeft).toBe('0px');
+    expect(sheet.style.marginBottom).toBe('0px');
+  });
+
+  it('mantiene el zoom manual al redimensionar y vuelve a ajustar tras pulsar Ajustar', () => {
+    loadIndexHtml();
+    const workspace = document.getElementById('workspace') as HTMLElement;
+    Object.defineProperty(workspace, 'clientWidth', { configurable: true, value: 1000 });
+    Object.defineProperty(workspace, 'clientHeight', { configurable: true, value: 800 });
+    bindZoom();
+
+    document.getElementById('btnZoomIn')?.click();
+    expect(document.getElementById('zoomLabel')?.textContent).toBe('110%');
+    window.dispatchEvent(new Event('resize'));
+    expect(document.getElementById('zoomLabel')?.textContent).toBe('110%');
+
+    Object.defineProperty(workspace, 'clientWidth', { configurable: true, value: 2000 });
+    Object.defineProperty(workspace, 'clientHeight', { configurable: true, value: 2000 });
+    document.getElementById('btnZoomFit')?.click();
+    expect(document.getElementById('zoomLabel')?.textContent).toBe('100%');
   });
 
   it('no falla sin workspace ni elementos de hoja/etiqueta', () => {
     loadIndexHtml();
-    const zoom = new ZoomController();
-    zoom.bindEvents();
+    const zoom = bindZoom();
     document.getElementById('a4Sheet')?.remove();
     document.getElementById('zoomLabel')?.remove();
     expect(() => zoom.changeZoom(0.1)).not.toThrow();
@@ -78,6 +114,7 @@ describe('ui/zoom-controls', () => {
     document.body.innerHTML = '<div></div>';
     const sparseZoom = new ZoomController();
     expect(() => sparseZoom.bindEvents()).not.toThrow();
+    expect(() => sparseZoom.destroy()).not.toThrow();
     window.dispatchEvent(new Event('resize'));
     expect(() => sparseZoom.fitZoom()).not.toThrow();
   });
@@ -108,6 +145,7 @@ describe('ui/a4-sheet-renderer', () => {
     const lastRow = tbody.lastElementChild as HTMLElement;
     expect(lastRow.querySelectorAll('strong')).toHaveLength(2);
     expect(document.getElementById('docVersion')?.textContent).toBe('04');
+    expect(document.getElementById('docPageTotal')?.textContent).toMatch(/^1 de \d+$/);
   });
 
   it('tolera que falten contenedores del encabezado, tabla y SVG', () => {

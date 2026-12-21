@@ -99,7 +99,7 @@ describe('ui/toolbar-menus', () => {
     expect(document.activeElement?.id).toBe('btnImportJson');
 
     keydown(archivoPanel, 'ArrowDown');
-    expect(document.activeElement?.id).toBe('btnExportJson');
+    expect(document.activeElement?.id).toBe('btnImportExcel');
     keydown(archivoPanel, 'End');
     expect(document.activeElement?.id).toBe('btnExportWorkspace');
     keydown(archivoPanel, 'ArrowDown');
@@ -122,7 +122,7 @@ describe('ui/toolbar-menus', () => {
     exportBtn.setAttribute('aria-disabled', 'true');
     exportBtn.focus();
     keydown(archivoPanel, 'ArrowUp');
-    expect(document.activeElement?.id).toBe('btnImportJson');
+    expect(document.activeElement?.id).toBe('btnImportExcel');
     exportBtn.removeAttribute('aria-disabled');
 
     // Teclas no gestionadas no intervienen.

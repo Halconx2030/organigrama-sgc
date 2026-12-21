@@ -1,11 +1,11 @@
 import { DEFAULT_COMPANY_THEME, type CompanyTheme, type OrgNode } from '../domain/index.ts';
-import { BOX_H, BUS_OFFSET, STAFF_H, STAFF_W } from './constants.ts';
+import { BOX_H, BUS_OFFSET, H_GAP, STAFF_H, STAFF_W } from './constants.ts';
 import {
   computeManualCurve,
   connectorCurveToPath,
   groupHasManualPositions,
 } from './connectors.ts';
-import { computeLayout, type LayoutResult, type PositionedNode } from './metrics.ts';
+import { computeLayout, type LayoutResult, type PositionedNode, type ViewBox } from './metrics.ts';
 import { computeAdaptiveFontSize, wrapTextLines } from './text-fit.ts';
 
 export interface SvgBuildOptions {
@@ -325,6 +325,77 @@ export function buildOrgChartSvgParts(
   <g id="nodes-layer">${buffers.nodes.join('')}</g>`;
 
   return { layout, innerSvg };
+}
+
+export interface PagedSvgParts {
+  readonly viewBox: ViewBox;
+  readonly innerSvg: string;
+}
+
+const EMPTY_PAGE_VIEWBOX: ViewBox = { x: 0, y: 0, width: 900, height: 420 };
+
+/**
+ * Construye el SVG interactivo de una página A4 con uno o varios subárboles raíz.
+ * Para una página con un único árbol delega en `buildOrgChartSvgParts` para conservar
+ * exactamente la salida histórica del editor.
+ */
+export function buildPagedOrgChartSvgParts(
+  roots: readonly OrgNode[],
+  options: SvgBuildOptions = {},
+): PagedSvgParts {
+  if (roots.length === 0) {
+    return { viewBox: EMPTY_PAGE_VIEWBOX, innerSvg: '' };
+  }
+  const firstRoot = roots[0];
+  if (roots.length === 1 && firstRoot) {
+    const { layout, innerSvg } = buildOrgChartSvgParts(firstRoot, options);
+    return { viewBox: layout.viewBox, innerSvg };
+  }
+
+  const collapsedNodeIds = options.standalone ? undefined : options.collapsedNodeIds;
+  const theme = options.theme ?? DEFAULT_COMPANY_THEME;
+  const selectedNodeId = options.standalone ? null : (options.selectedNodeId ?? null);
+  const highlightStroke =
+    theme.highlightColor.toLowerCase() === DEFAULT_COMPANY_THEME.highlightColor
+      ? '#4f46e5'
+      : theme.highlightColor;
+
+  const gapBetweenRoots = H_GAP * 4;
+  const groups: string[] = [];
+  let cursorX = 0;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+
+  roots.forEach((root, index) => {
+    const layout = computeLayout(root, { collapsedNodeIds });
+    const { x, y, width, height } = layout.viewBox;
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y + height);
+    const buffers: LayerBuffers = { lines: [], nodes: [] };
+    drawNodeRecursive(layout.root, buffers, selectedNodeId, highlightStroke);
+    // Alinear cada subárbol por su borde izquierdo del viewBox para apilarlos en fila.
+    const translateX = cursorX - x;
+    groups.push(
+      `<g class="org-page-root" data-page-root="${index + 1}" transform="translate(${translateX} 0)">` +
+        `<g class="lines-layer">${buffers.lines.join('')}</g>` +
+        `<g class="nodes-layer">${buffers.nodes.join('')}</g>` +
+        `</g>`,
+    );
+    cursorX += width + gapBetweenRoots;
+  });
+
+  const totalWidth = Math.max(cursorX - gapBetweenRoots, 1);
+  const totalHeight = Math.max(Number.isFinite(maxY - minY) ? maxY - minY : 0, 1);
+  const safeMinY = Number.isFinite(minY) ? minY : 0;
+  return {
+    viewBox: {
+      x: 0,
+      y: Number(safeMinY.toFixed(2)),
+      width: Number(totalWidth.toFixed(2)),
+      height: Number(totalHeight.toFixed(2)),
+    },
+    innerSvg: `${buildSvgDefs(theme)}\n${groups.join('\n')}`,
+  };
 }
 
 /**

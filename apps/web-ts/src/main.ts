@@ -1,9 +1,13 @@
 import './styles/main.css';
 import {
+  buildChartCsv,
   exportChartToPdf,
   exportChartToPng,
   exportChartToSvg,
+  exportChartToXlsx,
   getSafeVersionTag,
+  parseChartCsv,
+  parseChartXlsx,
   triggerBlobDownload,
 } from './exporters/index.ts';
 import {
@@ -17,13 +21,16 @@ import {
   BackupsModalController,
   CompanySwitcherController,
   ConfirmModalController,
+  ContextMenuController,
   InspectorController,
   InspectorSidebarController,
   MetaModalController,
   OnboardingController,
   PaletteController,
   RevisionsModalController,
+  ReviewModalController,
   SearchBoxController,
+  ShortcutsModalController,
   ThemeToggleController,
   ZoomController,
   renderA4Sheet,
@@ -143,6 +150,64 @@ function bindTopBarActions(
     exportChartToPdf(activeChart.orgTree, activeChart.docMeta, activeCompany.theme);
     showToast('PDF A4 horizontal generado');
   });
+
+  bindSpreadsheetActions(store);
+}
+
+function bindSpreadsheetActions(store: WorkspaceStore): void {
+  document.getElementById('btnExportExcel')?.addEventListener('click', () => {
+    const { activeChart, activeCompany } = store.getSnapshot();
+    exportChartToXlsx(activeChart.orgTree, activeChart.docMeta, {
+      companyName: activeCompany.name,
+      chartName: activeChart.name,
+    });
+    showToast('Archivo Excel exportado');
+  });
+
+  document.getElementById('btnExportCsv')?.addEventListener('click', () => {
+    const { activeChart } = store.getSnapshot();
+    const csv = buildChartCsv(activeChart.orgTree);
+    triggerBlobDownload(
+      new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+      `organigrama_sgc_v${getSafeVersionTag(activeChart.docMeta.version)}.csv`,
+    );
+    showToast('Archivo CSV exportado');
+  });
+
+  const handleImportedChart = (parsed: ReturnType<typeof parseChartXlsx>): void => {
+    if (!parsed) {
+      showToast('El archivo no contiene un organigrama válido.');
+      return;
+    }
+    store.replaceActiveChart(parsed.orgTree, parsed.docMeta);
+    showToast('Organigrama importado desde Excel/CSV');
+  };
+
+  const excelInput = document.getElementById('importExcelInput') as HTMLInputElement | null;
+  document.getElementById('btnImportExcel')?.addEventListener('click', () => excelInput?.click());
+  excelInput?.addEventListener('change', (e) => {
+    const target = e.target as HTMLInputElement;
+    const file = target.files?.[0];
+    target.value = '';
+    if (!file) return;
+    const isCsv = /\.csv$/i.test(file.name) || file.type === 'text/csv';
+    const reader = new FileReader();
+    reader.onerror = () => showToast('No se pudo leer el archivo seleccionado.');
+    if (isCsv) {
+      reader.onload = () => {
+        handleImportedChart(parseChartCsv(typeof reader.result === 'string' ? reader.result : ''));
+      };
+      reader.readAsText(file, 'utf-8');
+      return;
+    }
+    reader.onload = () => {
+      const result = reader.result;
+      handleImportedChart(
+        result instanceof ArrayBuffer ? parseChartXlsx(new Uint8Array(result)) : null,
+      );
+    };
+    reader.readAsArrayBuffer(file);
+  });
 }
 
 function isEditableElementFocused(): boolean {
@@ -173,18 +238,29 @@ function bindGlobalShortcuts(
   companySwitcher: CompanySwitcherController,
   revisionsModal: RevisionsModalController,
   backupsModal: BackupsModalController,
+  shortcutsModal: ShortcutsModalController,
+  contextMenu: ContextMenuController,
+  reviewModal: ReviewModalController,
 ): void {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      contextMenu.close();
       confirmModal.close();
       metaModal.close();
       companySwitcher.closeModal();
       companySwitcher.closeRenameModal();
       revisionsModal.close();
       backupsModal.close();
+      shortcutsModal.close();
+      reviewModal.close();
       return;
     }
     if (isEditableElementFocused()) return;
+    if (e.key === '?' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      shortcutsModal.toggle();
+      return;
+    }
     handleUndoRedoShortcut(e, store);
   });
 }
@@ -197,6 +273,7 @@ async function bootstrap(): Promise<void> {
   const store = new WorkspaceStore(undefined, storage);
   store.setSaveErrorHandler((message) => showToast(message));
   const confirmModal = new ConfirmModalController();
+  const contextMenu = new ContextMenuController(store, confirmModal);
   const zoomControls = new ZoomController();
   const inspector = new InspectorController(store, confirmModal);
   const metaModal = new MetaModalController(store);
@@ -205,6 +282,8 @@ async function bootstrap(): Promise<void> {
   const onboarding = new OnboardingController(storage);
   const revisionsModal = new RevisionsModalController(store, storage, confirmModal);
   const backupsModal = new BackupsModalController(store, confirmModal);
+  const shortcutsModal = new ShortcutsModalController();
+  const reviewModal = new ReviewModalController(store);
   const paletteToggle = new PaletteController();
   const themeToggle = new ThemeToggleController();
   const inspectorSidebar = new InspectorSidebarController();
@@ -216,6 +295,7 @@ async function bootstrap(): Promise<void> {
   inspectorSidebar.initialize();
   inspectorSidebar.bindEvents();
   confirmModal.bindEvents();
+  contextMenu.bindEvents();
   zoomControls.bindEvents();
   inspector.bindEvents();
   metaModal.bindEvents();
@@ -224,6 +304,8 @@ async function bootstrap(): Promise<void> {
   onboarding.bindEvents();
   revisionsModal.bindEvents();
   backupsModal.bindEvents();
+  shortcutsModal.bindEvents();
+  reviewModal.bindEvents();
   setupToolbarMenus();
   bindTopBarActions(store, confirmModal);
   bindGlobalShortcuts(
@@ -233,6 +315,9 @@ async function bootstrap(): Promise<void> {
     companySwitcher,
     revisionsModal,
     backupsModal,
+    shortcutsModal,
+    contextMenu,
+    reviewModal,
   );
   setupSvgInteractions(store);
 
@@ -252,6 +337,7 @@ async function bootstrap(): Promise<void> {
       );
       inspector.render(pendingState);
       companySwitcher.render(pendingState);
+      reviewModal.render(pendingState);
       updateHistoryButtons(pendingState);
     });
   });

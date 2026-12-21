@@ -287,6 +287,7 @@ def _render_header_actions(
     on_collapse_all: Callable[[], None] | None = None,
     on_open_revisions: Callable[[], None] | None = None,
     on_reset_positions: Callable[[], None] | None = None,
+    on_open_review: Callable[[], None] | None = None,
 ) -> ui.label:
     with ui.row().classes("items-center gap-1.5 flex-wrap min-w-0"):
         ui.button(
@@ -299,6 +300,13 @@ def _render_header_actions(
             color="white",
             on_click=lambda: _handle_redo(service, on_refresh),
         ).props("dense outline aria-label='Rehacer cambio deshecho'")
+        if on_open_review is not None:
+            ui.button(
+                "Revisar",
+                icon="fact_check",
+                color="blue-grey-7",
+                on_click=on_open_review,
+            ).props("dense aria-label='Revisar calidad documental'")
         ui.button(
             "Exportar PDF",
             color="light-blue-7",

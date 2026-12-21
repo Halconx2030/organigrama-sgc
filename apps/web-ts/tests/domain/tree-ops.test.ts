@@ -4,6 +4,7 @@ import {
   type OrgNode,
   addChildNode,
   deleteNode,
+  duplicateBranch,
   findNodeAndParent,
   isDescendant,
   moveSibling,
@@ -149,5 +150,67 @@ describe('domain/tree-ops', () => {
 
     const leafOk = updateNode(DEFAULT_ORG_DATA, 'asist-com', { title: 'NUEVO TÍTULO', style: 'soft' });
     expect(leafOk.ok).toBe(true);
+  });
+
+  it('duplica una rama completa con IDs nuevos, tras el original y sin posiciones manuales', () => {
+    const withPositions: OrgNode = {
+      id: 'root',
+      title: 'GERENTE',
+      style: 'primary',
+      type: 'line',
+      position: { x: 1, y: 2 },
+      children: [
+        {
+          id: 'a',
+          title: 'ÁREA A',
+          style: 'highlight',
+          type: 'line',
+          holder: 'Ana',
+          position: { x: 3, y: 4 },
+          children: [
+            {
+              id: 'a1',
+              title: 'EQUIPO A1',
+              style: 'soft',
+              type: 'line',
+              position: { x: 5, y: 6 },
+              children: [],
+            },
+          ],
+        },
+        { id: 'b', title: 'ÁREA B', style: 'primary', type: 'line', children: [] },
+      ],
+    };
+    const res = duplicateBranch(withPositions, 'a');
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.tree.children.map((child) => child.id).slice(0, 2)).toEqual(['a', res.affectedNodeId]);
+    expect(res.tree.children.map((child) => child.id)).toHaveLength(3);
+    const clone = res.tree.children[1]!;
+    expect(clone.id).not.toBe('a');
+    expect(clone.title).toBe('ÁREA A');
+    expect(clone.holder).toBe('Ana');
+    expect(clone.style).toBe('highlight');
+    expect(clone.position).toBeUndefined();
+    expect(clone.children).toHaveLength(1);
+    expect(clone.children[0]?.id).not.toBe('a1');
+    expect(clone.children[0]?.position).toBeUndefined();
+
+    const collectIds = (node: OrgNode): string[] => [
+      node.id,
+      ...node.children.flatMap((child) => collectIds(child)),
+    ];
+    const allIds = collectIds(res.tree);
+    expect(new Set(allIds).size).toBe(allIds.length);
+    expect(withPositions.children).toHaveLength(2);
+  });
+
+  it('rechaza duplicar la raíz o un nodo inexistente', () => {
+    const rootRes = duplicateBranch(DEFAULT_ORG_DATA, 'root');
+    expect(rootRes).toEqual({
+      ok: false,
+      reason: 'La Gerencia General no puede duplicarse.',
+    });
+    expect(duplicateBranch(DEFAULT_ORG_DATA, 'no-existe').ok).toBe(false);
   });
 });

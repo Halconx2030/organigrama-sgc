@@ -72,6 +72,13 @@ from .tree_ops import (
     tree_has_manual_positions,
     update_node,
 )
+from .validation import (
+    ValidationCode,
+    ValidationIssue,
+    ValidationReport,
+    ValidationSeverity,
+    validate_chart,
+)
 from .validators import is_valid_hex_color, normalize_meta, normalize_theme, normalize_tree
 
 __all__ = [
@@ -106,7 +113,11 @@ __all__ = [
     "UNSET",
     "UnsetType",
     "UpdatedNode",
+    "ValidationCode",
     "ValidationError",
+    "ValidationIssue",
+    "ValidationReport",
+    "ValidationSeverity",
     "VersionEntry",
     "add_child_node",
     "clear_all_positions",
@@ -143,4 +154,5 @@ __all__ = [
     "update_active_chart_content",
     "update_company",
     "update_node",
+    "validate_chart",
 ]

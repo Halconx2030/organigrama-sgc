@@ -2,21 +2,37 @@ export type ThemeMode = 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'sgc-theme';
 
+const DARK_SCHEME_QUERY = '(prefers-color-scheme: dark)';
+
 function getToggleButton(): HTMLButtonElement | null {
   return document.getElementById('btnThemeToggle') as HTMLButtonElement | null;
 }
 
-/**
- * Lee la preferencia de tema guardada localmente; por defecto usa el tema claro.
- */
-export function readStoredTheme(): ThemeMode {
+function readStoredPreference(): ThemeMode | null {
   try {
     const stored = globalThis.localStorage.getItem(THEME_STORAGE_KEY);
     if (stored === 'dark' || stored === 'light') return stored;
   } catch {
     // Almacenamiento no disponible (modo privado, restricciones del navegador).
   }
-  return 'light';
+  return null;
+}
+
+function prefersDarkScheme(): boolean {
+  try {
+    if (typeof globalThis.matchMedia !== 'function') return false;
+    return globalThis.matchMedia(DARK_SCHEME_QUERY).matches;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Lee la preferencia de tema guardada localmente; si no existe, sigue la
+ * preferencia del sistema operativo (`prefers-color-scheme`).
+ */
+export function readStoredTheme(): ThemeMode {
+  return readStoredPreference() ?? (prefersDarkScheme() ? 'dark' : 'light');
 }
 
 function persistTheme(theme: ThemeMode): void {
@@ -55,6 +71,7 @@ export class ThemeToggleController {
   public bindEvents(): void {
     const button = getToggleButton();
     button?.addEventListener('click', () => this.toggle());
+    this.bindSystemPreference();
   }
 
   public getTheme(): ThemeMode {
@@ -65,5 +82,23 @@ export class ThemeToggleController {
     this.theme = this.theme === 'dark' ? 'light' : 'dark';
     applyTheme(this.theme);
     persistTheme(this.theme);
+  }
+
+  /**
+   * Sigue los cambios del sistema mientras el usuario no haya elegido un tema
+   * explícito (una vez elegido y persistido, prevalece su preferencia).
+   */
+  private bindSystemPreference(): void {
+    try {
+      if (typeof globalThis.matchMedia !== 'function') return;
+      const media = globalThis.matchMedia(DARK_SCHEME_QUERY);
+      media.addEventListener?.('change', (event: MediaQueryListEvent) => {
+        if (readStoredPreference() !== null) return;
+        this.theme = event.matches ? 'dark' : 'light';
+        applyTheme(this.theme);
+      });
+    } catch {
+      // Entorno sin soporte de media queries: se conserva el tema inicial.
+    }
   }
 }

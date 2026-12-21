@@ -27,6 +27,7 @@ from .inspector import (
     _render_hierarchy_controls,
     _render_inspector_content,
 )
+from .review import _open_review_dialog
 from .revisions import _open_revisions_dialog
 from .uploads import (
     ALLOWED_UPLOAD_SUFFIXES,
@@ -51,6 +52,7 @@ __all__ = [
     "_open_new_chart_dialog",
     "_open_rename_chart_dialog",
     "_open_revisions_dialog",
+    "_open_review_dialog",
     "_render_context_selectors",
     "_render_header_actions",
     "_render_hierarchy_controls",

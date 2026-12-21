@@ -11,6 +11,7 @@ import {
   deleteChart,
   deleteCompany,
   deleteNode,
+  duplicateBranch as duplicateBranchDomain,
   duplicateChart,
   duplicateCompany,
   findNodeAndParent,
@@ -377,8 +378,12 @@ export class WorkspaceStore {
   }
 
   public deleteSelectedNode(): ActionFeedback {
+    return this.deleteNodeById(this.selectedNodeId);
+  }
+
+  public deleteNodeById(nodeId: string): ActionFeedback {
     const chart = getActiveChart(this.workspace);
-    const result = deleteNode(chart.orgTree, this.selectedNodeId);
+    const result = deleteNode(chart.orgTree, nodeId);
     if (!result.ok) {
       return { ok: false, message: result.reason };
     }
@@ -387,6 +392,23 @@ export class WorkspaceStore {
     this.selectedNodeId = result.affectedNodeId;
     this.commitAndNotify();
     return { ok: true, message: 'Cargo eliminado y organigrama reajustado' };
+  }
+
+  public duplicateBranch(nodeId: string): ActionFeedback {
+    const chart = getActiveChart(this.workspace);
+    const source = findNodeAndParent(nodeId, chart.orgTree);
+    const result = duplicateBranchDomain(chart.orgTree, nodeId);
+    if (!result.ok) {
+      return { ok: false, message: result.reason };
+    }
+    this.pushCurrentSnapshot();
+    this.workspace = updateActiveChartContent(this.workspace, result.tree, chart.docMeta);
+    this.selectedNodeId = result.affectedNodeId;
+    this.commitAndNotify();
+    return {
+      ok: true,
+      message: `Rama "${source?.node.title ?? ''}" duplicada`,
+    };
   }
 
   public updateMeta(nextMeta: DocumentMeta): void {

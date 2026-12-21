@@ -1,0 +1,298 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "name": "clean",
+      "orgTree": {
+        "id": "root",
+        "title": "GERENTE GENERAL",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "analista",
+            "title": "Analista",
+            "style": "primary",
+            "type": "line",
+            "holder": "Ana",
+            "positions": 1,
+            "vacancies": 0,
+            "children": []
+          }
+        ]
+      },
+      "docMeta": {
+        "logo": "Mi Empresa",
+        "logoImage": "",
+        "version": "04",
+        "date": "01-03-2026",
+        "preparedBy": "Ana Navarrete",
+        "preparedRole": "Gestión de Personas",
+        "reviewedBy": "Catalina Esquivel",
+        "reviewedRole": "Gte RRHH",
+        "approvedBy": "Ariel Maturana",
+        "approvedRole": "Gerente General",
+        "versions": [
+          {
+            "ver": "04",
+            "desc": "Incorporación cargo",
+            "resp": "Ana Navarrete",
+            "date": "01-03-2026"
+          }
+        ]
+      },
+      "expected": {
+        "issues": [],
+        "errorCount": 0,
+        "warningCount": 0,
+        "ok": true
+      }
+    },
+    {
+      "name": "tree-quality",
+      "orgTree": {
+        "id": "root",
+        "title": "   ",
+        "style": "primary",
+        "type": "line",
+        "children": [
+          {
+            "id": "a",
+            "title": "Área de Gestión",
+            "style": "primary",
+            "type": "line",
+            "children": []
+          },
+          {
+            "id": "b",
+            "title": " área   de gestión ",
+            "style": "primary",
+            "type": "line",
+            "children": []
+          },
+          {
+            "id": "c",
+            "title": "Analista",
+            "style": "primary",
+            "type": "line",
+            "positions": 5,
+            "vacancies": 2,
+            "children": []
+          },
+          {
+            "id": "d",
+            "title": "Soporte",
+            "style": "primary",
+            "type": "line",
+            "holder": "Ana",
+            "positions": 2,
+            "vacancies": 0,
+            "children": []
+          }
+        ]
+      },
+      "docMeta": {
+        "logo": "Mi Empresa",
+        "logoImage": "",
+        "version": "04",
+        "date": "01-03-2026",
+        "preparedBy": "Ana Navarrete",
+        "preparedRole": "Gestión de Personas",
+        "reviewedBy": "Catalina Esquivel",
+        "reviewedRole": "Gte RRHH",
+        "approvedBy": "Ariel Maturana",
+        "approvedRole": "Gerente General",
+        "versions": [
+          {
+            "ver": "04",
+            "desc": "Incorporación cargo",
+            "resp": "Ana Navarrete",
+            "date": "01-03-2026"
+          }
+        ]
+      },
+      "expected": {
+        "issues": [
+          {
+            "code": "EMPTY_TITLE",
+            "severity": "error",
+            "message": "Cargo sin título en el organigrama.",
+            "nodeId": "root"
+          },
+          {
+            "code": "DUPLICATE_TITLE",
+            "severity": "warning",
+            "message": "Título duplicado: \"ÁREA DE GESTIÓN\" (2 cargos).",
+            "nodeId": "a"
+          },
+          {
+            "code": "DUPLICATE_TITLE",
+            "severity": "warning",
+            "message": "Título duplicado: \"ÁREA DE GESTIÓN\" (2 cargos).",
+            "nodeId": "b"
+          },
+          {
+            "code": "MISSING_HOLDER",
+            "severity": "warning",
+            "message": "El cargo \"Analista\" tiene dotación definida sin titular.",
+            "nodeId": "c"
+          },
+          {
+            "code": "UNFILLED_VACANCIES",
+            "severity": "warning",
+            "message": "El cargo \"Analista\" tiene 2 vacantes sin cubrir.",
+            "nodeId": "c"
+          }
+        ],
+        "errorCount": 1,
+        "warningCount": 4,
+        "ok": false
+      }
+    },
+    {
+      "name": "meta-quality",
+      "orgTree": {
+        "id": "root",
+        "title": "GERENTE GENERAL",
+        "style": "primary",
+        "type": "line",
+        "children": []
+      },
+      "docMeta": {
+        "logo": "Mi Empresa",
+        "logoImage": "",
+        "version": "   ",
+        "date": "01-03-2026",
+        "preparedBy": "",
+        "preparedRole": "Gestión de Personas",
+        "reviewedBy": "Catalina Esquivel",
+        "reviewedRole": "",
+        "approvedBy": "Ariel Maturana",
+        "approvedRole": "Gerente General",
+        "versions": [
+          {
+            "ver": "04",
+            "desc": "Alta",
+            "resp": "Ana",
+            "date": "01-03-2026"
+          },
+          {
+            "ver": "03",
+            "desc": "",
+            "resp": "Luis",
+            "date": "01-02-2026"
+          }
+        ]
+      },
+      "expected": {
+        "issues": [
+          {
+            "code": "MISSING_META_FIELD",
+            "severity": "error",
+            "message": "El campo \"Versión\" está vacío.",
+            "field": "version"
+          },
+          {
+            "code": "MISSING_META_FIELD",
+            "severity": "error",
+            "message": "El campo \"Elaborado por\" está vacío.",
+            "field": "preparedBy"
+          },
+          {
+            "code": "MISSING_META_FIELD",
+            "severity": "error",
+            "message": "El campo \"Cargo del revisor\" está vacío.",
+            "field": "reviewedRole"
+          },
+          {
+            "code": "INCOMPLETE_VERSION",
+            "severity": "warning",
+            "message": "La fila 2 del control de cambios está incompleta.",
+            "field": "versions"
+          }
+        ],
+        "errorCount": 3,
+        "warningCount": 1,
+        "ok": false
+      }
+    },
+    {
+      "name": "meta-logo-and-versions",
+      "orgTree": {
+        "id": "root",
+        "title": "GERENTE GENERAL",
+        "style": "primary",
+        "type": "line",
+        "children": []
+      },
+      "docMeta": {
+        "logo": "   ",
+        "logoImage": "",
+        "version": "04",
+        "date": "01-03-2026",
+        "preparedBy": "Ana Navarrete",
+        "preparedRole": "Gestión de Personas",
+        "reviewedBy": "Catalina Esquivel",
+        "reviewedRole": "Gte RRHH",
+        "approvedBy": "Ariel Maturana",
+        "approvedRole": "Gerente General",
+        "versions": []
+      },
+      "expected": {
+        "issues": [
+          {
+            "code": "MISSING_META_FIELD",
+            "severity": "error",
+            "message": "El campo \"Logo\" está vacío.",
+            "field": "logo"
+          },
+          {
+            "code": "MISSING_VERSIONS",
+            "severity": "warning",
+            "message": "No hay versiones registradas en el control de cambios.",
+            "field": "versions"
+          }
+        ],
+        "errorCount": 1,
+        "warningCount": 1,
+        "ok": false
+      }
+    },
+    {
+      "name": "meta-image-logo",
+      "orgTree": {
+        "id": "root",
+        "title": "GERENTE GENERAL",
+        "style": "primary",
+        "type": "line",
+        "children": []
+      },
+      "docMeta": {
+        "logo": "",
+        "logoImage": "data:image/png;base64,AAAA",
+        "version": "04",
+        "date": "01-03-2026",
+        "preparedBy": "Ana Navarrete",
+        "preparedRole": "Gestión de Personas",
+        "reviewedBy": "Catalina Esquivel",
+        "reviewedRole": "Gte RRHH",
+        "approvedBy": "Ariel Maturana",
+        "approvedRole": "Gerente General",
+        "versions": [
+          {
+            "ver": "04",
+            "desc": "Sin cambios",
+            "resp": "Ana Navarrete",
+            "date": "01-03-2026"
+          }
+        ]
+      },
+      "expected": {
+        "issues": [],
+        "errorCount": 0,
+        "warningCount": 0,
+        "ok": true
+      }
+    }
+  ]
+}

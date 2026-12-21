@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDefaultWorkspace, type MultiCompanyWorkspace } from '../../src/domain/index.ts';
+import { createDefaultWorkspace, findNodeAndParent, type MultiCompanyWorkspace } from '../../src/domain/index.ts';
 import type { WorkspaceStorage } from '../../src/persistence/index.ts';
 import { WorkspaceStore } from '../../src/state/index.ts';
 
@@ -60,5 +60,38 @@ describe('state/store', () => {
     store.replaceActiveChart(fresh.companies[0]!.charts[0]!.orgTree);
     await store.flush();
     expect(storage.saved?.companies).toHaveLength(1);
+  });
+
+  it('duplica ramas, elimina por nodo y permite deshacer', async () => {
+    const store = new WorkspaceStore(createDefaultWorkspace(), new MemoryStorage());
+    await store.initialize();
+    const rootBefore = store.getSnapshot().activeChart.orgTree;
+    const subIndex = rootBefore.children.findIndex((child) => child.id === 'sub-operaciones');
+
+    const duplicated = store.duplicateBranch('sub-operaciones');
+    expect(duplicated.ok).toBe(true);
+    expect(duplicated.message).toContain('SUB GERENTE DE OPERACIONES');
+    const rootAfter = store.getSnapshot().activeChart.orgTree;
+    const clone = rootAfter.children[subIndex + 1];
+    expect(clone?.id).not.toBe('sub-operaciones');
+    expect(store.getSnapshot().selectedNodeId).toBe(clone?.id);
+
+    expect(store.duplicateBranch('root')).toEqual({
+      ok: false,
+      message: 'La Gerencia General no puede duplicarse.',
+    });
+
+    expect(store.undo().ok).toBe(true);
+    expect(store.getSnapshot().activeChart.orgTree.children).toHaveLength(rootBefore.children.length);
+
+    const deleted = store.deleteNodeById('jefe-procesos');
+    expect(deleted.ok).toBe(true);
+    expect(store.getSnapshot().selectedNodeId).toBe('sub-rrhh');
+    expect(
+      findNodeAndParent('jefe-procesos', store.getSnapshot().activeChart.orgTree),
+    ).toBeNull();
+    expect(store.deleteNodeById('root').ok).toBe(false);
+    store.selectNode('sub-operaciones');
+    expect(store.deleteSelectedNode().ok).toBe(true);
   });
 });

@@ -38,6 +38,7 @@ from .views import (
     _open_confirm_dialog,
     _open_meta_dialog,
     _open_rename_chart_dialog,
+    _open_review_dialog,
     _open_revisions_dialog,
     _render_context_selectors,
     _render_header_actions,
@@ -84,8 +85,17 @@ def _reset_positions_action(
     if not tree_has_manual_positions(service.active_chart.orgTree):
         notify("No hay posiciones manuales para restablecer.")
         return
-    if _run_refresh(service.reset_node_positions, on_refresh):
+    if (_run_refresh(service.reset_node_positions, on_refresh)):
         notify("Posiciones restablecidas")
+
+
+def _open_review_action(
+    service: OrgChartWorkspaceService,
+    on_refresh: Callable[[], None],
+    notify: Callable[[str], None],
+) -> None:
+    """Abre el diálogo «Revisar» sin exponer el reporte como callback de NiceGUI."""
+    _open_review_dialog(service, on_refresh, notify=notify)
 
 
 def register_pages(context: WorkspaceServiceContext) -> None:
@@ -187,6 +197,7 @@ def register_pages(context: WorkspaceServiceContext) -> None:
                 collapse_all_action,
                 lambda: _open_revisions_dialog(service, refresh_all),
                 lambda: _reset_positions_action(service, refresh_all, _notify),
+                on_open_review=lambda: _open_review_action(service, refresh_all, _notify),
             )
 
         with ui.row().classes(

@@ -8,6 +8,7 @@ interface DragState {
   readonly startY: number;
   readonly initialCenterX: number;
   readonly initialTopY: number;
+  readonly svg: Element;
   active: boolean;
   shiftActive: boolean;
   targetId: string | null;
@@ -171,9 +172,20 @@ function findNavigationDestination(
   return siblings[nextIndex]?.id;
 }
 
+function isModalOpen(): boolean {
+  return Array.from(document.querySelectorAll('.modal-backdrop')).some(
+    (modal) => !modal.classList.contains('hidden'),
+  );
+}
+
+function isNavigationBlocked(event: KeyboardEvent): boolean {
+  if (event.ctrlKey || event.altKey || event.metaKey) return true;
+  if (isEditableElement(document.activeElement) || isEditableElement(event.target)) return true;
+  return isModalOpen();
+}
+
 function handleGlobalKeyboardNavigation(store: WorkspaceStore, event: KeyboardEvent): void {
-  if (event.ctrlKey || event.altKey || event.metaKey) return;
-  if (isEditableElement(document.activeElement) || isEditableElement(event.target)) return;
+  if (isNavigationBlocked(event)) return;
 
   const snapshot = store.getSnapshot();
   const tree = snapshot.activeChart.orgTree;
@@ -234,27 +246,32 @@ export function setupSvgInteractions(store: WorkspaceStore): void {
     activeGlobalKeyHandler = null;
   }
 
-  const svg = document.getElementById('orgSvg');
+  const baseSvg = document.getElementById('orgSvg');
   const ghost = document.getElementById('dragGhost');
-  if (!svg || !ghost) return;
+  if (!baseSvg || !ghost) return;
 
+  const root: Document | HTMLElement = document.getElementById('workspace') ?? document;
   let dragState: DragState | null = null;
 
-  svg.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    const group = (e.target as Element | null)?.closest('.node-group');
+  root.addEventListener('pointerdown', (e) => {
+    const pointerEvent = e as PointerEvent;
+    if (pointerEvent.button !== 0) return;
+    const target = pointerEvent.target as Element | null;
+    const group = target?.closest('.node-group');
     const nodeId = group?.getAttribute('data-node-id');
-    if (!nodeId || !group) return;
+    const svg = group?.closest('svg');
+    if (!nodeId || !group || !svg) return;
     const box = readNodeRect(group);
     if (!box) return;
     dragState = {
       nodeId,
-      startX: e.clientX,
-      startY: e.clientY,
+      startX: pointerEvent.clientX,
+      startY: pointerEvent.clientY,
       initialCenterX: box.left + box.width / 2,
       initialTopY: box.top,
+      svg,
       active: false,
-      shiftActive: e.shiftKey,
+      shiftActive: pointerEvent.shiftKey,
       targetId: null,
     };
   });
@@ -262,12 +279,12 @@ export function setupSvgInteractions(store: WorkspaceStore): void {
   window.addEventListener('pointermove', (e) => {
     if (!dragState) return;
     const tree = store.getSnapshot().activeChart.orgTree;
-    if (!activateDragIfMoved(dragState, e, tree, svg, ghost)) return;
+    if (!activateDragIfMoved(dragState, e, tree, dragState.svg, ghost)) return;
     dragState.shiftActive = e.shiftKey;
     ghost.style.left = `${e.clientX + 12}px`;
     ghost.style.top = `${e.clientY + 12}px`;
-    updateFreePreview(dragState, e, svg);
-    resolveDropTarget(e, dragState, tree, svg);
+    updateFreePreview(dragState, e, dragState.svg);
+    resolveDropTarget(e, dragState, tree, dragState.svg);
   });
 
   const finishDrag = (event: PointerEvent): void => {
@@ -276,7 +293,7 @@ export function setupSvgInteractions(store: WorkspaceStore): void {
     dragState = null;
 
     ghost.classList.add('hidden');
-    clearPreview(svg);
+    clearPreview(current.svg);
 
     if (!current.active) {
       store.selectNode(current.nodeId);
@@ -293,7 +310,7 @@ export function setupSvgInteractions(store: WorkspaceStore): void {
     }
 
     const delta = clientDeltaToSvg(
-      svg,
+      current.svg,
       event.clientX - current.startX,
       event.clientY - current.startY,
     );
@@ -308,10 +325,13 @@ export function setupSvgInteractions(store: WorkspaceStore): void {
   window.addEventListener('pointerup', finishDrag);
   window.addEventListener('pointercancel', finishDrag);
 
-  svg.addEventListener('keydown', (event) => handleSvgKeydown(store, event));
+  root.addEventListener('keydown', (event) => {
+    handleSvgKeydown(store, event as KeyboardEvent);
+  });
 
-  svg.addEventListener('dblclick', (event) => {
-    const group = (event.target as Element | null)?.closest('.node-group');
+  root.addEventListener('dblclick', (e) => {
+    const target = e.target as Element | null;
+    const group = target?.closest('.node-group');
     const nodeId = group?.getAttribute('data-node-id');
     if (!nodeId) return;
     const res = store.toggleCollapsed(nodeId);

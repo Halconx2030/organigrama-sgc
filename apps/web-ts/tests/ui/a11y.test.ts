@@ -10,6 +10,7 @@ import {
   MetaModalController,
   OnboardingController,
   SearchBoxController,
+  ShortcutsModalController,
   ZoomController,
   renderA4Sheet,
   renderSaveStatus,
@@ -138,5 +139,14 @@ describe('accesibilidad axe-core', () => {
     harness.switcher.openRenameModal();
     const violations = await getSeriousViolations();
     expect(formatViolations(violations)).toBe('');
+  });
+
+  it('no tiene violaciones graves con el modal de atajos abierto', async () => {
+    const shortcuts = new ShortcutsModalController();
+    shortcuts.bindEvents();
+    shortcuts.open();
+    const violations = await getSeriousViolations();
+    expect(formatViolations(violations)).toBe('');
+    shortcuts.close();
   });
 });

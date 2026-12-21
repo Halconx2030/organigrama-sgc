@@ -6,3 +6,4 @@ export * from './company-ops.ts';
 export * from './diff.ts';
 export * from './clone.ts';
 export * from './templates.ts';
+export * from './validation.ts';

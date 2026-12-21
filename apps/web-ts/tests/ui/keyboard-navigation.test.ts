@@ -97,6 +97,19 @@ describe('ui/navegación por teclado en SVG', () => {
     expect(store.getSnapshot().selectedNodeId).toBe('sub-operaciones');
   });
 
+  it('ignora la navegación global mientras hay un modal abierto', () => {
+    const modal = document.getElementById('modal-shortcuts') as HTMLElement;
+    modal.classList.remove('hidden');
+    dispatchKey('ArrowDown');
+    dispatchKey('c');
+    dispatchKey('Enter');
+    expect(store.getSnapshot().selectedNodeId).toBe('sub-operaciones');
+
+    modal.classList.add('hidden');
+    dispatchKey('ArrowDown');
+    expect(store.getSnapshot().selectedNodeId).toBe('jefe-operaciones');
+  });
+
   it('tolera la ausencia del inspector al pulsar Enter', () => {
     document.getElementById('inputTitle')?.remove();
     const enter = dispatchKey('Enter');

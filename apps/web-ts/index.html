@@ -8,9 +8,12 @@
     (function () {
       try {
         var theme = localStorage.getItem('sgc-theme');
-        if (theme === 'dark' || theme === 'light') {
-          document.documentElement.dataset.theme = theme;
+        if (theme !== 'dark' && theme !== 'light') {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }
+        document.documentElement.dataset.theme = theme;
+      } catch (e) { /* almacenamiento no disponible */ }
+      try {
         var palettes = ['lavender', 'glacier', 'cherry', 'pistachio', 'aqua', 'ruby', 'sand', 'electric', 'olive', 'peach'];
         var palette = localStorage.getItem('sgc-palette');
         document.documentElement.dataset.palette = palettes.indexOf(palette) !== -1 ? palette : 'lavender';
@@ -33,7 +36,7 @@
       </span>
       <div class="brand-text min-w-0">
         <h1 class="brand-name">Gestor de Organigrama SGC</h1>
-        <p class="brand-sub">Multi-Empresa 100% Offline • Arrastra un cargo para moverlo • Shift al soltar sobre otro para reasignarlo</p>
+        <p class="brand-sub" title="Arrastra un cargo para moverlo • Shift al soltar sobre otro para reasignarlo">Multi-Empresa 100% Offline</p>
       </div>
     </div>
 
@@ -45,7 +48,7 @@
           <select id="selectCompany" class="select-input"></select>
         </span>
       </div>
-      <button id="btnManageCompanies" type="button" class="btn btn-secondary btn-sm" title="Gestionar Empresas">
+      <button id="btnManageCompanies" type="button" class="btn btn-secondary btn-sm" title="Gestionar Empresas" aria-label="Gestionar empresas">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-4h6v4M9 10h.01M15 10h.01M9 14h.01M15 14h.01" /></svg>
         <span>Empresas</span>
       </button>
@@ -63,11 +66,11 @@
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
         <span>Duplicar</span>
       </button>
-      <button id="btnRenameChart" type="button" class="btn btn-secondary btn-sm" title="Renombrar organigrama actual">
+      <button id="btnRenameChart" type="button" class="btn btn-secondary btn-sm" title="Renombrar organigrama actual" aria-label="Renombrar organigrama">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
         <span>Renombrar</span>
       </button>
-      <button id="btnDeleteChart" type="button" class="btn btn-danger-soft btn-sm" title="Eliminar organigrama actual">
+      <button id="btnDeleteChart" type="button" class="btn btn-danger-soft btn-sm" title="Eliminar organigrama actual" aria-label="Eliminar organigrama">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6" /></svg>
         <span>Borrar</span>
       </button>
@@ -84,7 +87,7 @@
       <div class="nav-dock" role="group" aria-label="Menús principales">
       <!-- Menú Archivo -->
       <div class="menu-wrapper">
-        <button id="menuArchivoBtn" type="button" class="btn btn-secondary btn-sm" aria-haspopup="true" aria-expanded="false" aria-controls="menuArchivoPanel">
+        <button id="menuArchivoBtn" type="button" class="btn btn-secondary btn-sm" aria-haspopup="true" aria-expanded="false" aria-controls="menuArchivoPanel" aria-label="Archivo" title="Archivo">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.5l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z" /></svg>
           <span>Archivo</span>
         </button>
@@ -92,6 +95,10 @@
           <button id="btnImportJson" type="button" role="menuitem" class="menu-item">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
             <span>Importar JSON</span>
+          </button>
+          <button id="btnImportExcel" type="button" role="menuitem" class="menu-item">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
+            <span>Importar Excel / CSV</span>
           </button>
           <button id="btnExportJson" type="button" role="menuitem" class="menu-item">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" /></svg>
@@ -112,11 +119,12 @@
           </button>
         </div>
         <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" aria-label="Importar archivo JSON" />
+        <input type="file" id="importExcelInput" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" class="hidden" aria-label="Importar archivo Excel o CSV" />
       </div>
 
       <!-- Menú Exportar -->
       <div class="menu-wrapper">
-        <button id="menuExportarBtn" type="button" class="btn btn-secondary btn-sm" aria-haspopup="true" aria-expanded="false" aria-controls="menuExportarPanel">
+        <button id="menuExportarBtn" type="button" class="btn btn-secondary btn-sm" aria-haspopup="true" aria-expanded="false" aria-controls="menuExportarPanel" aria-label="Exportar" title="Exportar">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12" /></svg>
           <span>Exportar</span>
         </button>
@@ -129,12 +137,20 @@
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-4.35-4.35a1.5 1.5 0 0 0-2.12 0L7 18" /></svg>
             <span>PNG</span>
           </button>
+          <button id="btnExportExcel" type="button" role="menuitem" class="menu-item">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6M9 13l6 6M15 13l-6 6" /></svg>
+            <span>Excel (.xlsx)</span>
+          </button>
+          <button id="btnExportCsv" type="button" role="menuitem" class="menu-item">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6M8 13h8M8 17h8M8 9h2" /></svg>
+            <span>CSV</span>
+          </button>
         </div>
       </div>
 
       <!-- Menú Ver -->
       <div class="menu-wrapper">
-        <button id="menuVerBtn" type="button" class="btn btn-secondary btn-sm" aria-haspopup="true" aria-expanded="false" aria-controls="menuVerPanel">
+        <button id="menuVerBtn" type="button" class="btn btn-secondary btn-sm" aria-haspopup="true" aria-expanded="false" aria-controls="menuVerPanel" aria-label="Ver" title="Ver">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>
           <span>Ver</span>
         </button>
@@ -166,6 +182,12 @@
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="18" cy="18" r="3" /><circle cx="6" cy="6" r="3" /><path d="M13 6h3a2 2 0 0 1 2 2v7M11 18H8a2 2 0 0 1-2-2V9" /></svg>
             <span>Comparar versiones</span>
           </button>
+          <div role="separator" class="menu-divider"></div>
+          <button id="btnOpenShortcuts" type="button" role="menuitem" class="menu-item" title="Ver todos los atajos de teclado (?)">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" /></svg>
+            <span>Atajos de teclado</span>
+            <kbd class="kbd">?</kbd>
+          </button>
         </div>
       </div>
       </div>
@@ -180,13 +202,19 @@
         </button>
       </div>
 
-      <button id="btnOpenMeta" type="button" class="btn btn-secondary btn-sm" title="Configurar datos del documento SGC">
+      <button id="btnOpenMeta" type="button" class="btn btn-secondary btn-sm" title="Configurar datos del documento SGC" aria-label="Datos SGC">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4" /></svg>
         <span>Datos SGC</span>
       </button>
 
+      <button id="btnOpenReview" type="button" class="btn btn-secondary btn-sm review-trigger" title="Revisar organigrama (sin avisos)" aria-label="Revisar organigrama: sin avisos">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
+        <span>Revisar</span>
+        <span id="reviewBadge" class="review-badge hidden" aria-hidden="true">0</span>
+      </button>
+
       <!-- Exportación primaria -->
-      <button id="btnExportPdf" type="button" class="btn btn-primary btn-sm">
+      <button id="btnExportPdf" type="button" class="btn btn-primary btn-sm" title="Exportar a PDF A4 horizontal" aria-label="Exportar PDF">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3" /></svg>
         <span>Exportar PDF</span>
       </button>
@@ -391,13 +419,14 @@
         <div id="pageIndicator" class="page-indicator">El organigrama ocupa 1 página A4</div>
         <div class="info-card">
           <strong>Offline + IndexedDB:</strong> Tus empresas y organigramas se guardan localmente sin internet.
-          <p class="shortcuts">Atajos: Ctrl+F buscar · Flechas navegar · Enter editar · Alt+flechas reordenar</p>
+          <p class="shortcuts">Atajos: Ctrl+F buscar · Flechas navegar · Enter editar · Alt+flechas reordenar · Clic derecho acciones · ? ayuda</p>
         </div>
       </div>
     </aside>
 
     <!-- ÁREA DE PREVISUALIZACIÓN DEL DOCUMENTO A4 -->
     <main id="workspace" class="workspace-container">
+      <div id="a4Pages" class="a4-pages">
       <div id="a4Sheet" class="a4-sheet a4-page-break">
         <table class="sgc-table shrink-0">
           <tbody>
@@ -415,7 +444,7 @@
                 <strong>FECHA:</strong> <span id="docDate">01-03-2026</span>
               </td>
               <td style="width: 18%; font-size: 7pt; line-height: 1.35;">
-                <strong>PÁGINA:</strong> 1 de 1
+                <strong>PÁGINA:</strong> <span id="docPageTotal" class="doc-page-total">1 de 1</span>
               </td>
             </tr>
             <tr>
@@ -444,10 +473,10 @@
         </table>
 
         <div class="flex-1 w-full flex items-center justify-center overflow-hidden my-1">
-          <svg id="orgSvg" class="w-full h-full select-none" preserveAspectRatio="xMidYMid meet"></svg>
+          <svg id="orgSvg" class="org-sheet-svg w-full h-full select-none" preserveAspectRatio="xMidYMid meet"></svg>
         </div>
 
-        <div class="flex justify-between items-end gap-3 shrink-0">
+        <div class="a4-sheet-footer flex justify-between items-end gap-3 shrink-0">
           <table class="version-table">
             <thead>
               <tr>
@@ -463,6 +492,7 @@
             La impresión o copia de este documento constituye una Copia No Controlada.
           </div>
         </div>
+      </div>
       </div>
 
       <!-- Controles de zoom flotantes -->
@@ -764,6 +794,87 @@
     </div>
   </div>
 
+  <!-- MODAL DE REVISIÓN DOCUMENTAL -->
+  <div id="modal-review" class="no-print modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reviewTitle">
+    <div class="modal-card max-w-lg">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-icon" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" /></svg>
+          </span>
+          <div class="min-w-0">
+            <p class="modal-eyebrow">Calidad documental</p>
+            <h2 id="reviewTitle" class="modal-title">Revisar organigrama</h2>
+          </div>
+        </div>
+        <button id="btnCloseReviewX" type="button" class="modal-close" aria-label="Cerrar revisión">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="reviewSummary" class="review-summary" role="status" aria-live="polite"></p>
+        <div id="reviewIssueList" class="review-issue-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnReviewClose" type="button" class="btn btn-secondary">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE ATAJOS DE TECLADO -->
+  <div id="modal-shortcuts" class="no-print modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle">
+    <div class="modal-card max-w-2xl">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-icon" aria-hidden="true">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8" /></svg>
+          </span>
+          <div class="min-w-0">
+            <p class="modal-eyebrow">Referencia rápida</p>
+            <h2 id="shortcutsTitle" class="modal-title">Atajos de teclado y ratón</h2>
+          </div>
+        </div>
+        <button id="btnCloseShortcutsX" type="button" class="modal-close" aria-label="Cerrar">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="shortcut-groups">
+          <section>
+            <h3 class="modal-section-title">Edición</h3>
+            <ul class="shortcut-list">
+              <li><span class="shortcut-keys"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">Z</kbd></span><span>Deshacer el último cambio</span></li>
+              <li><span class="shortcut-keys"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">Y</kbd></span><span>Rehacer el cambio deshecho</span></li>
+              <li><span class="shortcut-keys"><kbd class="kbd">Enter</kbd></span><span>Pasar al panel lateral para editar el cargo seleccionado</span></li>
+              <li><span class="shortcut-keys"><kbd class="kbd">Alt</kbd><kbd class="kbd">←</kbd><kbd class="kbd">→</kbd></span><span>Reordenar el cargo seleccionado entre sus hermanos</span></li>
+              <li><span class="shortcut-keys"><kbd class="kbd">C</kbd></span><span>Colapsar o expandir la rama seleccionada</span></li>
+            </ul>
+          </section>
+          <section>
+            <h3 class="modal-section-title">Navegación</h3>
+            <ul class="shortcut-list">
+              <li><span class="shortcut-keys"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">F</kbd></span><span>Buscar un cargo en el organigrama</span></li>
+              <li><span class="shortcut-keys"><kbd class="kbd">↑</kbd><kbd class="kbd">↓</kbd><kbd class="kbd">←</kbd><kbd class="kbd">→</kbd></span><span>Moverse entre cargos padre, hijos y hermanos</span></li>
+              <li><span class="shortcut-keys"><kbd class="kbd">?</kbd></span><span>Mostrar u ocultar esta ayuda</span></li>
+              <li><span class="shortcut-keys"><kbd class="kbd">Esc</kbd></span><span>Cerrar menús y diálogos</span></li>
+            </ul>
+          </section>
+          <section>
+            <h3 class="modal-section-title">Ratón</h3>
+            <ul class="shortcut-list">
+              <li><span class="shortcut-keys"><kbd class="kbd">Arrastrar</kbd></span><span>Mover la posición de un cargo dentro de la hoja</span></li>
+              <li><span class="shortcut-keys"><kbd class="kbd">Shift</kbd><span>+</span><kbd class="kbd">Arrastrar</kbd></span><span>Soltar sobre otro cargo para reasignar su dependencia</span></li>
+              <li><span class="shortcut-keys"><kbd class="kbd">Doble clic</kbd></span><span>Colapsar o expandir la rama de un cargo</span></li>
+              <li><span class="shortcut-keys"><kbd class="kbd">Clic derecho</kbd></span><span>Abrir el menú contextual del cargo (editar, duplicar rama, eliminar)</span></li>
+              <li><span class="shortcut-keys"><kbd class="kbd">Shift</kbd><span>+</span><kbd class="kbd">F10</kbd></span><span>Abrir el menú contextual del cargo con el teclado</span></li>
+            </ul>
+          </section>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCloseShortcuts" type="button" class="btn btn-secondary">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL DE CONFIRMACIÓN -->
   <div id="modal-confirm" class="no-print modal-backdrop hidden">
     <div class="modal-card max-w-md">
@@ -789,6 +900,35 @@
         <button id="btnConfirmOk" type="button" class="btn btn-danger">Confirmar</button>
       </div>
     </div>
+  </div>
+
+  <!-- MENÚ CONTEXTUAL DE CARGO -->
+  <div id="nodeContextMenu" class="no-print context-menu hidden" role="menu" aria-label="Acciones del cargo">
+    <button id="btnCtxEdit" type="button" role="menuitem" class="menu-item context-menu-item">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+      <span>Editar cargo</span>
+    </button>
+    <button id="btnCtxAddLine" type="button" role="menuitem" class="menu-item context-menu-item">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
+      <span>Agregar sub-área</span>
+    </button>
+    <button id="btnCtxAddStaff" type="button" role="menuitem" class="menu-item context-menu-item">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
+      <span>Agregar staff</span>
+    </button>
+    <button id="btnCtxDuplicate" type="button" role="menuitem" class="menu-item context-menu-item">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
+      <span>Duplicar rama</span>
+    </button>
+    <button id="btnCtxToggle" type="button" role="menuitem" class="menu-item context-menu-item">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m7 20 5-5 5 5M7 4l5 5 5-5" /></svg>
+      <span id="ctxToggleLabel">Colapsar rama</span>
+    </button>
+    <div role="separator" class="menu-divider"></div>
+    <button id="btnCtxDelete" type="button" role="menuitem" class="menu-item menu-item-danger context-menu-item">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6" /></svg>
+      <span>Eliminar cargo</span>
+    </button>
   </div>
 
   <div id="dragGhost" class="no-print drag-ghost hidden fixed pointer-events-none z-50"></div>
